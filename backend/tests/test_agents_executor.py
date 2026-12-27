@@ -962,3 +962,13 @@ async def test_the_prompt_offers_a_breakdown_and_no_pie():
     assert '{"type":"breakdown","data":[{"name":"Food","value":500}' in _RUNTIME_GUARDRAIL
     assert '"type":"pie"' not in _RUNTIME_GUARDRAIL
     assert "| pie" not in _RUNTIME_GUARDRAIL
+
+
+async def test_the_prompt_offers_grounded_follow_up_suggestions():
+    from app.agents.runtime.executor import _RUNTIME_GUARDRAIL
+
+    assert "securo-followups" in _RUNTIME_GUARDRAIL
+    assert '{"items":["Break it down by month",' in _RUNTIME_GUARDRAIL
+    assert "2 to 3" in _RUNTIME_GUARDRAIL
+    assert "Never include invented amounts or facts" in _RUNTIME_GUARDRAIL
+    assert "code fence inside an item" in _RUNTIME_GUARDRAIL
