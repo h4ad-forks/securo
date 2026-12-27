@@ -101,6 +101,12 @@ def test_each_tool_has_input_schema():
         assert "properties" in spec.parameters
 
 
+def test_cash_flow_exposes_baseline():
+    properties = REGISTRY["get_cash_flow"].parameters["properties"]
+    assert "baseline" in properties
+    assert properties["baseline"]["default"] is False
+
+
 @pytest.mark.parametrize(
     "tool_name",
     [
