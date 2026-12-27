@@ -32,6 +32,8 @@ The agent and assistant stories are under `src/components/assistant/__stories__/
 - `src/components/assistant/__stories__/ask-panel.stories.tsx` covers the docked Ask panel states:
   empty, thread, history, proposal waiting, live work, managed assistant, no agent and mobile
   sheet.
+- `src/components/agents/management/__stories__/management-pages.stories.tsx` covers the Agents
+  directory, Agent studio tabs (Profile, Knowledge & memory, Tools, Routines) and AI providers.
 - `src/components/agents/__stories__/agent-button.stories.tsx` covers idle, working and unread
   states of the top-bar button.
 
