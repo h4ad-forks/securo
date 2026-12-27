@@ -4,6 +4,7 @@ import { normalizeBudgetComparisonRows } from '@/lib/budget-settings-utils'
 import type { AxiosResponse } from 'axios'
 import { markDataChanged } from '@/lib/data-changed'
 import type { NumberFormat, DateFormat } from '@/lib/format'
+import type { AttributionResponse } from '@/lib/attribution'
 import type {
   AppNotificationKind,
   CardRecurringResponse,
@@ -2109,6 +2110,14 @@ export const assets = {
   marketSearch: async (q: string, limit = 15, currency?: string): Promise<MarketSymbolMatch[]> => {
     const { data } = await api.get('/assets/market/search', {
       params: { q, limit, ...(currency ? { currency } : {}) },
+    })
+    return data
+  },
+  attribution: async (params: { from: string; to: string; asset_ids?: string[]; group_id?: string; currency?: string }): Promise<AttributionResponse> => {
+    const { data } = await api.get('/assets/attribution', {
+      params,
+      // FastAPI reads a repeated key, not axios's default `asset_ids[]=`.
+      paramsSerializer: { indexes: null },
     })
     return data
   },

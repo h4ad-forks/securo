@@ -30,6 +30,10 @@ const PERSONAL_MODULES: ModuleId[] = [
 const linkKeys = (items: NavItem[]) =>
   items.filter((i) => i.type === 'link').map((i) => i.key)
 
+// Pages that live inside another destination and share its module, so the
+// module check gates the whole area (the attribution page sits under Assets).
+const NESTED_PAGES = new Set(['assetAttribution'])
+
 describe('nav catalog', () => {
   it('maps every link to a known module', () => {
     for (const item of navItems) {
@@ -39,12 +43,16 @@ describe('nav catalog', () => {
   })
 
   it('has a link for every module in the catalog', () => {
-    const covered = navItems.filter((i) => i.type === 'link').map((i) => i.module)
+    const covered = new Set(
+      navItems.flatMap((item) => (item.type === 'link' ? [item.module] : [])),
+    )
     expect([...covered].sort()).toEqual([...MODULE_IDS].sort())
   })
 
-  it('gives every link a distinct module', () => {
-    const covered = navItems.filter((i) => i.type === 'link').map((i) => i.module)
+  it('gives every destination its own module, except pages nested under one', () => {
+    const covered = navItems.flatMap((item) =>
+      item.type === 'link' && !NESTED_PAGES.has(item.key) ? [item.module] : [],
+    )
     expect(new Set(covered).size).toBe(covered.length)
   })
 })
@@ -58,6 +66,7 @@ describe('visibleNavItems', () => {
       'import',
       'reports',
       'assets',
+      'assetAttribution',
       'budgets',
       'goals',
       'recurring',
