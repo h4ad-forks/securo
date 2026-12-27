@@ -26,6 +26,10 @@ const bars = {
 
 const source = 'From 14 transactions in Dining · 1–30 Nov 2026'
 
+const followUps = {
+  items: ['Break it down by month', 'Compare with my dining budget', 'Show the 14 transactions'],
+}
+
 const fullAnswer = [
   'You spent **R$ 842,30** on dining out in November across 14 purchases. That is **R$ 128,40 more** than October, an 18% increase driven mostly by the last week of the month.',
   '',
@@ -33,6 +37,8 @@ const fullAnswer = [
   '',
   fence('securo-bars', JSON.stringify(bars, null, 2)),
   fence('securo-source', source),
+  '',
+  fence('securo-followups', JSON.stringify(followUps, null, 2)),
 ].join('\n')
 
 interface StoryProps {
@@ -41,15 +47,16 @@ interface StoryProps {
 }
 
 function AnswerSurface({ markdown, variant = 'lane' }: StoryProps) {
+  const onFollowUp = () => undefined
   if (variant === 'themes') {
     return (
       <div className="min-h-screen bg-background p-6 text-foreground">
         <div className="mx-auto grid max-w-[1480px] gap-6 lg:grid-cols-2">
           <div className="min-w-0 rounded-xl border border-border bg-background p-6 text-foreground">
-            <Markdown>{markdown}</Markdown>
+            <Markdown onFollowUp={onFollowUp}>{markdown}</Markdown>
           </div>
           <div className="dark min-w-0 rounded-xl border border-border bg-background p-6 text-foreground">
-            <Markdown>{markdown}</Markdown>
+            <Markdown onFollowUp={onFollowUp}>{markdown}</Markdown>
           </div>
         </div>
       </div>
@@ -59,7 +66,7 @@ function AnswerSurface({ markdown, variant = 'lane' }: StoryProps) {
   return (
     <div className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
       <div className="mx-auto max-w-[720px]">
-        <Markdown>{markdown}</Markdown>
+        <Markdown onFollowUp={onFollowUp}>{markdown}</Markdown>
       </div>
     </div>
   )
@@ -107,6 +114,16 @@ export const Source: Story = {
       'You spent **R$ 842,30** on dining out in November across 14 purchases.',
       '',
       fence('securo-source', source),
+    ].join('\n'),
+  },
+}
+
+export const FollowUps: Story = {
+  args: {
+    markdown: [
+      'You spent **R$ 842,30** on dining out in November across 14 purchases.',
+      '',
+      fence('securo-followups', JSON.stringify(followUps, null, 2)),
     ].join('\n'),
   },
 }

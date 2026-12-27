@@ -14,7 +14,10 @@ type NodeProps = { children?: ReactNode }
  * regular code block (unknown language, invalid JSON or invalid shape); null
  * renders nothing (an empty `securo-source` line).
  */
-function fencedBlockIn(children: ReactNode): ReactNode | undefined {
+function fencedBlockIn(
+  children: ReactNode,
+  onFollowUp?: (prompt: string) => void,
+): ReactNode | undefined {
   if (!isValidElement<{ className?: string; children?: ReactNode }>(children)) return undefined
   const className = children.props.className
   if (typeof className !== 'string' || !className.startsWith('language-')) return undefined
@@ -34,7 +37,7 @@ function fencedBlockIn(children: ReactNode): ReactNode | undefined {
     }
   }
 
-  const outcome = renderFencedAnswerBlock(language, raw)
+  const outcome = renderFencedAnswerBlock(language, raw, onFollowUp)
   if (!outcome) return undefined
   if (outcome.kind === 'fallback') return undefined
   if (outcome.kind === 'empty') return null
@@ -44,6 +47,7 @@ function fencedBlockIn(children: ReactNode): ReactNode | undefined {
 interface Props {
   children: string
   className?: string
+  onFollowUp?: (prompt: string) => void
 }
 
 /**
@@ -58,7 +62,7 @@ interface Props {
  * keystroke in the chat input — they were causing Recharts to fully
  * reanimate per character typed.
  */
-function _Markdown({ children, className }: Props) {
+function _Markdown({ children, className, onFollowUp }: Props) {
   return (
     <div className={cn('text-sm leading-relaxed [&>:first-child]:mt-0 [&>:last-child]:mb-0', className)}>
       <ReactMarkdown
@@ -119,14 +123,14 @@ function _Markdown({ children, className }: Props) {
               </code>
             )
           },
-          // A `securo-chart`, `securo-stats`, `securo-bars` or `securo-source`
-          // fence is drawn in place of the code block rather than inside it:
-          // in the <pre> it took the block's frame, padding, monospace font
-          // and whitespace on top of its own. A body that isn't valid JSON or
-          // does not have the right shape stays a code block, so the user
-          // still sees what the model emitted.
+          // A `securo-chart`, `securo-stats`, `securo-bars`, `securo-source`
+          // or `securo-followups` fence is drawn in place of the code block
+          // rather than inside it: in the <pre> it took the block's frame,
+          // padding, monospace font and whitespace on top of its own. A body
+          // that isn't valid JSON or does not have the right shape stays a
+          // code block, so the user still sees what the model emitted.
           pre: ({ children }: NodeProps) => {
-            const block = fencedBlockIn(children)
+            const block = fencedBlockIn(children, onFollowUp)
             if (block !== undefined) return block
             return (
               <pre className="my-2 overflow-x-auto rounded-md border bg-background/60 p-3 text-xs leading-snug">
@@ -162,7 +166,9 @@ function _Markdown({ children, className }: Props) {
  *  same. Critical for chats that contain a recharts figure (Recharts
  *  treats new prop refs as new data and re-runs its enter animations). */
 export const Markdown = memo(_Markdown, (prev, next) =>
-  prev.children === next.children && prev.className === next.className,
+  prev.children === next.children &&
+  prev.className === next.className &&
+  prev.onFollowUp === next.onFollowUp,
 )
 
 

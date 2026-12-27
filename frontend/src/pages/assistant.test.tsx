@@ -360,6 +360,26 @@ describe('Assistant workspace page', () => {
     await waitFor(() => expect(api.agents.conversations.generateTitle).toHaveBeenCalledWith('conv-live'))
   })
 
+  it('fills and focuses the composer from a follow-up chip without sending', async () => {
+    api.agents.conversations.get.mockResolvedValue(conversation())
+    const history = simpleHistory()
+    history[1] = {
+      ...history[1],
+      content:
+        'You spent **R$ 842,30** on dining out.\n\n```securo-followups\n{"items":["Break it down by month","Show the 14 transactions"]}\n```',
+    }
+    api.agents.conversations.messages.mockResolvedValue(history)
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    const chip = await screen.findByRole('button', { name: 'Break it down by month' })
+    const input = screen.getByRole('textbox', { name: 'Message Finance assistant' })
+    await user.type(input, 'existing text')
+    await user.click(chip)
+    expect(input).toHaveValue('Break it down by month')
+    await waitFor(() => expect(input).toHaveFocus())
+    expect(stream.streamChat).not.toHaveBeenCalled()
+  })
+
   it('follows an active run, renders its live work and stops it', async () => {
     const activeRun = {
       run_id: 'run-active',

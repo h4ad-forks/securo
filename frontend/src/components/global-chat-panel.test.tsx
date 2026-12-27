@@ -278,6 +278,33 @@ describe('Ask panel (GlobalChatPanel)', () => {
     expect(screen.getAllByTestId('user-turn')).toHaveLength(1)
   })
 
+  it('fills and focuses the composer from a follow-up chip without sending', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        agentId: financeAgent.id,
+        conversationByAgent: { [financeAgent.id]: 'conv-1' },
+      }),
+    )
+    api.messages.mockResolvedValue([
+      message({ role: 'user', content: 'Dining out in November?' }),
+      message({
+        role: 'assistant',
+        content:
+          'You spent **R$ 842,30**.\n\n```securo-followups\n{"items":["Break it down by month","Show the 14 transactions"]}\n```',
+      }),
+    ])
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+
+    const chip = await screen.findByRole('button', { name: 'Show the 14 transactions' })
+    const input = screen.getByRole('textbox', { name: messageLabel })
+    await user.type(input, 'existing text')
+    await user.click(chip)
+    expect(input).toHaveValue('Show the 14 transactions')
+    await waitFor(() => expect(input).toHaveFocus())
+    expect(api.streamChat).not.toHaveBeenCalled()
+  })
+
   it('shows the header, the page context chip and composer, and the quiet empty state', async () => {
     const { user } = renderWithProviders(
       <>

@@ -4601,7 +4601,8 @@
         "spending": "Where did my money go this month?",
         "uncategorized": "Show uncategorized transactions"
       },
-      "thisPage": "This page"
+      "thisPage": "This page",
+      "historyLoadFailed": "Couldn't load threads."
     },
     "providers": {
       "aside": "External access and summary",
@@ -4979,7 +4980,8 @@
           "down": "Not helpful"
         },
         "feedbackFailed": "Couldn't save your rating. Try again.",
-        "regenerate": "Regenerate answer"
+        "regenerate": "Regenerate answer",
+        "followUps": "Suggested follow-ups"
       }
     },
     "off": {
