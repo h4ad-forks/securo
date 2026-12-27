@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { RefreshCw, Search, ShieldCheck, Star, X } from 'lucide-react'
@@ -52,10 +53,52 @@ export default function PluginsPage() {
   const lang = i18n.language
   const { canWrite } = useWorkspace()
   const searchRef = useRef<HTMLInputElement>(null)
-  const [filters, setFilters] = useState<PluginFilters>(NO_FILTERS)
-  const [view, setView] = useState<View>('all')
-  const [sort, setSort] = useState<PluginSort>('popular')
+  const [searchParams] = useSearchParams()
+  const readFilters = (params: URLSearchParams): PluginFilters => {
+    const type = params.get('type')
+    const status = params.get('status')
+    const workspace = params.get('workspace')
+    return {
+      query: params.get('q') ?? '',
+      type: type && (PLUGIN_TYPES as readonly string[]).includes(type) ? type as PluginFilters['type'] : null,
+      kind: params.get('kind') || null,
+      locale: params.get('locale') || null,
+      status: status && (STATUSES as readonly string[]).includes(status) ? status as PluginFilters['status'] : null,
+      workspace: workspace && (WORKSPACE_TYPES as readonly string[]).includes(workspace)
+        ? workspace as PluginFilters['workspace']
+        : null,
+    }
+  }
+  const readView = (params: URLSearchParams): View => {
+    const value = params.get('view')
+    return value === 'trending' || value === 'new' ? value : 'all'
+  }
+  const readSort = (params: URLSearchParams): PluginSort => {
+    const value = params.get('sort')
+    return SORTS.includes(value as PluginSort) ? value as PluginSort : 'popular'
+  }
+  const [filters, setFilters] = useState<PluginFilters>(() => readFilters(searchParams))
+  const [view, setView] = useState<View>(() => readView(searchParams))
+  const [sort, setSort] = useState<PluginSort>(() => readSort(searchParams))
   const [target, setTarget] = useState<PluginTarget | null>(null)
+
+  useUrlQuerySync(
+    compactParams([
+      ['view', view === 'all' ? '' : view],
+      ['sort', sort === 'popular' ? '' : sort],
+      ['q', filters.query],
+      ['type', filters.type ?? ''],
+      ['kind', filters.kind ?? ''],
+      ['locale', filters.locale ?? ''],
+      ['status', filters.status ?? ''],
+      ['workspace', filters.workspace ?? ''],
+    ]),
+    (params) => {
+      setFilters(readFilters(params))
+      setView(readView(params))
+      setSort(readSort(params))
+    },
+  )
 
   // One request to the catalog, made because the user opened this page.
   const { data: entries, isFetching, isError, refetch } = useQuery(pluginCatalogQuery)

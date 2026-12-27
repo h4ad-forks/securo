@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft, Ban, Check, CheckCircle2, CircleSlash, Copy, Download, FileText, Link2,
@@ -105,11 +105,20 @@ export default function InvoiceDetailPage() {
   const { canWrite } = useWorkspace()
   const fallbackCurrency = user?.preferences?.currency_display ?? 'USD'
 
+  const [searchParams, setSearchParams] = useSearchParams()
   const [linkOpen, setLinkOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [recurringOpen, setRecurringOpen] = useState(false)
   const [deductionOpen, setDeductionOpen] = useState(false)
-  const [tab, setTab] = useState<Tab>('details')
+  const tab: Tab = searchParams.get('tab') === 'document' ? 'document' : 'details'
+  const setTab = (next: Tab) => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous)
+      if (next === 'details') params.delete('tab')
+      else params.set('tab', next)
+      return params
+    }, { replace: true })
+  }
   const [copied, setCopied] = useState(false)
 
   const { data: invoice, isLoading } = useQuery({

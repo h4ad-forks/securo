@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Plus, Repeat } from 'lucide-react'
 import { toast } from 'sonner'
@@ -68,8 +69,24 @@ export default function InvoiceSchedulesPage() {
   const { mask } = usePrivacyMode()
   const { canWrite } = useWorkspace()
 
-  const [filter, setFilter] = useState<Filter>('all')
+  const [searchParams] = useSearchParams()
+  const [filter, setFilter] = useState<Filter>(() => {
+    const fromUrl = searchParams.get('status')
+    return (['all', 'active', 'paused', 'ended'] as const).includes(fromUrl as Filter)
+      ? fromUrl as Filter
+      : 'all'
+  })
   const [createOpen, setCreateOpen] = useState(false)
+
+  useUrlQuerySync(
+    compactParams([['status', filter === 'all' ? '' : filter]]),
+    (params) => {
+      const next = params.get('status')
+      setFilter((['all', 'active', 'paused', 'ended'] as const).includes(next as Filter)
+        ? next as Filter
+        : 'all')
+    },
+  )
 
   const { data: summary } = useQuery({
     queryKey: ['invoice-schedule-summary'],

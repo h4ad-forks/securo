@@ -95,7 +95,8 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from 'recharts'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { PageHeader } from '@/components/page-header'
 import { HoldingPriceHistory } from '@/components/price-history-fill'
 import { PortfolioPerformance } from '@/components/portfolio-performance'
@@ -395,8 +396,7 @@ const ASSETS_TAB_LABELS: Record<AssetsTab, string> = {
 }
 const ASSETS_TAB_STORAGE_KEY = 'securo.assetsTab'
 
-function readInitialAssetsTab(): AssetsTab {
-  const fromUrl = new URLSearchParams(window.location.search).get('tab')
+function readInitialAssetsTab(fromUrl: string | null): AssetsTab {
   if (ASSETS_TABS.includes(fromUrl as AssetsTab)) return fromUrl as AssetsTab
   try {
     const stored = localStorage.getItem(ASSETS_TAB_STORAGE_KEY)
@@ -649,8 +649,12 @@ export default function AssetsPage() {
     staleTime: Infinity,
   })
 
-  // Reopen on the tab used last; `?tab=performance` links straight to one.
-  const [activeTab, setActiveTabState] = useState<AssetsTab>(readInitialAssetsTab)
+  const [searchParams] = useSearchParams()
+  // Reopen on the tab used last; `?tab=performance` links straight to one,
+  // and the tab stays in the address as it changes.
+  const [activeTab, setActiveTabState] = useState<AssetsTab>(
+    () => readInitialAssetsTab(searchParams.get('tab')),
+  )
   const [portfolioRange, setPortfolioRange] = useState<PortfolioRangeKey>(loadPortfolioRange)
   const selectPortfolioRange = (next: PortfolioRangeKey) => {
     setPortfolioRange(next)
@@ -775,12 +779,18 @@ export default function AssetsPage() {
 
   // Archived holdings are fetched only when the toggle asks for them (issue
   // #1046): an archived asset is off the page by default but never lost.
-  const [showArchived, setShowArchived] = useState(() => localStorage.getItem(SHOW_ARCHIVED_KEY) === '1')
+  const [showArchived, setShowArchived] = useState(() => {
+    const fromUrl = searchParams.get('archived')
+    if (fromUrl !== null) return fromUrl === '1'
+    return localStorage.getItem(SHOW_ARCHIVED_KEY) === '1'
+  })
   const toggleArchived = (checked: boolean) => {
     setShowArchived(checked)
     localStorage.setItem(SHOW_ARCHIVED_KEY, checked ? '1' : '0')
   }
   const [showSold, setShowSold] = useState(() => {
+    const fromUrl = searchParams.get('sold')
+    if (fromUrl !== null) return fromUrl === '1'
     try { return localStorage.getItem(SHOW_SOLD_KEY) === '1' } catch { return false }
   })
   const toggleSold = (open: boolean) => {
@@ -798,6 +808,29 @@ export default function AssetsPage() {
     else setHoldingSort(next)
     saveHoldingSort(variant, next)
   }
+  // A link to another tab while the page is open (the assistant can send one,
+  // ADR 0073) switches to it; the first render already read it.
+  useUrlQuerySync(
+    compactParams([
+      ['tab', activeTab],
+      ['archived', showArchived ? '1' : ''],
+      ['sold', showSold ? '1' : ''],
+    ]),
+    (params) => {
+      const linked = params.get('tab')
+      if (ASSETS_TABS.includes(linked as AssetsTab)) setActiveTab(linked as AssetsTab)
+      const archived = params.get('archived')
+      if (archived !== null) {
+        const next = archived === '1'
+        if (next !== showArchived) toggleArchived(next)
+      }
+      const sold = params.get('sold')
+      if (sold !== null) {
+        const next = sold === '1'
+        if (next !== showSold) toggleSold(next)
+      }
+    },
+  )
   // The default list stays loaded underneath the archived one, so a failed
   // archived request leaves the page as it was instead of emptying it.
   const { data: defaultAssets, isLoading } = useQuery({

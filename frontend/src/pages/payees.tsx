@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useTranslation } from 'react-i18next'
 import { useDisplayLocale } from '@/hooks/use-display-locale'
 import { useQuery, useMutation, useQueryClient, type Query } from '@tanstack/react-query'
@@ -107,46 +108,32 @@ export default function PayeesPage() {
       return DEFAULT_PAGE_SIZE
     }
   })
-  const [previousSearch, setPreviousSearch] = useState(() => searchParams.toString())
   // Declared here rather than next to its guard below: the URL-sync block
   // primes it, and a `const` cannot be touched above its own declaration.
   const [selectionFilter, setSelectionFilter] = useState({ searchQuery, filterType, filterFavorites })
 
-  // Navigation replaces the draft and applied filters together.
-  const currentSearch = searchParams.toString()
-  if (previousSearch !== currentSearch) {
-    setPreviousSearch(currentSearch)
-    const nextQ = searchParams.get('q') ?? ''
-    setSearch(nextQ)
-    setSearchQuery(nextQ)
-    const nextType = searchParams.get('type') ?? ''
-    const nextFavorites = searchParams.get('is_favorite') === 'true'
-    setFilterType(nextType)
-    setFilterFavorites(nextFavorites)
-    setPage(Math.max(1, Number(searchParams.get('page')) || 1))
-    // Filters and page arrived together, so this is not a filter *change*.
-    // Priming the guard below stops it from throwing away the page the same
-    // URL just asked for.
-    setSelectionFilter({ searchQuery: nextQ, filterType: nextType, filterFavorites: nextFavorites })
-  }
-
-  // Sync states back to URL searchParams
-  useEffect(() => {
-    const params = new URLSearchParams(
-      [
-        ['q', searchQuery],
-        ['type', filterType],
-        ['is_favorite', filterFavorites ? 'true' : ''],
-        ['page', page > 1 ? String(page) : ''],
-      ].filter(([, v]) => v && v.length),
-    )
-
-    window.history.replaceState(
-      null,
-      '',
-      params.size ? `?${params}` : window.location.pathname,
-    )
-  }, [searchQuery, filterType, filterFavorites, page])
+  // Filters and the page live in the address, so a refresh or a shared link
+  // keeps the same list. Navigation replaces the draft and applied filters
+  // together and primes the guard below, so arriving on page 3 stays there.
+  useUrlQuerySync(
+    compactParams([
+      ['q', searchQuery],
+      ['type', filterType],
+      ['is_favorite', filterFavorites ? 'true' : ''],
+      ['page', page > 1 ? String(page) : ''],
+    ]),
+    (params) => {
+      const nextQ = params.get('q') ?? ''
+      const nextType = params.get('type') ?? ''
+      const nextFavorites = params.get('is_favorite') === 'true'
+      setSearch(nextQ)
+      setSearchQuery(nextQ)
+      setFilterType(nextType)
+      setFilterFavorites(nextFavorites)
+      setPage(Math.max(1, Number(params.get('page')) || 1))
+      setSelectionFilter({ searchQuery: nextQ, filterType: nextType, filterFavorites: nextFavorites })
+    },
+  )
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)

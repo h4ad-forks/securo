@@ -91,9 +91,10 @@ import { useCollectionFilter } from '@/contexts/collection-filter-context'
 import { formatCurrency, ltrAmount } from '@/lib/format'
 import { shouldShowPendingBadge } from '@/lib/transaction-status'
 import { isTransferTransaction } from '@/lib/transaction-transfer'
-import { readCalendarDateBasis } from '@/lib/transaction-calendar'
+import { readCalendarDateBasis, type CalendarDateBasis } from '@/lib/transaction-calendar'
 import { ReportingDateBadge } from '@/components/reporting-date-badge'
 import { listDate } from '@/lib/list-date'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 
 type TransactionUpdatePayload = TransactionEditPayload & {
   apply_to_transfer_pair?: boolean
@@ -135,7 +136,7 @@ export default function TransactionsPage() {
   const assetsOn = hasModule('assets')
   const userCurrency = user?.preferences?.currency_display ?? 'USD'
   const queryClient = useQueryClient()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get('page')) || 1))
   const [limit, setLimit] = useState<number>(() => {
     try {
       const stored = localStorage.getItem('securo.transactions.pageSize')
@@ -154,9 +155,11 @@ export default function TransactionsPage() {
   })
   const [filterCategoryIds, setFilterCategoryIds] = useState<string[]>(() => {
     const initial = searchParams.get('category_id')
-    return initial ? [initial] : []
+    return initial ? initial.split(',') : []
   })
-  const [filterUncategorized, setFilterUncategorized] = useState<boolean>(false)
+  const [filterUncategorized, setFilterUncategorized] = useState<boolean>(
+    () => searchParams.get('uncategorized') === '1',
+  )
   const [filterFlag, setFilterFlag] = useState<FlagFilter>(() => parseFlagFilter(searchParams.get('flagged')))
   // Seed the date range from the URL, else the range last used on this page
   // (issue #1053), else the current month. Done in the initializer so it
@@ -208,7 +211,11 @@ export default function TransactionsPage() {
     searchParams.get('view') === 'calendar' ? 'calendar' : 'list'
   ))
   const [calendarSelectedDate, setCalendarSelectedDate] = useState<string>(() => searchParams.get('day') ?? '')
-  const [calendarDateBasis, setCalendarDateBasis] = useState(readCalendarDateBasis)
+  const [calendarDateBasis, setCalendarDateBasis] = useState<CalendarDateBasis>(() => {
+    const fromUrl = searchParams.get('date_basis')
+    if (fromUrl === 'bank' || fromUrl === 'reporting') return fromUrl
+    return readCalendarDateBasis()
+  })
   const [filterPayee, setFilterPayee] = useState<string>(searchParams.get('payee_id') ?? '')
   const [filterGroupId, setFilterGroupId] = useState<string>(searchParams.get('group_id') ?? '')
   const [filterType, setFilterType] = useState<string>(searchParams.get('type') ?? '')
@@ -247,7 +254,10 @@ export default function TransactionsPage() {
   }, [filterFrom, filterTo, filterFlag, onlyUnread])
   const [filterMinAmount, setFilterMinAmount] = useState<string>(searchParams.get('min_amount') ?? '')
   const [filterMaxAmount, setFilterMaxAmount] = useState<string>(searchParams.get('max_amount') ?? '')
-  const [tagFilters, setTagFilters] = useState<string[]>([])
+  const [tagFilters, setTagFilters] = useState<string[]>(() => {
+    const tags = searchParams.get('tags')
+    return tags ? tags.split(',') : []
+  })
 
   // When the page is opened with a `group_id`, fetch its name so the
   // active-filter chip is recognizable rather than a raw uuid.
@@ -308,120 +318,69 @@ export default function TransactionsPage() {
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null)
   const highlightId = searchParams.get('highlight')
   const highlightedRowRef = useRef<HTMLTableRowElement | null>(null)
-  // Last URL query we synced from, to tell a genuine navigation apart from the
-  // initial mount (and from StrictMode's double-invoke, which repeats the same
-  // value). Starts null so the first run is recognized as the initial mount.
-  const prevSearchRef = useRef<string | null>(null)
+  // Every filter, the view and the page live in the address, so a refresh or
+  // a shared link shows the same list. External navigation (the command
+  // palette, a link) applies the address to the state below.
+  const urlQuery = compactParams([
+    ['q', searchQuery],
+    ['view', viewMode === 'calendar' ? 'calendar' : ''],
+    ['day', viewMode === 'calendar' ? calendarSelectedDate : ''],
+    ['date_basis', viewMode === 'calendar' ? calendarDateBasis : ''],
+    ['tags', tagFilters.join(',')],
+    ['payee_id', filterPayee],
+    ['group_id', filterGroupId],
+    ['type', filterType],
+    ['status', filterStatus],
+    ['unpaid', filterUnpaid ? '1' : ''],
+    ['flagged', flagFilterToParam(filterFlag)],
+    ['reimbursement', filterReimbursement],
+    ['category_id', filterCategoryIds.join(',')],
+    ['uncategorized', filterUncategorized ? '1' : ''],
+    ['account_id', filterAccountIds.join(',')],
+    ['linked_card_id', filterLinkedCardIds.join(',')],
+    ['from', filterFrom],
+    ['to', filterTo],
+    ['min_amount', filterMinAmount],
+    ['max_amount', filterMaxAmount],
+    ['hide_ignored', hideIgnored ? 'true' : ''],
+    ['unread_only', onlyUnread ? 'true' : ''],
+    ['page', page > 1 ? String(page) : ''],
+    ['highlight', highlightId ?? ''],
+  ])
 
-  // Sync state from URL when navigating (e.g. from the command palette) while
-  // the page is already mounted. Typing in the search box does not touch the
-  // URL, so this effect only fires on genuine navigation events.
-  useEffect(() => {
-    const search = searchParams.toString()
-    // Skip re-runs with an unchanged query (e.g. StrictMode's second mount),
-    // so they can't override the initial current-month default.
-    if (prevSearchRef.current === search) return
-    const isInitial = prevSearchRef.current === null
-    prevSearchRef.current = search
-
-    const nextQ = searchParams.get('q') ?? ''
-    setViewMode(searchParams.get('view') === 'calendar' ? 'calendar' : 'list')
-    setCalendarSelectedDate(searchParams.get('day') ?? '')
+  useUrlQuerySync(urlQuery, (params) => {
+    const nextQ = params.get('q') ?? ''
+    setViewMode(params.get('view') === 'calendar' ? 'calendar' : 'list')
+    setCalendarSelectedDate(params.get('day') ?? '')
+    const basis = params.get('date_basis')
+    if (basis === 'bank' || basis === 'reporting') setCalendarDateBasis(basis)
     setSearchInput(nextQ)
     setSearchQuery(nextQ)
-    const tags = searchParams.get('tags');
-    setTagFilters(tags ? tags.split(',') : []);
-    setFilterPayee(searchParams.get('payee_id') ?? '')
-    setFilterGroupId(searchParams.get('group_id') ?? '')
-    setFilterType(searchParams.get('type') ?? '')
-    setFilterStatus(searchParams.get('status') ?? '')
-    setFilterUnpaid(searchParams.get('unpaid') === '1')
-    setFilterFlag(parseFlagFilter(searchParams.get('flagged')))
-    setFilterReimbursement(parseReimbursementFilter(searchParams.get('reimbursement')))
-    const urlHideIgnored = searchParams.get('hide_ignored')
+    const tags = params.get('tags')
+    setTagFilters(tags ? tags.split(',') : [])
+    setFilterPayee(params.get('payee_id') ?? '')
+    setFilterGroupId(params.get('group_id') ?? '')
+    setFilterType(params.get('type') ?? '')
+    setFilterStatus(params.get('status') ?? '')
+    setFilterUnpaid(params.get('unpaid') === '1')
+    setFilterFlag(parseFlagFilter(params.get('flagged')))
+    setFilterReimbursement(parseReimbursementFilter(params.get('reimbursement')))
+    const urlHideIgnored = params.get('hide_ignored')
     if (urlHideIgnored !== null) setHideIgnored(urlHideIgnored === 'true')
-    setOnlyUnread(searchParams.get('unread_only') === 'true')
-    const categories = searchParams.get('category_id');
-    setFilterCategoryIds(categories ? categories.split(',') : []);
-    setFilterUncategorized(searchParams.get('uncategorized') === '1');
-    const accounts = searchParams.get('account_id');
-    setFilterAccountIds(accounts ? accounts.split(',') : []);
-    const linkedCards = searchParams.get('linked_card_id');
-    setFilterLinkedCardIds(linkedCards ? linkedCards.split(',') : []);
-    const urlFrom = searchParams.get('from')
-    const urlTo = searchParams.get('to')
-    if (urlFrom || urlTo) {
-      // Explicit range in the URL (shared/bookmarked link) wins.
-      setFilterFrom(urlFrom ?? '')
-      setFilterTo(urlTo ?? '')
-    } else if (!isInitial) {
-      // A genuine navigation cleared the range (e.g. Clear filters): show all.
-      // On the initial mount we keep the current-month default seeded above.
-      setFilterFrom('')
-      setFilterTo('')
-    }
-    setFilterMinAmount(searchParams.get('min_amount') ?? '');
-    setFilterMaxAmount(searchParams.get('max_amount') ?? '');
-    setPage(1)
-  }, [searchParams])
-
-  // Keep the URL in sync with the current filters, so that the current page can be
-  // refreshed, bookmarked or shared.
-  useEffect(() => {
-    const params = new URLSearchParams(
-      [
-        ['q', searchQuery],
-        ['view', viewMode === 'calendar' ? 'calendar' : ''],
-        ['day', viewMode === 'calendar' ? calendarSelectedDate : ''],
-        ['tags', tagFilters.join(',')],
-        ['payee_id', filterPayee],
-        ['group_id', filterGroupId],
-        ['type', filterType],
-        ['status', filterStatus],
-        ['unpaid', filterUnpaid ? '1' : ''],
-        ['flagged', flagFilterToParam(filterFlag)],
-        ['reimbursement', filterReimbursement],
-        ['category_id', filterCategoryIds.join(',')],
-        ['uncategorized', filterUncategorized ? '1' : ''],
-        ['account_id', filterAccountIds.join(',')],
-        ['linked_card_id', filterLinkedCardIds.join(',')],
-        ['from', filterFrom],
-        ['to', filterTo],
-        ['min_amount', filterMinAmount],
-        ['max_amount', filterMaxAmount],
-        ['hide_ignored', hideIgnored ? 'true' : ''],
-        ['unread_only', onlyUnread ? 'true' : ''],
-      ].filter(([, v]) => v.length),
-    );
-
-    window.history.replaceState(
-      null,
-      '',
-      params.size ? `?${params}` : window.location.pathname,
-    );
-  }, [
-    searchQuery,
-    viewMode,
-    calendarSelectedDate,
-    tagFilters,
-    filterPayee,
-    filterGroupId,
-    filterType,
-    filterStatus,
-    filterUnpaid,
-    filterFlag,
-    filterReimbursement,
-    filterCategoryIds,
-    filterUncategorized,
-    filterAccountIds,
-    filterLinkedCardIds,
-    filterFrom,
-    filterTo,
-    filterMinAmount,
-    filterMaxAmount,
-    hideIgnored,
-    onlyUnread,
-  ]);
+    setOnlyUnread(params.get('unread_only') === 'true')
+    const categories = params.get('category_id')
+    setFilterCategoryIds(categories ? categories.split(',') : [])
+    setFilterUncategorized(params.get('uncategorized') === '1')
+    const accounts = params.get('account_id')
+    setFilterAccountIds(accounts ? accounts.split(',') : [])
+    const linkedCards = params.get('linked_card_id')
+    setFilterLinkedCardIds(linkedCards ? linkedCards.split(',') : [])
+    setFilterFrom(params.get('from') ?? '')
+    setFilterTo(params.get('to') ?? '')
+    setFilterMinAmount(params.get('min_amount') ?? '')
+    setFilterMaxAmount(params.get('max_amount') ?? '')
+    setPage(Math.max(1, Number(params.get('page')) || 1))
+  })
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getAccountName } from '@/lib/account-utils'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useTranslation } from 'react-i18next'
 import { useDisplayLocale, useDisplayLocaleSettled, useDateLocale } from '@/hooks/use-display-locale'
 import { useQuery, useQueries, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -356,12 +357,35 @@ export default function AccountDetailPage() {
     resetForm(null)
     setDialogOpen(true)
   }
-  const [filterFrom, setFilterFrom] = useState(defaultFrom)
-  const [filterTo, setFilterTo] = useState(defaultTo)
+  const [searchParams] = useSearchParams()
+  const urlDate = (key: string) => {
+    const raw = searchParams.get(key)
+    return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null
+  }
+  const [filterFrom, setFilterFrom] = useState(() => urlDate('from') ?? defaultFrom())
+  const [filterTo, setFilterTo] = useState(() => urlDate('to') ?? defaultTo())
   const [showPrimary, setShowPrimary] = useState(false)
-  const [filterTouched, setFilterTouched] = useState(false)
+  const [filterTouched, setFilterTouched] = useState(() => Boolean(searchParams.get('from') || searchParams.get('to')))
   const handleFilterFromChange = (v: string) => { setFilterTouched(true); setFilterFrom(v) }
   const handleFilterToChange = (v: string) => { setFilterTouched(true); setFilterTo(v) }
+
+  // The date window lives in the address, so a refresh or a shared link shows
+  // the same period.
+  useUrlQuerySync(
+    compactParams([
+      ['from', filterTouched ? filterFrom : ''],
+      ['to', filterTouched ? filterTo : ''],
+    ]),
+    (params) => {
+      const nextFrom = params.get('from')
+      const nextTo = params.get('to')
+      const validFrom = nextFrom && /^\d{4}-\d{2}-\d{2}$/.test(nextFrom) ? nextFrom : null
+      const validTo = nextTo && /^\d{4}-\d{2}-\d{2}$/.test(nextTo) ? nextTo : null
+      setFilterTouched(Boolean(validFrom || validTo))
+      setFilterFrom(validFrom ?? defaultFrom())
+      setFilterTo(validTo ?? defaultTo())
+    },
+  )
   const { data: account, isLoading: accountLoading } = useQuery({
     queryKey: ['accounts', id],
     queryFn: () => accounts.get(id!),

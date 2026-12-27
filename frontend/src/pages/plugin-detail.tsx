@@ -36,11 +36,20 @@ const ACTION_LABEL: Record<string, string> = {
 export default function PluginDetailPage() {
   const { owner = '', name = '' } = useParams()
   const id = `${owner}/${name}`
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const { canWrite } = useWorkspace()
-  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'connections' ? 'connections' : 'overview')
+  const requestedTab = searchParams.get('tab')
+  const tab: Tab = requestedTab === 'inside' || requestedTab === 'connections' ? requestedTab : 'overview'
+  const setTab = (next: Tab) => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous)
+      if (next === 'overview') params.delete('tab')
+      else params.set('tab', next)
+      return params
+    }, { replace: true })
+  }
   const [target, setTarget] = useState<PluginTarget | null>(null)
 
   // Fetched only now, because the user opened this plugin.

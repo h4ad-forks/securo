@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { AlertCircle, CalendarIcon, Copy as CopyIcon, Repeat, Sparkles } from 'lucide-react'
@@ -88,7 +89,7 @@ export default function BudgetsPage() {
   const { collapsed: sidebarCollapsed } = useSidebarState()
   const timeZone = useEffectiveTimezone()
   const today = todayInTimezone(timeZone)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const requestedMonth = searchParams.get('month')
   const validRequestedMonth = requestedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
     ? requestedMonth
@@ -99,6 +100,16 @@ export default function BudgetsPage() {
   const queryClient = useQueryClient()
   const [monthOverride, setMonthOverride] = useState<string | null>(() => validRequestedMonth)
   const selectedMonth = monthOverride ?? today.slice(0, 7)
+
+  // The month lives in the address, so a refresh or a shared link shows the
+  // same month.
+  useUrlQuerySync(
+    compactParams([['month', selectedMonth]]),
+    (params) => {
+      const month = params.get('month')
+      setMonthOverride(month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null)
+    },
+  )
   const [monthCalOpen, setMonthCalOpen] = useState(false)
   const [drillDownCategoryId, setDrillDownCategoryId] = useState<string | null>(null)
   const [focusedCategoryId, setFocusedCategoryId] = useState<string | null>(null)
@@ -113,9 +124,6 @@ export default function BudgetsPage() {
   const monthTitle = monthLabel(selectedMonth, uiLocale).replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase(uiLocale))
   const selectMonth = (nextMonth: string) => {
     setMonthOverride(nextMonth)
-    const next = new URLSearchParams(searchParams)
-    next.set('month', nextMonth)
-    setSearchParams(next)
   }
   // Drafts are per month: switching month starts from what is saved there.
   type DraftState = { month: string; drafts: Record<string, string>; recurring: Record<string, boolean> }

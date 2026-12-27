@@ -1,7 +1,8 @@
 import { useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
 import { loadReportsRange, saveReportsRange, type ReportsRange } from '@/lib/remembered-range'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useDateLocale, useDisplayLocale } from '@/hooks/use-display-locale'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { formatDateRange } from '@/lib/date-range-format'
@@ -347,13 +348,37 @@ export default function ReportsPage() {
       .filter((tab): tab is ReportTab => tab !== undefined)
     return tabs.length > 0 ? tabs : REPORT_TABS
   }, [reportsLayout.ids, allTabs])
+  // A link can name the report, its period, interval and statement month
+  // (?tab=&range=&interval=&offset=&from=&to=&month=&baseline=). The address
+  // wins over the last range remembered for the tab, so a shared link and a
+  // refresh show exactly what was on screen.
+  const [searchParams] = useSearchParams()
+  const urlTab = searchParams.get('tab')
+  const urlRange = searchParams.get('range')
+  const urlInterval = searchParams.get('interval')
+  const urlOffset = searchParams.get('offset')
+  const urlFrom = searchParams.get('from')
+  const urlTo = searchParams.get('to')
+  const urlMonth = searchParams.get('month')
+  const urlBaseline = searchParams.get('baseline') === '1'
+  const initialTabKey = urlTab ?? shownTabs[0].key
   // The page opens on the first tab with the range last used there (issue
   // #1053), or that tab's defaults if what was stored doesn't apply to it.
-  const [initialRange] = useState<ReportsRange>(() => storedReportsRange(shownTabs[0]) ?? {
-    rangeKey: shownTabs[0].fallbackRangeKey,
-    from: '',
-    to: '',
-    interval: shownTabs[0].fallbackInterval,
+  const [initialRange] = useState<ReportsRange>(() => {
+    const base = storedReportsRange(shownTabs[0]) ?? {
+      rangeKey: shownTabs[0].fallbackRangeKey,
+      from: '',
+      to: '',
+      interval: shownTabs[0].fallbackInterval,
+    }
+    if (!urlRange && !urlInterval && !urlOffset && !urlFrom && !urlTo) return base
+    return {
+      rangeKey: urlRange ?? base.rangeKey,
+      from: urlFrom ?? '',
+      to: urlTo ?? '',
+      interval: urlInterval ?? base.interval,
+      periodOffset: Math.max(0, Number(urlOffset) || 0),
+    }
   })
   // What was last picked. The range and interval in use are derived from these
   // below, held to what the active tab offers.
@@ -368,13 +393,17 @@ export default function ReportsPage() {
   // Period navigation (issue #519): how many periods of the active preset the
   // window has been stepped back. 0 means the window still ends today.
   const [periodOffset, setPeriodOffset] = useState(initialRange.periodOffset ?? 0)
-  const [activeTab, setActiveTab] = useState(shownTabs[0].key)
-  const [compositionView, setCompositionView] = useState<string>('netWorth')
+  const [activeTab, setActiveTab] = useState(initialTabKey)
+  const [compositionView, setCompositionView] = useState<string>(
+    initialTabKey === 'net_worth' ? 'netWorth' : 'net',
+  )
   const [sparklineView, setSparklineView] = useState<'byExpenses' | 'byIncome'>('byExpenses')
   const [sparklinePage, setSparklinePage] = useState(0)
-  const [cashFlowBaseline, setCashFlowBaseline] = useState(false)
+  const [cashFlowBaseline, setCashFlowBaseline] = useState(urlBaseline)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
-  const [statementMonth, setStatementMonth] = useState(currentMonth)
+  const [statementMonth, setStatementMonth] = useState(() => (
+    urlMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(urlMonth) ? urlMonth : currentMonth()
+  ))
   const [statementSettings, setStatementSettings] = useState(() => loadStatementSettings(compact ? 1 : undefined))
   const updateStatementSettings = (next: StatementSettings) => {
     setStatementSettings(next)
@@ -524,7 +553,7 @@ export default function ReportsPage() {
   // hands over to the first one left.
   const firstShown = shownTabs[0].key
   const activeShown = shownTabs.some((tab) => tab.key === activeTab)
-  const openedOnLayout = useRef(false)
+  const openedOnLayout = useRef(Boolean(urlTab))
   useEffect(() => {
     // The first saved report may be a plugin's: wait until the plugins are known too.
     if (!reportsLayout.ready || !pluginReportsSettled) return
@@ -538,37 +567,62 @@ export default function ReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportsLayout.ready, pluginReportsSettled, activeShown, firstShown])
 
-  // A link can name the report and its period (?tab=&range=), from the
-  // assistant among others (ADR 0073). Applied once the list of reports is
-  // known, and again whenever the address asks for another one.
-  const [searchParams] = useSearchParams()
-  const urlTab = searchParams.get('tab')
-  const urlRange = searchParams.get('range')
-  // Keyed on the navigation: the same link opened again restores its report
-  // after another was picked by hand.
-  const { key: navigationKey } = useLocation()
-  const appliedLink = useRef<string | null>(null)
-  useEffect(() => {
-    if (!reportsLayout.ready || !pluginReportsSettled || (!urlTab && !urlRange)) return
-    const asked = navigationKey
-    if (appliedLink.current === asked) return
-    const tab = urlTab ? shownTabs.find((t) => t.key === urlTab) : allTabs.find((t) => t.key === activeTab)
+  // A link can name the report and its period (?tab=&range=&interval=&offset=
+  // &from=&to=&month=&baseline=), from the assistant among others (ADR 0073).
+  // Applied whenever the address changes externally; our own writes are not
+  // fed back here.
+  const applyUrlParams = (params: URLSearchParams) => {
+    const requestedTab = params.get('tab')
+    const tab = requestedTab
+      ? shownTabs.find((t) => t.key === requestedTab) ?? allTabs.find((t) => t.key === requestedTab)
+      : allTabs.find((t) => t.key === activeTab) ?? shownTabs[0]
     if (!tab) return
-    appliedLink.current = asked
     openedOnLayout.current = true
-    // A named report is selected even if it looks current: the layout may
-    // have queued its own first tab in this same render, after `activeTab`
-    // was read.
-    if (urlTab) handleSelectTab(tab.key)
-    if (urlRange && tab.rangeOptions.some((r) => r.key === urlRange)) {
-      setRangeKey(urlRange)
-      setPeriodOffset(0)
+    if (requestedTab) handleSelectTab(tab.key)
+    const nextRange = params.get('range')
+    if (
+      nextRange &&
+      (nextRange === CUSTOM_RANGE_KEY
+        ? tab.supportsCustomRange
+        : tab.rangeOptions.some((r) => r.key === nextRange))
+    ) {
+      setRangeKey(nextRange)
+      setPeriodOffset(Math.max(0, Number(params.get('offset')) || 0))
       // The period's summary, not a point picked on the chart before.
       setSelectedDate(null)
+    } else if (params.has('offset')) {
+      setPeriodOffset(Math.max(0, Number(params.get('offset')) || 0))
     }
-    // handleSelectTab and the tab lists change each render; what matters is what the address asks.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reportsLayout.ready, pluginReportsSettled, urlTab, urlRange, navigationKey])
+    const nextInterval = params.get('interval')
+    if (nextInterval && tab.intervalOptions.some((i) => i.value === nextInterval)) {
+      setInterval(nextInterval)
+    }
+    const nextFrom = params.get('from')
+    const nextTo = params.get('to')
+    if (nextFrom && nextTo) {
+      setCustomFrom(nextFrom)
+      setCustomTo(nextTo)
+    }
+    const nextMonth = params.get('month')
+    if (nextMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(nextMonth)) setStatementMonth(nextMonth)
+    if (params.has('baseline')) setCashFlowBaseline(params.get('baseline') === '1')
+  }
+
+  const reportQuery = compactParams([
+    ['tab', activeTab],
+    ['range', isStatement ? '' : rangeKey],
+    ['interval', isStatement || isPluginReport ? '' : interval],
+    ['offset', !isStatement && !isCashFlow && periodOffsetInUse > 0 ? String(periodOffsetInUse) : ''],
+    ['from', !isStatement && isCustomRange ? customFrom : ''],
+    ['to', !isStatement && isCustomRange ? customTo : ''],
+    ['month', isStatement ? statementMonth : ''],
+    ['baseline', isCashFlow && cashFlowBaseline ? '1' : ''],
+  ])
+  useUrlQuerySync(
+    reportQuery,
+    applyUrlParams,
+    { enabled: reportsLayout.ready && pluginReportsSettled && activeShown },
+  )
 
   // Year picker (issue #765): one entry per year the workspace's data
   // covers, from this year back to the oldest transaction. Hidden until the

@@ -1,4 +1,6 @@
 import { useId, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { GoalVisualization } from '@/components/goals/GoalVisualization'
 import { getAccountName, sortAccountsByDisplayName } from '@/lib/account-utils'
 import { useTranslation } from 'react-i18next'
@@ -148,8 +150,14 @@ export default function GoalsPage() {
   const queryClient = useQueryClient()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Goal | null>(null)
+  const [searchParams] = useSearchParams()
   const [trackingType, setTrackingType] = useState('manual')
-  const [statusFilter, setStatusFilter] = useState<string>('active')
+  const [statusFilter, setStatusFilter] = useState<string>(() => {
+    const fromUrl = searchParams.get('status')
+    if (fromUrl === 'all') return ''
+    if (fromUrl && ['active', 'completed', 'paused', 'archived'].includes(fromUrl)) return fromUrl
+    return 'active'
+  })
   const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null)
   const [selectedIcon, setSelectedIcon] = useState('target')
   const [selectedColor, setSelectedColor] = useState('#3B82F6')
@@ -159,6 +167,16 @@ export default function GoalsPage() {
   const [targetAmountInput, setTargetAmountInput] = useState<string | null>(null)
   const [initialAmountInput, setInitialAmountInput] = useState<string | null>(null)
   const [currentAmountInput, setCurrentAmountInput] = useState<string | null>(null)
+
+  useUrlQuerySync(
+    compactParams([['status', statusFilter === 'active' ? '' : (statusFilter || 'all')]]),
+    (params) => {
+      const status = params.get('status')
+      if (status === 'all') setStatusFilter('')
+      else if (status && ['active', 'completed', 'paused', 'archived'].includes(status)) setStatusFilter(status)
+      else setStatusFilter('active')
+    },
+  )
 
   const { data: goalsList } = useQuery({
     queryKey: ['goals', statusFilter],

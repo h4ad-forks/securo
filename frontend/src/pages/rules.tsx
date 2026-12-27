@@ -1,6 +1,7 @@
 import { forwardArrow } from '@/lib/format'
 import { useRef, useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { categories as categoriesApi, categoryGroups as categoryGroupsApi, rules as rulesApi, accounts as accountsApi, payees as payeesApi, connections as connectionsApi } from '@/lib/api'
@@ -116,6 +117,7 @@ export default function RulesPage() {
   const { canWrite } = useWorkspace()
   const hasModule = useHasModule()
   const { categoryFallbackConfigurable } = useFeatureFlags()
+  const [searchParams] = useSearchParams()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [packsDialogOpen, setPacksDialogOpen] = useState(false)
   const [importDialogOpen, setImportDialogOpen] = useState(false)
@@ -366,12 +368,41 @@ export default function RulesPage() {
 
   const [sortBy, setSortBy] = useState<'priority' | 'name' | 'category'>('priority')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
-  const [search, setSearch] = useState('')
-  const [filterCategory, setFilterCategory] = useState('')
-  const [filterStatus, setFilterStatus] = useState<'' | 'active' | 'inactive'>('')
-  const [pickedAction, setFilterAction] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
+  const [filterCategory, setFilterCategory] = useState(() => searchParams.get('category_id') ?? '')
+  const [filterStatus, setFilterStatus] = useState<'' | 'active' | 'inactive'>(() => {
+    const status = searchParams.get('status')
+    return status === 'active' || status === 'inactive' ? status : ''
+  })
+  const [pickedAction, setFilterAction] = useState(() => searchParams.get('action') ?? '')
   // An option that is gone (its last rule deleted) no longer filters.
   const filterAction = actionFilters.some(({ value }) => value === pickedAction) ? pickedAction : ''
+  const requestedTab = searchParams.get('tab')
+  const [tab, setTabState] = useState<'rules' | 'queue' | 'history'>(
+    requestedTab === 'queue' || requestedTab === 'history' ? requestedTab : 'rules',
+  )
+  const setTab = (next: 'rules' | 'queue' | 'history') => setTabState(next)
+
+  // The tab and the rules list's filters live in the address, so a refresh or
+  // a shared link shows the same view.
+  useUrlQuerySync(
+    compactParams([
+      ['tab', tab === 'rules' ? '' : tab],
+      ['q', search],
+      ['category_id', filterCategory],
+      ['status', filterStatus],
+      ['action', filterAction],
+    ]),
+    (params) => {
+      const nextTab = params.get('tab')
+      setTabState(nextTab === 'queue' || nextTab === 'history' ? nextTab : 'rules')
+      setSearch(params.get('q') ?? '')
+      setFilterCategory(params.get('category_id') ?? '')
+      const nextStatus = params.get('status')
+      setFilterStatus(nextStatus === 'active' || nextStatus === 'inactive' ? nextStatus : '')
+      setFilterAction(params.get('action') ?? '')
+    },
+  )
 
   const hasFilters = !!(search || filterCategory || filterStatus || filterAction)
 
@@ -424,20 +455,6 @@ export default function RulesPage() {
   // changed that: it runs for everybody, it has always run, and it is
   // now written down where its owner can read it. So there is no
   // workspace without matching any more, and nothing left to hide.
-
-  // Addressable, because the queue is now linked to from elsewhere: a
-  // badge on a transaction row is a promise to land on the question, and
-  // landing on the rules list instead would break it.
-  const [searchParams, setSearchParams] = useSearchParams()
-  const requested = searchParams.get('tab')
-  const asked =
-    requested === 'queue' || requested === 'history' ? requested : 'rules'
-  const tab: 'rules' | 'queue' | 'history' = asked
-  const setTab = (next: 'rules' | 'queue' | 'history') => {
-    // `replace`, so the back button leaves the page rather than walking
-    // back through tabs somebody clicked on the way.
-    setSearchParams(next === 'rules' ? {} : { tab: next }, { replace: true })
-  }
 
   // Fetched here rather than inside the queue so the count can sit on the
   // tab: a queue nobody can see is not a queue.

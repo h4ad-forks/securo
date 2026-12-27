@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, ArrowLeft, Package, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -57,9 +58,23 @@ export default function ProductsPage() {
   const { canWrite } = useWorkspace()
   const queryClient = useQueryClient()
 
-  const [filter, setFilter] = useState<Filter>('active')
-  const [search, setSearch] = useState('')
+  const [searchParams] = useSearchParams()
+  const [filter, setFilter] = useState<Filter>(() => (
+    searchParams.get('status') === 'archived' ? 'archived' : 'active'
+  ))
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [editing, setEditing] = useState<Product | 'new' | null>(null)
+
+  useUrlQuerySync(
+    compactParams([
+      ['status', filter === 'active' ? '' : filter],
+      ['q', search],
+    ]),
+    (params) => {
+      setFilter(params.get('status') === 'archived' ? 'archived' : 'active')
+      setSearch(params.get('q') ?? '')
+    },
+  )
 
   const { data: list, isLoading } = useQuery({
     queryKey: ['products', filter],

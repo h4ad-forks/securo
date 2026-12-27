@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Calendar as CalendarIcon,
@@ -103,14 +104,27 @@ export default function InvoicesPage() {
   const { canWrite } = useWorkspace()
   const currency = user?.preferences?.currency_display ?? 'USD'
 
+  const [searchParams] = useSearchParams()
   // `null` is "every year". The default is the current one, which is
   // what someone opening the page is almost always asking about.
   // Which ledger is on screen. A bigger axis than the state filter — the
   // totals above the list change with it — so it sits above the summary
   // rather than among the filters.
-  const [direction, setDirection] = useState<InvoiceDirection>('receivable')
-  const [year, setYear] = useState<number | null>(() => new Date().getFullYear())
-  const [filter, setFilter] = useState<Filter>('all')
+  const [direction, setDirection] = useState<InvoiceDirection>(() => (
+    searchParams.get('direction') === 'payable' ? 'payable' : 'receivable'
+  ))
+  const [year, setYear] = useState<number | null>(() => {
+    const fromUrl = searchParams.get('year')
+    if (fromUrl === 'all') return null
+    const parsed = Number(fromUrl)
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : new Date().getFullYear()
+  })
+  const [filter, setFilter] = useState<Filter>(() => {
+    const fromUrl = searchParams.get('filter')
+    return (['all', 'open', 'overdue', 'paid', 'draft'] as const).includes(fromUrl as Filter)
+      ? fromUrl as Filter
+      : 'all'
+  })
   const [createOpen, setCreateOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -142,6 +156,30 @@ export default function InvoicesPage() {
     if (!list) return []
     return filter === 'open' ? list.filter((i) => OUTSTANDING.includes(i.state)) : list
   }, [list, filter])
+
+  // The ledger, the year and the state filter live in the address, so a
+  // refresh or a shared link shows the same invoices.
+  useUrlQuerySync(
+    compactParams([
+      ['direction', direction],
+      ['year', year ? String(year) : 'all'],
+      ['filter', filter],
+    ]),
+    (params) => {
+      setDirection(params.get('direction') === 'payable' ? 'payable' : 'receivable')
+      const rawYear = params.get('year')
+      if (rawYear === 'all') {
+        setYear(null)
+      } else {
+        const parsed = Number(rawYear)
+        setYear(Number.isInteger(parsed) && parsed > 0 ? parsed : new Date().getFullYear())
+      }
+      const nextFilter = params.get('filter')
+      setFilter((['all', 'open', 'overdue', 'paid', 'draft'] as const).includes(nextFilter as Filter)
+        ? nextFilter as Filter
+        : 'all')
+    },
+  )
 
   const money = (value: string | number | null | undefined, code?: string) =>
     mask(formatCurrency(Number(value ?? 0), code ?? currency, locale))
