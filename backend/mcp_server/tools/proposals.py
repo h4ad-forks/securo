@@ -1591,11 +1591,9 @@ async def propose_create_routine(
         local = now.astimezone(workspace_timezone(tz_name)).strftime("%Y-%m-%d %H:%M")
         return {"error": f"{exc}. It is now {local} in {tz_name}."}
     first = routine_schedule.next_run(rule, tz=tz_name, after=now) if rule else None
-    shown_trigger = (
-        {"kind": "event", "event": trigger_config["event"]}
-        if trigger_kind == "event" and trigger_config
-        else {"kind": trigger_kind}
-    )
+    shown_trigger = {"kind": trigger_kind}
+    if trigger_kind == "event" and trigger_config:
+        shown_trigger["event"] = trigger_config["event"]
     preview = {
         "kind": "create_routine",
         "proposed": {
@@ -1753,16 +1751,15 @@ async def propose_update_routine(
             trigger_kind, trigger_config, rule = routine_service.normalize_trigger(
                 trigger, base_schedule, tz=tz_name, now=now
             )
-            changes["trigger"] = (
-                {"kind": "event", "event": trigger_config["event"]}
-                if trigger_kind == "event" and trigger_config
-                else {"kind": trigger_kind}
-            )
+            shown_trigger = {"kind": trigger_kind}
+            if trigger_kind == "event" and trigger_config:
+                shown_trigger["event"] = trigger_config["event"]
+            changes["trigger"] = shown_trigger
             if trigger_kind == "schedule" and rule is not None:
                 changes["schedule"] = rule
         elif schedule is not None:
             _, _, rule = routine_service.normalize_trigger(
-                {"kind": "schedule"}, schedule, tz=tz_name, now=now
+                dict(kind="schedule"), schedule, tz=tz_name, now=now
             )
             changes["schedule"] = rule
     except routine_service.RoutineError as exc:

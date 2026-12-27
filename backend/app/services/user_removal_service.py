@@ -32,6 +32,7 @@ _REMOVED_EMAIL_PATTERN = _REMOVED_EMAIL.format(id="%")
 PERSONAL_TABLES = (
     "access_tokens",
     "agent_conversations",
+    "agent_proposals",
     "agent_llm_connections",
     "agent_llm_usage",
     # A routine acts as the person who set it up (ADR 0070): it goes with them.
