@@ -9,6 +9,7 @@ range).
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import cast
 
 import httpx
 import pytest
@@ -392,6 +393,20 @@ async def test_bcb_ptax_answers_nothing_for_a_currency_it_does_not_publish():
 
 
 @pytest.mark.asyncio
+async def test_bcb_ptax_treats_304_as_nothing_new():
+    """BCB answers 304 with no body for a range whose last day has no rate yet.
+
+    Every range ending today hits this before PTAX is published, so it has to
+    read as "no new rows", never as a failed request.
+    """
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda r: httpx.Response(304))
+    ) as client:
+        provider = BcbPtaxProvider(client=client)
+        assert await provider.fetch_currency_history("BRL", date(2026, 1, 1), date(2026, 1, 2)) == {}
+
+
+@pytest.mark.asyncio
 async def test_bcb_ptax_wraps_a_transport_failure():
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no route")
@@ -400,3 +415,27 @@ async def test_bcb_ptax_wraps_a_transport_failure():
         provider = BcbPtaxProvider(client=client)
         with pytest.raises(FxHistoryError):
             await provider.fetch_currency_history("BRL", date(2026, 1, 1), date(2026, 1, 6))
+
+
+@pytest.mark.asyncio
+async def test_the_composite_provider_routes_history_around_tesouro():
+    """The live path is the composite provider, not YFinanceProvider: the
+    backfill has to reach Yahoo through it, and a Tesouro bond has no history
+    endpoint at all."""
+    from app.providers.market_price import CompositeMarketPriceProvider
+
+    calls: list[list[str]] = []
+
+    class Stub:
+        async def get_history(self, symbols, start, end):
+            calls.append(list(symbols))
+            return {s: [(date(2026, 1, 2), D("10"))] for s in symbols}
+
+    provider = CompositeMarketPriceProvider(default_provider=cast(MarketPriceProvider, Stub()))
+    result = await provider.get_history(
+        ["AAPL34.SA", "TD:SELIC2031"], date(2026, 1, 1), date(2026, 1, 3)
+    )
+
+    assert calls == [["AAPL34.SA"]]
+    assert result["AAPL34.SA"] == [(date(2026, 1, 2), D("10"))]
+    assert result["TD:SELIC2031"] == []

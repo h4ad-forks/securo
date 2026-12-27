@@ -1160,6 +1160,22 @@ class CompositeMarketPriceProvider(MarketPriceProvider):
             out.update({s: LatestClose(p, None) if p is not None else None for s, p in prices.items()})
         return out
 
+    async def get_history(
+        self, symbols: list[str], start: date, end: date
+    ) -> dict[str, list[tuple[date, Decimal]]]:
+        """Daily closes through the same routing as the live quotes.
+
+        Tesouro Direto bonds have no history endpoint: the Treasury publishes
+        one PU per bond per day, and the provider is a snapshot of that file.
+        They come back as an empty list, which the backfill reports rather than
+        writing a made-up series.
+        """
+        out: dict[str, list[tuple[date, Decimal]]] = {symbol: [] for symbol in symbols}
+        regular = [symbol for symbol in symbols if not _is_tesouro_symbol(symbol)]
+        if regular:
+            out.update(await self.default_provider.get_history(regular, start, end))
+        return out
+
     async def _search_tesouro(self, query: str, limit: int) -> list[MarketSymbolMatch]:
         from app.providers.tesouro_direto import (
             _normalize,
