@@ -366,6 +366,8 @@ export interface ThreadTimelineProps {
   onRetry?: () => void
   onResolved?: () => void
   onAskAgain?: (prompt?: string) => void
+  /** Fill the composer with a suggested follow-up; never sends it. */
+  onFollowUp?: (prompt: string) => void
   onRegenerate?: () => void
   regenerating?: boolean
   onFeedback?: (messageId: string, rating: AgentMessageFeedback | null) => void
@@ -398,6 +400,7 @@ export function ThreadTimeline({
   onRetry,
   onResolved,
   onAskAgain,
+  onFollowUp,
   onRegenerate,
   regenerating = false,
   onFeedback,
@@ -503,7 +506,7 @@ export function ThreadTimeline({
 
   const renderProse = (text: string, cursor: boolean) => (
     <div dir="auto" className="assistant-prose min-w-0 text-[14px] leading-[1.65] text-foreground">
-      <Markdown>{text + (cursor ? ' ▍' : '')}</Markdown>
+      <Markdown onFollowUp={onFollowUp}>{text + (cursor ? ' ▍' : '')}</Markdown>
     </div>
   )
 

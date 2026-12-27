@@ -2,14 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 
 import {
+  FollowUpChips,
   InlineBars,
   MAX_BARS,
+  MAX_FOLLOW_UP_ITEMS,
+  MAX_FOLLOW_UP_LENGTH,
   MAX_SOURCE_LENGTH,
   MAX_STAT_ITEMS,
   SourceLine,
   StatRow,
   normalizeSourceText,
   parseBarsSpec,
+  parseFollowUps,
   parseStatsSpec,
 } from '@/components/agents/answer-blocks'
 import { formatCurrency } from '@/lib/format'
@@ -226,5 +230,73 @@ describe('answer block parsing', () => {
 
     const noCurrency = parseBarsSpec('{"currency":"R$","data":[{"name":"A","value":1}]}')!
     expect(noCurrency.currency).toBeUndefined()
+  })
+
+  it('validates follow-up JSON, strings and caps', () => {
+    expect(parseFollowUps('{ not json')).toBeNull()
+    expect(parseFollowUps('[]')).toBeNull()
+    expect(parseFollowUps('{"items":"nope"}')).toBeNull()
+    expect(parseFollowUps('{"items":["ok",2]}')).toBeNull()
+    expect(parseFollowUps('{"items":["ok","   "]}')).toBeNull()
+    expect(parseFollowUps('{"items":[]}')).toEqual({ items: [] })
+
+    const long = 'x'.repeat(MAX_FOLLOW_UP_LENGTH + 40)
+    const parsed = parseFollowUps(
+      JSON.stringify({
+        items: [
+          '  Break   it\n down\tby month  ',
+          'Compare with my dining budget',
+          'Show the 14 transactions',
+          long,
+          'Never shown',
+        ],
+      }),
+    )!
+    expect(parsed.items).toHaveLength(MAX_FOLLOW_UP_ITEMS)
+    expect(parsed.items[0]).toBe('Break it down by month')
+    expect(parsed.items[1]).toBe('Compare with my dining budget')
+    expect(parsed.items[2]).toBe('Show the 14 transactions')
+    expect(parsed.items).not.toContain('Never shown')
+
+    const bounded = parseFollowUps(JSON.stringify({ items: [long] }))!.items[0]
+    expect(bounded).toHaveLength(MAX_FOLLOW_UP_LENGTH)
+    expect(bounded.endsWith('…')).toBe(true)
+  })
+})
+
+describe('FollowUpChips', () => {
+  it('renders quiet outline chips in an accessible group and calls the handler', async () => {
+    const onFollowUp = vi.fn()
+    const { user } = renderWithProviders(
+      <FollowUpChips
+        items={['Break it down by month', 'Show the 14 transactions']}
+        onFollowUp={onFollowUp}
+      />,
+    )
+    const group = screen.getByRole('group', { name: 'Suggested follow-ups' })
+    expect(group.className).toContain('flex-wrap')
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons).toHaveLength(2)
+    const chip = within(group).getByRole('button', { name: 'Break it down by month' })
+    expect(chip).toHaveAttribute('type', 'button')
+    expect(chip).not.toBeDisabled()
+    expect(chip.className).toContain('min-h-11')
+    expect(chip.className).toContain('sm:min-h-8')
+    expect(chip.className).toContain('border-border')
+    expect(chip.className).toContain('focus-visible:ring-2')
+    expect(chip.className).toContain('motion-reduce:transition-none')
+
+    await user.click(chip)
+    expect(onFollowUp).toHaveBeenCalledWith('Break it down by month')
+  })
+
+  it('disables the chips when there is no handler', () => {
+    renderWithProviders(<FollowUpChips items={['Show the 14 transactions']} />)
+    expect(screen.getByRole('button', { name: 'Show the 14 transactions' })).toBeDisabled()
+  })
+
+  it('renders nothing when no usable item remains', () => {
+    const { container } = renderWithProviders(<FollowUpChips items={['   ', '']} />)
+    expect(container).toBeEmptyDOMElement()
   })
 })

@@ -156,6 +156,24 @@ describe('ThreadTimeline', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Answer copied'))
   })
 
+  it('passes model follow-up suggestions from the answer to onFollowUp', () => {
+    const onFollowUp = vi.fn()
+    setupHistory({
+      history: [
+        message({ role: 'user', content: 'How much did I spend on dining out?', created_at: t0 }),
+        message({
+          role: 'assistant',
+          content:
+            'You spent **R$ 842,30** on dining out in November.\n\n```securo-followups\n{"items":["Break it down by month","Show the 14 transactions"]}\n```',
+          created_at: at(2),
+        }),
+      ],
+      onFollowUp,
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Show the 14 transactions' }))
+    expect(onFollowUp).toHaveBeenCalledWith('Show the 14 transactions')
+  })
+
   it('aligns the user bubble logically and keeps English text auto-directed for RTL', () => {
     setupHistory({
       history: [

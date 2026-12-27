@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 
 import { Markdown } from '@/components/agents/markdown'
 import { renderWithProviders } from '@/test/utils'
@@ -97,6 +97,51 @@ describe('Markdown securo-source blocks', () => {
     renderWithProviders(<Markdown>{fence('   \n  ', 'securo-source')}</Markdown>)
     expect(document.querySelector('pre')).toBeNull()
     expect(document.querySelector('.lucide-database')).toBeNull()
+  })
+})
+
+describe('Markdown securo-followups blocks', () => {
+  it('draws follow-up chips and passes clicks to the handler', async () => {
+    const onFollowUp = vi.fn()
+    const spec = {
+      items: ['Break it down by month', 'Compare with my dining budget', 'Show the 14 transactions'],
+    }
+    const { user } = renderWithProviders(
+      <Markdown onFollowUp={onFollowUp}>{fence(JSON.stringify(spec), 'securo-followups')}</Markdown>,
+    )
+    expect(document.querySelector('pre')).toBeNull()
+    const group = screen.getByRole('group', { name: 'Suggested follow-ups' })
+    expect(within(group).getAllByRole('button')).toHaveLength(3)
+    await user.click(within(group).getByRole('button', { name: 'Show the 14 transactions' }))
+    expect(onFollowUp).toHaveBeenCalledWith('Show the 14 transactions')
+  })
+
+  it('disables the chips when Markdown has no follow-up handler', () => {
+    renderWithProviders(
+      <Markdown>{fence('{"items":["Break it down by month"]}', 'securo-followups')}</Markdown>,
+    )
+    expect(screen.getByRole('button', { name: 'Break it down by month' })).toBeDisabled()
+  })
+
+  it('falls back to the code block for invalid JSON or shape', () => {
+    const { unmount } = renderWithProviders(
+      <Markdown>{fence('{ not json', 'securo-followups')}</Markdown>,
+    )
+    expect(document.querySelector('pre')).not.toBeNull()
+    unmount()
+
+    renderWithProviders(
+      <Markdown>{fence('{"items":["ok",2]}', 'securo-followups')}</Markdown>,
+    )
+    expect(document.querySelector('pre')?.textContent).toContain('"ok"')
+  })
+
+  it('renders nothing for an empty list', () => {
+    renderWithProviders(
+      <Markdown>{fence('{"items":[]}', 'securo-followups')}</Markdown>,
+    )
+    expect(document.querySelector('pre')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Suggested follow-ups' })).not.toBeInTheDocument()
   })
 })
 

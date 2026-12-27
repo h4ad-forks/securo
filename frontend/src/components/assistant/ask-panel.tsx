@@ -234,7 +234,7 @@ function AskHistory({
       >
         <AlertCircle className="size-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />
         <p className="text-[13px] text-muted-foreground">
-          {t('agents.askPanel.history.loadFailed', { defaultValue: "Couldn't load threads." })}
+          {t('agents.askPanel.historyLoadFailed', { defaultValue: "Couldn't load threads." })}
         </p>
         <button
           type="button"
@@ -381,6 +381,8 @@ function AskChat({
     onOpenPage: openPage,
     readOnly,
   })
+  const setComposerInput = chat.setInput
+  const focusComposer = chat.focusInput
 
   const activeRuns = useActiveRuns(true)
   const activeRun = conversationId
@@ -435,15 +437,21 @@ function AskChat({
     void qc.invalidateQueries({ queryKey: MY_QUOTAS_KEY })
   }, [qc, conversationId])
 
-  const askAgain = (prompt?: string) => {
-    if (prompt) chat.setInput(prompt)
-    chat.focusInput()
-  }
+  const askAgain = useCallback(
+    (prompt?: string) => {
+      if (prompt) setComposerInput(prompt)
+      focusComposer()
+    },
+    [focusComposer, setComposerInput],
+  )
 
-  const pickPrompt = (text: string) => {
-    chat.setInput(text)
-    requestAnimationFrame(() => chat.focusInput())
-  }
+  const pickPrompt = useCallback(
+    (text: string) => {
+      setComposerInput(text)
+      requestAnimationFrame(() => focusComposer())
+    },
+    [focusComposer, setComposerInput],
+  )
 
   const suggestions = [
     {
@@ -543,6 +551,7 @@ function AskChat({
                 onRetry={() => void chat.refetchHistory()}
                 onResolved={reportResolved}
                 onAskAgain={askAgain}
+                onFollowUp={pickPrompt}
                 onRegenerate={() => void chat.regenerate()}
                 regenerating={chat.regenerating}
                 onFeedback={(messageId, rating) => void chat.setFeedback(messageId, rating)}

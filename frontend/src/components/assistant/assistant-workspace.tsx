@@ -280,6 +280,8 @@ export function AssistantWorkspace({
     onOpenPage: openPage,
     readOnly: !canWrite,
   })
+  const setComposerInput = chat.setInput
+  const focusComposer = chat.focusInput
 
   const knowledgeQuery = useQuery({
     queryKey: ['agent-knowledge', activeAgent?.id],
@@ -436,10 +438,10 @@ export function AssistantWorkspace({
 
   const askAgain = useCallback(
     (prompt?: string) => {
-      if (prompt) chat.setInput(prompt)
-      chat.focusInput()
+      if (prompt) setComposerInput(prompt)
+      focusComposer()
     },
-    [chat],
+    [focusComposer, setComposerInput],
   )
 
   const renameMutation = useMutation({
@@ -528,10 +530,13 @@ export function AssistantWorkspace({
     }
   }
 
-  const pickPrompt = (text: string) => {
-    chat.setInput(text)
-    requestAnimationFrame(() => chat.focusInput())
-  }
+  const pickPrompt = useCallback(
+    (text: string) => {
+      setComposerInput(text)
+      requestAnimationFrame(() => focusComposer())
+    },
+    [focusComposer, setComposerInput],
+  )
 
   const selectThread = (id: string, threadAgentId?: string) => {
     setSearchInput('')
@@ -751,6 +756,7 @@ export function AssistantWorkspace({
                       onRetry={() => void chat.refetchHistory()}
                       onResolved={reportResolved}
                       onAskAgain={askAgain}
+                      onFollowUp={pickPrompt}
                       onRegenerate={() => void chat.regenerate()}
                       regenerating={chat.regenerating}
                       onFeedback={(messageId, rating) => void chat.setFeedback(messageId, rating)}

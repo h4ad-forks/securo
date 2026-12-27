@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- the parser/renderer
    functions share the block schemas and validation with these components. */
 import { memo, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Database } from 'lucide-react'
 import { useDisplayLocale } from '@/hooks/use-display-locale'
 import { formatCurrency, ltrAmount } from '@/lib/format'
@@ -19,6 +20,10 @@ import { cn } from '@/lib/utils'
  *
  *   ```securo-source
  *   From 14 transactions in Dining · 1–30 Nov 2026
+ *   ```
+ *
+ *   ```securo-followups
+ *   { "items": ["Break it down by month", "Compare with my dining budget"] }
  *   ```
  *
  * Bodies are validated here. A block with invalid JSON or an invalid shape
@@ -51,9 +56,15 @@ export interface BarsSpec {
   data: BarItem[]
 }
 
+export interface FollowUpsSpec {
+  items: string[]
+}
+
 export const MAX_STAT_ITEMS = 4
 export const MAX_BARS = 8
 export const MAX_SOURCE_LENGTH = 300
+export const MAX_FOLLOW_UP_ITEMS = 3
+export const MAX_FOLLOW_UP_LENGTH = 120
 
 const MAX_STAT_LABEL = 80
 const MAX_STAT_VALUE = 80
@@ -136,6 +147,26 @@ export function normalizeSourceText(raw: string): string | null {
   const text = raw.replace(/\s+/g, ' ').trim()
   if (!text) return null
   return text.length > MAX_SOURCE_LENGTH ? `${text.slice(0, MAX_SOURCE_LENGTH - 1)}…` : text
+}
+
+/**
+ * Parse a `securo-followups` body. Null means the body is not valid JSON or
+ * has the wrong shape (so Markdown keeps the raw code block). An empty list
+ * returns `{ items: [] }` so the caller can render nothing instead of a block.
+ */
+export function parseFollowUps(raw: string): FollowUpsSpec | null {
+  const obj = parseObject(raw)
+  if (!obj || !Array.isArray(obj.items)) return null
+  if (obj.items.length === 0) return { items: [] }
+
+  const items: string[] = []
+  for (const entry of obj.items.slice(0, MAX_FOLLOW_UP_ITEMS)) {
+    if (typeof entry !== 'string') return null
+    const text = cleanText(entry, MAX_FOLLOW_UP_LENGTH)
+    if (!text) return null
+    items.push(text)
+  }
+  return { items }
 }
 
 const TONE_CLASS: Record<StatTone, string> = {
@@ -308,6 +339,51 @@ export const SourceLine = memo(
   (prev, next) => prev.text === next.text,
 )
 
+export interface FollowUpChipsProps {
+  items: string[]
+  onFollowUp?: (prompt: string) => void
+}
+
+function FollowUpChipsImpl({ items, onFollowUp }: FollowUpChipsProps) {
+  const { t } = useTranslation()
+  const visible = items
+    .map((item) => cleanText(item, MAX_FOLLOW_UP_LENGTH))
+    .filter((item): item is string => Boolean(item))
+    .slice(0, MAX_FOLLOW_UP_ITEMS)
+  if (visible.length === 0) return null
+
+  return (
+    <div
+      role="group"
+      aria-label={t('agents.workspace.timeline.followUps', {
+        defaultValue: 'Suggested follow-ups',
+      })}
+      className="mt-3 flex flex-wrap gap-1.5"
+    >
+      {visible.map((item, index) => (
+        <button
+          key={`${item}-${index}`}
+          type="button"
+          onClick={() => onFollowUp?.(item)}
+          disabled={!onFollowUp}
+          className="inline-flex min-h-11 max-w-full items-center rounded-lg border border-border bg-transparent px-2.5 py-2 text-start text-xs font-medium leading-snug break-words text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:min-h-8 sm:py-1"
+        >
+          {item}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Suggested next questions from the model, as quiet outline chips. */
+export const FollowUpChips = memo(
+  FollowUpChipsImpl,
+  (prev, next) =>
+    prev.onFollowUp === next.onFollowUp &&
+    prev.items.length === next.items.length &&
+    prev.items.every((item, index) => item === next.items[index]),
+)
+
 export type FencedBlockOutcome =
   | { kind: 'block'; node: ReactNode }
   | { kind: 'fallback' }
@@ -321,6 +397,7 @@ export type FencedBlockOutcome =
 export function renderFencedAnswerBlock(
   language: string | undefined,
   raw: string,
+  onFollowUp?: (prompt: string) => void,
 ): FencedBlockOutcome | null {
   switch (language) {
     case 'securo-stats': {
@@ -350,6 +427,15 @@ export function renderFencedAnswerBlock(
       return text
         ? { kind: 'block', node: <SourceLine text={text} /> }
         : { kind: 'empty' }
+    }
+    case 'securo-followups': {
+      const spec = parseFollowUps(raw)
+      if (!spec) return { kind: 'fallback' }
+      if (spec.items.length === 0) return { kind: 'empty' }
+      return {
+        kind: 'block',
+        node: <FollowUpChips items={spec.items} onFollowUp={onFollowUp} />,
+      }
     }
     default:
       return null
