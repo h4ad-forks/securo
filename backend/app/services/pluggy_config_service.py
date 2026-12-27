@@ -56,6 +56,13 @@ def _clean_credential(value: object) -> str:
     return cleaned
 
 
+def _seal_credential(value: str) -> str:
+    sealed = encrypt(value)
+    if sealed is None:
+        raise SecretStorageUnavailable("Could not encrypt the Pluggy credential")
+    return sealed
+
+
 def config_summary(row: PluggyConfig) -> dict:
     """Whether the stored pair still opens; values and ciphertext never leave."""
     configured = bool(decrypt(row.client_id_encrypted) and decrypt(row.client_secret_encrypted))
@@ -109,8 +116,8 @@ async def create_config(
     row = PluggyConfig(
         workspace_id=workspace_id,
         name=clean_name,
-        client_id_encrypted=encrypt(clean_client_id),
-        client_secret_encrypted=encrypt(clean_secret),
+        client_id_encrypted=_seal_credential(clean_client_id),
+        client_secret_encrypted=_seal_credential(clean_secret),
     )
     session.add(row)
     await session.commit()
@@ -141,9 +148,9 @@ async def update_config(
                 "Set a unique SECRET_KEY of at least 32 characters before saving credentials"
             )
         if client_id is not None:
-            row.client_id_encrypted = encrypt(_clean_credential(client_id))
+            row.client_id_encrypted = _seal_credential(_clean_credential(client_id))
         if client_secret is not None:
-            row.client_secret_encrypted = encrypt(_clean_credential(client_secret))
+            row.client_secret_encrypted = _seal_credential(_clean_credential(client_secret))
     await session.commit()
     await session.refresh(row)
     return row
