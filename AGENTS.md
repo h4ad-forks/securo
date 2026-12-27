@@ -40,6 +40,7 @@ uv run ruff check . && uv run ty check .
 ./scripts/lock.sh                         # after changing dependencies; commit uv.lock
 
 cd ../frontend && npm run lint && npm run build && npm test
+cd ../frontend && npm run storybook          # Storybook on :6006; agent chat stories in src/components/agents/__stories__
 ```
 
 Run lint, type check and the tests you touched before calling work done; CI runs the rest.

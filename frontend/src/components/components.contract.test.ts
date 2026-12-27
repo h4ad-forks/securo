@@ -19,8 +19,10 @@ const modules = import.meta.glob('@/components/**/*.tsx', {
   eager: false,
 }) as Record<string, () => Promise<Record<string, unknown>>>
 
+// Stories are not components: Storybook evaluates them on its own, and a story
+// module intentionally exports metadata instead of a renderable function.
 const paths = Object.keys(modules)
-  .filter((path) => !path.includes('.test.'))
+  .filter((path) => !path.includes('.test.') && !path.includes('.stories.'))
   .sort()
 
 // First evaluation of a module compiles its whole transitive graph through

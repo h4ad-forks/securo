@@ -1,73 +1,47 @@
-# React + TypeScript + Vite
+# Securo frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19, TypeScript, Vite 8, Tailwind 4, TanStack Query and react-router. The app is served on
+`:3000` by Docker Compose; this package also runs on its own for development.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm ci                 # install (the lockfile is the source of truth)
+npm run dev            # Vite dev server on :5173, proxies /api to :8000
+npm run lint           # ESLint
+npm run typecheck      # TypeScript project build
+npm test               # Vitest (node + jsdom projects)
+npm run build          # typecheck + production build + PWA precache check
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Storybook
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Storybook renders agent chat states and other components against mocked API responses with MSW.
+The configuration lives in `.storybook/`; stories sit next to the code as `*.stories.tsx`.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run storybook        # dev server on :6006
+npm run build-storybook  # static build in ./storybook-static
 ```
+
+The agent chat stories are under `src/components/agents/__stories__/`:
+
+- `chat-panel.stories.tsx` covers the chat panel states: empty, history, proposals, navigation,
+  memory, streaming, tools, errors, attachments, voice, mobile and RTL.
+- `global-chat-panel.stories.tsx` covers the docked, floating, history, no-agent and managed
+  assistant states.
+- `agent-button.stories.tsx` covers idle, working and unread states of the top-bar button.
+
+Storybook uses its own `.storybook/vite.config.ts`, so the app's PWA service worker does not
+intercept stories or mocked requests. The generated `.storybook/public/mockServiceWorker.js`
+belongs to MSW; refresh it with `npx msw init .storybook/public --save` after upgrading `msw`.
+
+## Layout
+
+- `src/pages/` route-level screens, lazy loaded in `src/App.tsx`.
+- `src/components/` shared and feature components, `src/components/ui/` is the shadcn-style kit.
+- `src/components/agents/` agent chat, proposals, knowledge, memory, tools and routines.
+- `src/contexts/` auth, workspace, collection and sidebar state.
+- `src/lib/` API client (`api.ts`), query invalidation, formatting, i18n and agent streams.
+- `src/locales/` translation bundles; every user-facing key must be added to all locales.
+- `docs/DESIGN.md` at the repo root records the interface conventions.
