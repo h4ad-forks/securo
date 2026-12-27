@@ -207,7 +207,7 @@ export function AppLayout() {
   }
   const localAuthEnabled = useLocalAuthEnabled()
 
-  // ⌘J / Ctrl+J toggles the global slide-over chat from anywhere.
+  // ⌘J / Ctrl+J opens the Ask panel from anywhere.
   // Distinct from ⌘K (command palette) so users can have both open.
   // Gated on agentsEnabled so the hotkey is a no-op when the feature is
   // off — keeps ⌘J free for browsers/other tools.
@@ -607,6 +607,37 @@ export function AppLayout() {
                 so until the workspace list lands there is no honest answer
                 — a placeholder beats both an empty sidebar and a guess. */}
             {workspaceLoading && <NavSkeleton />}
+            {!workspaceLoading && chatAvailable && (
+              <Link
+                to="/assistant"
+                onClick={() => setSidebarOpen(false)}
+                data-testid="nav-assistant"
+                aria-label={t('nav.assistant')}
+                className={cn(
+                  'flex items-center gap-3 text-[13px] font-medium transition-all rounded-lg px-3 py-2',
+                  location.pathname.startsWith('/assistant')
+                    ? 'bg-primary/[0.08] text-primary border-s-[3px] border-primary ps-[9px]'
+                    : 'text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground',
+                  desktopSidebarCollapsed && 'lg:h-10 lg:w-10 lg:justify-center lg:border-s-0 lg:px-0 lg:ps-0',
+                )}
+              >
+                <Sparkles
+                  size={17}
+                  className={cn(
+                    'shrink-0',
+                    location.pathname.startsWith('/assistant') ? 'text-primary' : 'text-sidebar-muted',
+                    desktopSidebarCollapsed && 'lg:h-5 lg:w-5',
+                  )}
+                />
+                <span className={cn('flex-1', desktopSidebarCollapsed && 'lg:hidden')}>{t('nav.assistant')}</span>
+                <kbd className={cn(
+                  'inline-flex h-[17px] items-center rounded border border-sidebar-border bg-sidebar px-1 font-mono text-[9.5px] font-semibold text-sidebar-muted/80',
+                  desktopSidebarCollapsed && 'lg:hidden',
+                )}>
+                  {isMac ? '⌘' : 'Ctrl'}&nbsp;J
+                </kbd>
+              </Link>
+            )}
             {!workspaceLoading && finalNavItems.map((item, idx) => {
               if (item.type === 'separator') {
                 // The first separator sits right below the search bar
@@ -911,9 +942,8 @@ export function AppLayout() {
         </Suspense>
       )}
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
-      {/* Slide-over global chat — opened from the sidebar pill or via
-          ⌘J. The previous floating bottom-right button was removed
-          since the entry point now lives in the sidebar next to ⌘K. */}
+      {/* Docked Ask panel: opened from the sidebar Assistant item, the
+          agent button or via ⌘J. Expanding it moves into /assistant. */}
       {chatAvailable && (
         <GlobalChatPanel
           instant={chatInstant}

@@ -3975,7 +3975,9 @@
       "recurringAuditor": {
         "name": "Audit opakujících se plateb",
         "description": "Vypisuje vaše odběry a upozorňuje na zapomenuté, duplicitní nebo zdražené platby."
-      }
+      },
+      "subtitleShort": "One click creates a working agent you can rename and edit.",
+      "use": "Use template"
     },
     "title": "Agenti",
     "subtitle": "Vytvářet konverzační asistenty nad vlastními daty v Securo. Každý agent může mít vlastní znalostní bázi, nástroje a poskytovatele.",
@@ -4080,7 +4082,8 @@
       },
       "conversations": "Konverzace",
       "newConversation": "Nová konverzace",
-      "untitled": "Nová konverzace"
+      "untitled": "Nová konverzace",
+      "deleteFailed": "Could not delete the agent"
     },
     "knowledge": {
       "title": "Znalostní báze",
@@ -4099,7 +4102,23 @@
       "chunks_one": "{{count}} část",
       "chunks_few": "{{count}} části",
       "chunks_many": "{{count}} části",
-      "chunks_other": "{{count}} částí"
+      "chunks_other": "{{count}} částí",
+      "addedOn": "Added {{date}}",
+      "emptyQuiet": "No knowledge files yet. Upload a PDF, Markdown or text file to give this agent a reference.",
+      "pin": "Pin (always include in context)",
+      "pinAria": "Pin {{title}}",
+      "pinFailed": "Couldn't update the file",
+      "pinned": "Pinned",
+      "pinnedNote": "Pinned files always go into the agent's context.",
+      "remove": "Remove",
+      "removeAria": "Remove {{title}}",
+      "removeFailed": "Couldn't remove the file",
+      "statusFailed": "Failed",
+      "statusPending": "Pending",
+      "statusProcessing": "Processing",
+      "statusReady": "Ready",
+      "unpin": "Unpin",
+      "unpinAria": "Unpin {{title}}"
     },
     "tools": {
       "title": "Nástroje",
@@ -4113,7 +4132,17 @@
       "enabledCount": "Zapnuto {{enabled}} z {{total}}",
       "enableAll": "Zapnout vše",
       "loading": "Načítání nástrojů…",
-      "unreachable": "Tyto servery neodpověděly, proto jejich nástroje níže chybí: {{servers}}"
+      "unreachable": "Tyto servery neodpověděly, proto jejich nástroje níže chybí: {{servers}}",
+      "builtinServer": "Built-in Securo MCP",
+      "disableAll": "Disable all",
+      "emptyQuiet": "No tools discovered. Connect an MCP server to let this agent use more of Securo.",
+      "filter": "Filter tools",
+      "footNote": "Tools come from your MCP servers. Proposal tools only draft a change until you approve it.",
+      "groupCount": "{{count}} tools",
+      "loadFailed": "Couldn't load the tools.",
+      "noMatches": "No tools match this filter.",
+      "proposeTag": "Proposal",
+      "reset": "Reset"
     },
     "chat": {
       "placeholder": "Napsat agentovi {{name}}...",
@@ -4243,7 +4272,87 @@
       "estimatedConversion": "Převod je odhad podle nejbližšího uloženého kurzu. Po uložení se může lišit.",
       "otherTransferSide": "Změní se i druhá strana převodu: {{fields}}",
       "transactionsMoved": "Přeřazené transakce",
-      "documentsDeleted": "Smazané doklady"
+      "documentsDeleted": "Smazané doklady",
+      "applyChange": "Apply change",
+      "applying": "Applying…",
+      "dismiss": "Dismiss",
+      "dismissing": "Dismissing…",
+      "waiting": "Waiting for you",
+      "appliedStatus": "Applied",
+      "appliedToast": "Change applied",
+      "dismissed": "Dismissed",
+      "dismissedDetail": "No changes made",
+      "checking": "Checking this proposal…",
+      "ariaLabel": "Proposal: {{title}}",
+      "persistFailed": "Applied, but couldn't save the decision.",
+      "dismissFailed": "Couldn't dismiss this proposal",
+      "notSet": "Not set",
+      "detail": {
+        "category": "Category",
+        "monthlyLimit": "Monthly limit",
+        "starts": "Starts",
+        "repeats": "Repeats",
+        "everyMonth": "Every month",
+        "oneMonth": "One month only"
+      },
+      "createBudget": {
+        "note": "You can edit or remove it later in Budgets."
+      },
+      "askAgain": {
+        "amount": "Ask for a different amount",
+        "other": "Ask for another option"
+      },
+      "followUp": {
+        "amount": "Suggest a different amount.",
+        "other": "Suggest a different option."
+      },
+      "openAccount": "Open account",
+      "openAccounts": "Open accounts",
+      "openBudget": "Open budget",
+      "openTransactions": "Open transactions",
+      "openGoals": "Open goals",
+      "openRules": "Open rules",
+      "openPayees": "Open payees",
+      "openCategories": "Open categories",
+      "openRecurring": "Open recurring",
+      "openAssets": "Open assets",
+      "openRoutines": "Open routines",
+      "outcome": {
+        "restore_assets": "Assets restored",
+        "categorize": "Transactions recategorized",
+        "create_category": "Category created",
+        "create_budget": "Budget created",
+        "create_manual_account": "Account added",
+        "create_payee_rule": "Rule created",
+        "create_rule": "Rule created",
+        "update_rule": "Rule updated",
+        "delete_rule": "Rule deleted",
+        "create_transaction": "Transaction added",
+        "update_transaction": "Transaction updated",
+        "update_transaction_notes": "Notes updated",
+        "create_recurring_transaction": "Recurring transaction added",
+        "update_recurring_transaction": "Recurring transaction updated",
+        "cancel_recurring_transaction": "Recurring transaction canceled",
+        "create_goal": "Goal created",
+        "update_goal": "Goal updated",
+        "link_transfer": "Transfer linked",
+        "unlink_transfer": "Transfer unlinked",
+        "update_budget": "Budget updated",
+        "delete_budget": "Budget deleted",
+        "update_manual_account": "Account updated",
+        "create_payee": "Payee added",
+        "update_payee": "Payee updated",
+        "merge_payees": "Payees merged",
+        "create_category_group": "Category group created",
+        "create_asset": "Asset added",
+        "update_asset": "Asset updated",
+        "archive_assets": "Assets archived",
+        "asset_purchase_backfill": "Purchase history filled in",
+        "create_routine": "Routine created",
+        "update_routine": "Routine updated",
+        "delete_routine": "Routine removed",
+        "run_routine": "Routine started"
+      }
     },
     "conversation": {
       "rename": "Přejmenovat",
@@ -4523,7 +4632,13 @@
         "timeout": "Trvalo déle než 10 minut",
         "stopped": "Přestala odpovídat",
         "agent_error": "Agent nemohl odpovědět"
-      }
+      },
+      "activeLabel": "Active",
+      "emptyQuiet": "No routines yet. Set one up to have this agent send a report on a schedule.",
+      "footNote": "Routines run while nobody is watching. Runs count against this workspace's limits, and each routine keeps its own thread of reports.",
+      "pausedLabel": "Paused",
+      "subtitleShort": "Work the agent does on its own. Reports arrive as notifications and threads.",
+      "viewUsage": "View usage"
     },
     "memory": {
       "title": "Paměť",
@@ -4545,7 +4660,8 @@
         "title": "O vás",
         "hint": "Vidíte to jen vy a používá se jen ve vašich konverzacích.",
         "empty": "Zatím nic. Řekněte agentovi, jak to máte rádi, a zapamatuje si to.",
-        "placeholder": "např. Výplatu dostávám 5."
+        "placeholder": "např. Výplatu dostávám 5.",
+        "note": "Private to you"
       },
       "receipt": {
         "add": "Zapamatováno:",
@@ -4558,7 +4674,8 @@
         "title": "Co ví",
         "hint": "Používá se v konverzacích všech v tomto workspace.",
         "empty": "Zatím nic. Sem patří obecná fakta o tomto workspace.",
-        "placeholder": "např. Kategorie Bydlení zahrnuje nájem a energie"
+        "placeholder": "např. Kategorie Bydlení zahrnuje nájem a energie",
+        "note": "General facts"
       },
       "allAgents": "Všichni agenti",
       "thisAgent": "Tento agent",
@@ -4568,11 +4685,407 @@
       "loadFailed": "Paměť se nepodařilo načíst",
       "retry": "Zkusit znovu",
       "changedSince": "Nevráceno: záznam jste mezitím změnili.",
-      "usageOthers": "{{count}} z {{max}} · {{others}} u jiných agentů"
+      "usageOthers": "{{count}} z {{max}} · {{others}} u jiných agentů",
+      "addPlaceholder": "Add a fact…",
+      "agentOnlyMeta": "this agent only",
+      "emptyAll": "No memories yet. Facts you add or the agent learns appear here.",
+      "everyAgentMeta": "every agent",
+      "scopeGeneral": "General",
+      "scopeHint": "Facts the agent learned or you added. About you is private to you; general notes are shared with every agent unless marked agent-only.",
+      "scopeLabel": "Memory scope",
+      "scopePerson": "About you",
+      "sourceAgent": "Learned",
+      "sourcePerson": "Added by you",
+      "usageEntries": "{{used}} of {{max}} entries"
     },
     "navigate": {
       "open": "Otevřít",
       "again": "Otevřít znovu"
+    },
+    "askPanel": {
+      "close": "Close assistant",
+      "composer": {
+        "placeholder": "Ask about this page…",
+        "placeholderPage": "Ask about {{page}}…"
+      },
+      "dialogTitle": "Ask {{name}}",
+      "empty": {
+        "line": "Ask about this page.",
+        "linePage": "Ask about {{page}} or this page."
+      },
+      "expand": "Expand to workspace",
+      "history": "Thread history",
+      "noAgents": "No agent available. Create one on the Agents page to ask about this page.",
+      "suggestions": {
+        "budget": "Compare spending with my budget",
+        "label": "Suggested questions",
+        "spending": "Where did my money go this month?",
+        "uncategorized": "Show uncategorized transactions"
+      },
+      "thisPage": "This page"
+    },
+    "providers": {
+      "aside": "External access and summary",
+      "capabilityInUse": "In use in this workspace",
+      "defaultSet": "Default provider updated",
+      "defaultTag": "Default",
+      "deleteFailed": "Could not delete the provider",
+      "deleteHint": "Agents using it will fall back to the instance default.",
+      "deleteProvider": "Delete provider",
+      "deleteTitle": "Delete {{name}}?",
+      "editProvider": "Edit {{name}} provider",
+      "emptyLine": "No model providers yet. Add one so agents can answer.",
+      "external": {
+        "clientSetup": "Client setup",
+        "copyEndpoint": "Copy endpoint URL",
+        "copySnippet": "Copy snippet",
+        "copyToken": "Copy token",
+        "description": "Connect Claude Desktop, ChatGPT or your own client to Securo's MCP server.",
+        "endpoint": "Endpoint",
+        "maskedNote": "The token is masked here; copying a snippet copies the full configuration.",
+        "shownOnce": "Shown once",
+        "title": "External access",
+        "token": "Token",
+        "tokenMasked": "Generated token (masked)",
+        "tokenWarning": "Copy the token now. Securo does not store it, so it cannot be shown again.",
+        "ttlHint": "Tokens expire in {{days}} days and are scoped to your user.",
+        "unavailable": "External access settings aren't available right now.",
+        "writeOnly": "A workspace editor or owner can generate a token."
+      },
+      "form": {
+        "defaultHint": "Agents without their own provider use this one.",
+        "description": "Keys stay on this server and are never shown again after saving."
+      },
+      "glance": {
+        "mcpReady": "MCP servers ready",
+        "providers": "providers",
+        "title": "At a glance",
+        "toolsAvailable": "tools available",
+        "voiceConnections": "voice connection"
+      },
+      "keysNote": "Keys stay on this server. They are never shown again after saving.",
+      "kind": {
+        "anthropic": "Anthropic",
+        "ollama": "Ollama",
+        "openai": "OpenAI",
+        "openai_compatible": "OpenAI-compatible"
+      },
+      "lastChecked": "Last checked {{when}}",
+      "loadFailed": "Couldn't load your AI providers.",
+      "manageAgents": "Manage agents",
+      "mcp": {
+        "add": "Add MCP server",
+        "builtinName": "Built-in Securo MCP",
+        "lastChecked": "Last checked {{when}}",
+        "loadFailed": "Couldn't load the MCP servers.",
+        "oneTool": "1 tool",
+        "source": {
+          "builtin": "Built in",
+          "instance": "Instance",
+          "manual": "Workspace",
+          "plugin": "Plugin"
+        },
+        "status": {
+          "needsSetup": "Needs setup",
+          "off": "Off",
+          "ready": "Ready",
+          "unchecked": "Not checked yet",
+          "unreachable": "Unreachable"
+        },
+        "subtitle": "Tools beyond Securo's own, built in or added to this workspace.",
+        "tools": "{{count}} tools"
+      },
+      "modelProviders": "Model providers",
+      "modelProvidersHint": "Where answers come from. Add each service once, then pick a model per agent.",
+      "moreActions": "More actions for {{name}}",
+      "noDefaultModel": "No default model",
+      "notUsed": "Not used by any agent yet",
+      "pageDescription": "Model connections, voice input and MCP servers available to your agents.",
+      "saveFailed": "Could not save the provider",
+      "setDefault": "Set as default",
+      "status": {
+        "connected": "Connected",
+        "notTested": "Not tested",
+        "unreachable": "Unreachable"
+      },
+      "testFailed": "Could not test the provider",
+      "testFailedGeneric": "The provider did not answer.",
+      "testOk": "The provider answered.",
+      "testing": "Testing…",
+      "usageLoading": "Loading usage…",
+      "usageUnavailable": "Could not load which agents use this provider.",
+      "usedBy": "Used by {{names}}",
+      "voice": {
+        "change": "Change",
+        "description": "Speak to the assistant instead of typing. The recording is transcribed and placed in the composer for review.",
+        "noProvider": "Add an OpenAI or OpenAI-compatible provider to turn on voice input.",
+        "on": "On · {{provider}} {{model}}",
+        "onGeneric": "On",
+        "onNoModel": "On · {{provider}}",
+        "privacy": "Recordings are never stored.",
+        "subtitle": "Turn speech into text in the composer.",
+        "toggleHint": "Turn voice input on or off",
+        "unavailable": "Unavailable",
+        "useProvider": "Use {{name}} for voice input"
+      }
+    },
+    "directory": {
+      "active": "Active",
+      "aiProviders": "AI providers",
+      "answeredDate": "Answered {{date}}",
+      "answeredToday": "Answered today",
+      "defaultHint": "Only one agent can be the default. It opens with ⌘J on any page.",
+      "defaultNote": "The default agent opens with ⌘J on any page.",
+      "defaultSwitch": "Default for {{name}}",
+      "deleteAgent": "Delete agent",
+      "editAgent": "Edit agent",
+      "emptyLine": "No agents yet. Start from a template above or create one from scratch.",
+      "filesCount": "{{count}} files",
+      "listTitle": "Agents",
+      "loadFailed": "Couldn't load your agents.",
+      "moreActions": "More actions for {{name}}",
+      "moreActionsHint": "Edit or delete this agent",
+      "noThreads": "No threads yet",
+      "oneFile": "1 file",
+      "oneThread": "1 thread",
+      "openChat": "Open chat",
+      "openChatAria": "Open chat with {{name}}",
+      "settings": "Settings",
+      "settingsAria": "Settings for {{name}}",
+      "subtitle": "Each agent has its own instructions, knowledge, tools and model.",
+      "threadsCount": "{{count}} threads",
+      "title": "Your agents"
+    },
+    "studio": {
+      "advanced": "Advanced",
+      "autoContextHint": "Adds your name, currency, today's date and account list at the start of every thread.",
+      "availability": "Availability",
+      "backToAgents": "Back to agents",
+      "changesNote": "Changes apply to new threads only. Open threads keep their context.",
+      "charCount": "{{count}} / {{max}}",
+      "color": "Colour",
+      "colors": {
+        "amber": "Amber",
+        "emerald": "Emerald",
+        "indigo": "Indigo",
+        "rose": "Rose",
+        "sky": "Sky"
+      },
+      "defaultHint": "Used when you start a new thread from the workspace or press ⌘J on any page. Only one agent can be default.",
+      "defaultSubline": "Default agent · {{provider}}",
+      "deleteAgent": "Delete agent",
+      "deleteConfirm": "Delete agent",
+      "deleteTitle": "Delete {{name}}?",
+      "identity": "Identity",
+      "instructions": "Instructions",
+      "instructionsHint": "Tell it what to do, what to avoid, and how to format answers.",
+      "instructionsLabel": "Instructions",
+      "knowledge": {
+        "subtitle": "What this agent can read, and what it remembers between threads.",
+        "title": "Knowledge & memory"
+      },
+      "manageProviders": "Manage providers",
+      "memoryHint": "Lets this agent remember facts across threads. Edit or remove facts in Knowledge & memory.",
+      "memoryLabel": "Memory",
+      "messagesThisMonth": "Messages this month",
+      "model": {
+        "title": "Model"
+      },
+      "profile": {
+        "subtitle": "How this agent presents itself, thinks and responds.",
+        "title": "Profile"
+      },
+      "providerHint": "Uses the {{name}} provider connection. The API key stays on the server.",
+      "providerHintNone": "Pick an AI provider for this agent. Keys stay on the server.",
+      "readOnly": "Read only",
+      "readOnlyHint": "You can see this agent but not change it.",
+      "saveChanges": "Save changes",
+      "sections": "Agent sections",
+      "tabs": {
+        "knowledge": "Knowledge & memory",
+        "profile": "Profile",
+        "routines": "Routines",
+        "tools": "Tools"
+      },
+      "temperatureHint": "Lower values are more literal. 0.4 is a good default.",
+      "temperatureInvalid": "Temperature must be a number between 0 and 2.",
+      "toolsSubtitle": "Choose which tools this agent may call. Proposals always wait for your approval.",
+      "toolsTitle": "Tools",
+      "usageOf": "{{current}} of {{maximum}}"
+    },
+    "workspace": {
+      "composer": {
+        "agentPickerAria": "Agent: {{name}}",
+        "chooseAgent": "Choose agent",
+        "enterNewline": "new line",
+        "enterSend": "send",
+        "escHint": "to stop",
+        "messageLabel": "Message {{name}}",
+        "placeholder": "Ask anything. @ accounts, / commands",
+        "send": "Send message",
+        "sendDisabled": "Type a message first",
+        "stop": "Stop the answer"
+      },
+      "context": {
+        "agent": "Agent",
+        "agentSettings": "Agent settings",
+        "applied": "Change applied",
+        "appliedNote": "The change was applied.",
+        "backgroundNote": "You can close this and come back. The answer stays in this thread.",
+        "closeContext": "Close context",
+        "context": "Context",
+        "customAgent": "Custom agent",
+        "defaultAgent": "Default agent",
+        "defaultProposal": "Proposal",
+        "defaultTag": "Default",
+        "dismissed": "Dismissed",
+        "dismissedNote": "No changes were made.",
+        "enabledTools": "{{count}} enabled",
+        "file": "1 file",
+        "files": "{{count}} files",
+        "knowledge": "Knowledge",
+        "label": "Thread context",
+        "lastAnswer": "Last answer",
+        "lastChange": "Last change",
+        "memory": "Memory",
+        "model": "Model",
+        "newThread": "New thread",
+        "newThreadNote": "Every thread keeps its own work, proposals and answers.",
+        "none": "None",
+        "notSetUp": "Not set up:",
+        "note": "1 note",
+        "notes": "{{count}} notes",
+        "pageContext": "Page context",
+        "proposal": "Proposal",
+        "proposalTitle": "{{kind}} proposal",
+        "resets": "Resets {{date}}",
+        "routine": "1 routine",
+        "routines": "{{count}} routines",
+        "routinesLabel": "Routines",
+        "runsInBackground": "Runs in background",
+        "setUp": "Set up",
+        "shortcut": "Ask the assistant on any page",
+        "started": "Started",
+        "status": "Status",
+        "steps": "Steps",
+        "stepsDone": "{{done}} of {{total}} done",
+        "stoppedByYou": "Stopped by you",
+        "stoppedNote": "No changes were made. Ask again to start over in this thread.",
+        "thisAgentCanUse": "This agent can use",
+        "thisThread": "This thread",
+        "today": "Today",
+        "tools": "Tools",
+        "usage": "Usage",
+        "usageCount": "{{current}} of {{maximum}} messages",
+        "waitingForYou": "Waiting for you",
+        "waitingNote": "One decision is waiting in the thread.",
+        "work": "Work",
+        "yes": "Yes",
+        "yesterday": "Yesterday"
+      },
+      "draft": {
+        "chooseAgent": "Choose agent: {{name}}",
+        "prompts": {
+          "goals": "How far along is my emergency fund?",
+          "income": "Compare income and expenses this year",
+          "spending": "Where did my money go this month?",
+          "subscriptions": "Which subscriptions renewed this month?"
+        },
+        "promptsLabel": "Suggested questions",
+        "subtitle": "Ask about your spending, budgets, goals or a page you're on. Attach a receipt to go deeper.",
+        "title": "What should we look into?"
+      },
+      "header": {
+        "agentSettings": "Agent settings",
+        "cancel": "Cancel",
+        "copyLink": "Copy thread link",
+        "delete": "Delete thread",
+        "deleteBody": "This removes the thread and its messages for everyone in this workspace.",
+        "deleteConfirm": "Delete thread",
+        "deleteFailed": "Couldn't delete the thread",
+        "deleteTitle": "Delete this thread?",
+        "linkCopied": "Thread link copied",
+        "linkCopyFailed": "Couldn't copy the link",
+        "more": "More thread actions",
+        "openThreads": "Open threads",
+        "rename": "Rename thread",
+        "renameDescription": "Give this thread a short name.",
+        "renameFailed": "Couldn't rename the thread",
+        "renameLabel": "Thread title",
+        "renamePlaceholder": "New thread",
+        "renameTitle": "Rename thread",
+        "save": "Save",
+        "toggleContext": "Toggle context panel"
+      },
+      "loadFailed": "Couldn't load your agents.",
+      "noAgents": {
+        "action": "Go to Agents",
+        "subtitle": "Create an agent to start a thread with your money.",
+        "title": "No agents yet"
+      },
+      "rail": {
+        "agentFallback": "Agent",
+        "agents": "Agents",
+        "back": "Back to Securo",
+        "close": "Close threads",
+        "earlier": "Earlier",
+        "label": "Threads",
+        "newThread": "New thread",
+        "noMatches": "No threads match \"{{query}}\".",
+        "noThreads": "No threads yet.",
+        "providers": "AI providers",
+        "search": "Search threads",
+        "switchWorkspace": "Switch workspace",
+        "today": "Today",
+        "working": "Working",
+        "workspaceAria": "Workspace: {{name}}",
+        "yesterday": "Yesterday"
+      },
+      "readOnly": {
+        "body": "Ask the assistant is available to members who can edit this workspace.",
+        "title": "View-only access"
+      },
+      "retry": "Try again",
+      "status": {
+        "answered": "Answered in {{time}}",
+        "answeredShort": "Answered",
+        "applied": "Applied",
+        "dismissed": "Dismissed",
+        "stopped": "Stopped",
+        "waiting": "Waiting for you",
+        "working": "Working · {{time}}"
+      },
+      "time": {
+        "day": "1d",
+        "days": "{{count}}d",
+        "hours": "{{count}}h",
+        "minutes": "{{count}}m",
+        "now": "now"
+      },
+      "timeline": {
+        "copied": "Answer copied",
+        "copy": "Copy answer",
+        "copyFailed": "Couldn't copy the answer",
+        "dismissError": "Dismiss",
+        "loadFailed": "Couldn't load this thread.",
+        "loading": "Loading thread…",
+        "retry": "Try again",
+        "stoppedBody": "Stopped before the summary was ready. Nothing was changed. Ask again whenever you want to pick it up.",
+        "work": {
+          "pendingNote": "The summary will appear here when it finishes.",
+          "remember": "Saving a memory note…",
+          "showPage": "Opening a page…",
+          "step": "1 step",
+          "steps": "{{count}} steps",
+          "stop": "Stop",
+          "stopAria": "Stop this work",
+          "stoppedAfter": "Stopped after {{time}}",
+          "thinking": "Thinking",
+          "worked": "Worked",
+          "workedFor": "Worked for {{time}}",
+          "workingFor": "Working for {{time}}"
+        }
+      }
     }
   },
   "reconciliation": {
@@ -6047,5 +6560,17 @@
     "taxPlaceholder": "0 nebo 15 %",
     "rateNeedsAmount": "Nejprve zadejte částku, aby šla daň spočítat.",
     "rateWorksOut": "{{rate}} → {{tax}}"
+  },
+  "management": {
+    "aiProviders": "AI providers",
+    "backToAssistant": "Back to Assistant",
+    "backToWorkspace": "Back to workspace",
+    "breadcrumb": "Breadcrumb",
+    "manage": "Manage",
+    "openAssistant": "Open Assistant",
+    "openChat": "Open chat",
+    "rail": "Management",
+    "workspaceFallback": "Workspace",
+    "workspacePill": "Workspace: {{name}}"
   }
 }

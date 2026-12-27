@@ -35,7 +35,11 @@ describe('AgentButton', () => {
   it('moves while a run works, and hovering shows what it is doing', async () => {
     const { button, onOpenRun } = setup([run()])
     expect(button).toHaveAttribute('data-working', 'true')
-    expect(screen.getByTestId('agent-working-ring')).toBeInTheDocument()
+    const ring = screen.getByTestId('agent-working-ring')
+    expect(ring).toBeInTheDocument()
+    // The ring is a compact circle around the robot icon, not around the pill.
+    expect(ring).toHaveClass('rounded-full', 'size-[24px]', 'left-1/2', 'top-1/2')
+    expect(ring.parentElement).toHaveClass('relative', 'inline-grid', 'size-4', 'shrink-0', 'place-items-center')
     fireEvent.pointerEnter(button)
     expect(await screen.findByText('Weekend spending?')).toBeInTheDocument()
     expect(screen.getByText('Using list transactions')).toBeInTheDocument()

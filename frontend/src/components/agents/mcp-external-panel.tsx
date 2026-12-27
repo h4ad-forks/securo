@@ -1,46 +1,67 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Check, Copy, KeyRound, Plug } from 'lucide-react'
+import { Check, ChevronDown, Copy, KeyRound, Loader2, Plug } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Hint } from '@/components/ui/tooltip'
+import { Tag } from '@/components/agents/management/primitives'
 import { agents } from '@/lib/api'
 
-type Snippet = { label: string; value: string }
 type ClientId = 'claude' | 'openai'
 
-function CopyButton({ value }: { value: string }) {
+const MASKED_TOKEN = '•'.repeat(24)
+
+/**
+ * Icon-only copy action. The value stays in the click closure, never rendered
+ * into the DOM, so a masked token field or snippet keeps the secret masked.
+ */
+function CopyButton({
+  value,
+  label,
+  className,
+}: {
+  value: string
+  label: string
+  className?: string
+}) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
+  const copiedLabel = copied ? t('agents.mcpExternal.copied', 'Copied') : label
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
-        } catch {
-          toast.error(t('agents.mcpExternal.copyFailed', 'Copy failed'))
-        }
-      }}
-      className="absolute top-2 end-2 inline-flex items-center gap-1 rounded-md border border-border bg-background/80 px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
-    >
-      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-      {copied ? t('agents.mcpExternal.copied', 'Copied') : t('agents.mcpExternal.copy', 'Copy')}
-    </button>
+    <Hint label={copiedLabel}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={copiedLabel}
+        className={`size-11 text-muted-foreground sm:size-8 ${className ?? ''}`}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1500)
+          } catch {
+            toast.error(t('agents.mcpExternal.copyFailed', 'Copy failed'))
+          }
+        }}
+      >
+        {copied ? <Check aria-hidden="true" className="size-3.5" /> : <Copy aria-hidden="true" className="size-3.5" />}
+      </Button>
+    </Hint>
   )
 }
 
-function CodeBlock({ value }: { value: string }) {
-  // Code and JSON read left to right in every language, copy button included.
+function CodeBlock({ display, copy, label }: { display: string; copy: string; label: string }) {
   return (
     <div className="relative" dir="ltr">
-      <pre className="bg-muted/50 border border-border rounded-md p-3 pe-16 text-[12px] leading-relaxed overflow-x-auto whitespace-pre">
-        <code>{value}</code>
+      <pre className="overflow-x-auto whitespace-pre rounded-lg border border-border bg-muted/40 p-3 pe-11 text-[11.5px] leading-relaxed">
+        <code>{display}</code>
       </pre>
-      <CopyButton value={value} />
+      <div className="absolute end-1 top-1">
+        <CopyButton value={copy} label={label} />
+      </div>
     </div>
   )
 }
@@ -63,9 +84,7 @@ function clientConfigFor(client: ClientId, url: string, token: string): string {
       2,
     )
   }
-  // OpenAI Responses API tool spec — paste into the `tools` array of
-  // your API call. ChatGPT.com itself adds MCP via the Connectors UI,
-  // not a JSON paste.
+  // OpenAI Responses API tool spec, for the `tools` array of an API call.
   return JSON.stringify(
     {
       type: 'mcp',
@@ -79,9 +98,22 @@ function clientConfigFor(client: ClientId, url: string, token: string): string {
   )
 }
 
-export function McpExternalPanel() {
+function curlFor(url: string, token: string): string {
+  return `curl -X POST ${url} \\\n  -H "Authorization: Bearer ${token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+}
+
+/**
+ * External access lives in the providers aside: the endpoint any MCP client
+ * can reach, and a user-scoped token generated on demand. The token stays in
+ * memory and is masked in the page; copy actions put the real value on the
+ * clipboard. Securo never stores or shows the token again.
+ */
+export function McpExternalPanel({ canWrite = true }: { canWrite?: boolean }) {
   const { t } = useTranslation()
-  const { data: info } = useQuery({ queryKey: ['agents-info'], queryFn: () => agents.info() })
+  const { data: info, isLoading, isError, refetch } = useQuery({
+    queryKey: ['agents-info'],
+    queryFn: () => agents.info(),
+  })
   const [result, setResult] = useState<{ token: string; expiresInDays: number } | null>(null)
   const [client, setClient] = useState<ClientId>('claude')
 
@@ -89,119 +121,235 @@ export function McpExternalPanel() {
     mutationFn: () => agents.mcpTokens.create(),
     onSuccess: (res) => {
       setResult({ token: res.token, expiresInDays: res.expires_in_days })
+      setClient('claude')
     },
     onError: () => toast.error(t('agents.mcpExternal.mintFailed', 'Could not mint token')),
   })
 
-  if (!info) return null
+  const header = (
+    <div className="flex items-center gap-2">
+      <span
+        aria-hidden="true"
+        className="grid size-[26px] place-items-center rounded-[7px] bg-accent text-accent-foreground"
+      >
+        <Plug className="size-3.5" />
+      </span>
+      <h2 id="external-access-title" className="text-[13.5px] font-semibold tracking-tight text-foreground">
+        {t('agents.providers.external.title', 'External access')}
+      </h2>
+    </div>
+  )
+
+  if (isLoading) {
+    return (
+      <section
+        aria-labelledby="external-access-title"
+        data-testid="external-access"
+        className="rounded-xl border border-border bg-card p-4 shadow-sm"
+      >
+        {header}
+        <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+          {t('agents.loading', 'Loading…')}
+        </p>
+      </section>
+    )
+  }
+
+  if (isError || !info) {
+    return (
+      <section
+        aria-labelledby="external-access-title"
+        data-testid="external-access"
+        className="rounded-xl border border-border bg-card p-4 shadow-sm"
+      >
+        {header}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
+            {t('agents.providers.external.unavailable', "External access settings aren't available right now.")}
+          </p>
+          <Button type="button" size="sm" variant="outline" className="h-11 px-2.5 text-xs sm:h-8" onClick={() => refetch()}>
+            {t('common.retry', 'Retry')}
+          </Button>
+        </div>
+      </section>
+    )
+  }
 
   // Prefer the backend-configured URL (AGENTS_EXTERNAL_MCP_URL) so deployments
   // behind an ingress/reverse proxy can point at a custom host/subpath/port.
   // Fall back to the direct :8765 endpoint derived from the browser location,
   // which matches the default Docker Compose setup.
-  const url =
-    info.external_mcp_url ||
-    `${window.location.protocol}//${window.location.hostname}:8765/mcp`
-
-  // The first three snippets are universal regardless of client choice.
-  const universalSnippets: Snippet[] = result
-    ? [
-        { label: t('agents.mcpExternal.snippets.token', 'Token'), value: result.token },
-        { label: t('agents.mcpExternal.snippets.url', 'MCP endpoint'), value: url },
-        {
-          label: t('agents.mcpExternal.snippets.curl', 'curl example'),
-          value: `curl -X POST ${url} \\\n  -H "Authorization: Bearer ${result.token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
-        },
-      ]
-    : []
-
-  const clientTabs: { id: ClientId; label: string }[] = [
-    { id: 'claude', label: t('agents.mcpExternal.clients.claude', 'Claude Desktop / Code / Cursor') },
-    { id: 'openai', label: t('agents.mcpExternal.clients.openai', 'OpenAI Responses API') },
-  ]
+  const url = info.external_mcp_url || `${window.location.protocol}//${window.location.hostname}:8765/mcp`
+  const ttlDays = info.mcp_external_ttl_days ?? result?.expiresInDays ?? 30
+  const token = result?.token ?? null
 
   return (
-    <div className="mt-8 bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-      <div className="flex items-start gap-3 px-4 sm:px-5 py-4 border-b border-border">
-        <div className="h-10 w-10 rounded-md bg-muted flex items-center justify-center shrink-0">
-          <Plug className="h-5 w-5 text-muted-foreground" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h2 className="text-base font-semibold">
-            {t('agents.mcpExternal.title', 'External MCP access')}
-          </h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            {t(
-              'agents.mcpExternal.subtitle',
-              "Plug an external agent (Claude Desktop, ChatGPT, n8n, a custom client) into Securo's built-in MCP server. The token below is scoped to your user and expires in {{days}} days.",
-              { days: info.mcp_external_ttl_days },
-            )}
-          </p>
-        </div>
-      </div>
-
-      <div className="px-4 sm:px-5 py-4 space-y-4">
-        {!result ? (
-          <Button
-            size="sm"
-            className="gap-1.5 h-8"
-            onClick={() => mintMut.mutate()}
-            disabled={mintMut.isPending}
-          >
-            <KeyRound size={13} />
-            {mintMut.isPending
-              ? t('agents.mcpExternal.minting', 'Generating…')
-              : t('agents.mcpExternal.mint', 'Generate token')}
-          </Button>
-        ) : (
-          <>
-            <div className="text-xs text-muted-foreground">
-              {t(
-                'agents.mcpExternal.warning',
-                "Copy now — Securo does not store the token, so we can't show it again. Revoke by rotating AGENTS_MCP_JWT_SECRET.",
-              )}
-            </div>
-            {universalSnippets.map((s) => (
-              <div key={s.label}>
-                <div className="text-xs font-medium text-muted-foreground mb-1.5">{s.label}</div>
-                <CodeBlock value={s.value} />
-              </div>
-            ))}
-
-            <div>
-              <div className="text-xs font-medium text-muted-foreground mb-1.5">
-                {t('agents.mcpExternal.snippets.clientConfig', 'Client integration')}
-              </div>
-              <Tabs value={client} onValueChange={(v) => setClient(v as ClientId)}>
-                <TabsList className="h-8">
-                  {clientTabs.map((tab) => (
-                    <TabsTrigger key={tab.id} value={tab.id} className="text-xs px-2.5 py-1">
-                      {tab.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                {clientTabs.map((tab) => (
-                  <TabsContent key={tab.id} value={tab.id} className="mt-2">
-                    <CodeBlock value={clientConfigFor(tab.id, url, result.token)} />
-                  </TabsContent>
-                ))}
-              </Tabs>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => {
-                setResult(null)
-                mintMut.reset()
-              }}
-            >
-              {t('agents.mcpExternal.regenerate', 'Generate another')}
-            </Button>
-          </>
+    <section
+      aria-labelledby="external-access-title"
+      data-testid="external-access"
+      className="rounded-xl border border-border bg-card p-4 shadow-sm"
+    >
+      {header}
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        {t(
+          'agents.providers.external.description',
+          "Connect Claude Desktop, ChatGPT or your own client to Securo's MCP server.",
         )}
+      </p>
+
+      <div className="mt-3">
+        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+          {t('agents.providers.external.endpoint', 'Endpoint')}
+        </div>
+        <div className="flex min-h-9 items-center gap-1 rounded-lg border border-border bg-muted/40 ps-2.5 pe-0.5">
+          <code dir="ltr" className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground">
+            {url}
+          </code>
+          <CopyButton
+            value={url}
+            label={t('agents.providers.external.copyEndpoint', 'Copy endpoint URL')}
+          />
+        </div>
       </div>
-    </div>
+
+      {canWrite ? (
+        <div className="mt-3">
+          <div className="mb-1.5 flex items-center gap-1.5">
+            <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+              {t('agents.providers.external.token', 'Token')}
+            </span>
+            <Tag>{t('agents.providers.external.shownOnce', 'Shown once')}</Tag>
+          </div>
+          <div className="flex min-h-9 items-center gap-1 rounded-lg border border-border bg-muted/40 ps-2.5 pe-0.5">
+            <code
+              dir="ltr"
+              aria-label={token ? t('agents.providers.external.tokenMasked', 'Generated token (masked)') : undefined}
+              className="min-w-0 flex-1 truncate font-mono text-[11.5px] tracking-[0.06em] text-muted-foreground"
+            >
+              {MASKED_TOKEN}
+            </code>
+            {token ? (
+              <CopyButton value={token} label={t('agents.providers.external.copyToken', 'Copy token')} />
+            ) : (
+              <span className="grid size-7 place-items-center text-muted-foreground" aria-hidden="true">
+                <KeyRound className="size-3.5" />
+              </span>
+            )}
+          </div>
+          {!token ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                className="mt-2 h-11 w-full gap-1.5 text-xs sm:h-9"
+                disabled={mintMut.isPending}
+                onClick={() => mintMut.mutate()}
+              >
+                {mintMut.isPending ? (
+                  <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+                ) : (
+                  <KeyRound aria-hidden="true" className="size-3.5" />
+                )}
+                {mintMut.isPending
+                  ? t('agents.mcpExternal.minting', 'Generating…')
+                  : t('agents.mcpExternal.mint', 'Generate token')}
+              </Button>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+                {t(
+                  'agents.providers.external.ttlHint',
+                  'Tokens expire in {{days}} days and are scoped to your user.',
+                  { days: ttlDays },
+                )}
+              </p>
+            </>
+          ) : (
+            <>
+              <p role="status" className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+                {t(
+                  'agents.providers.external.tokenWarning',
+                  'Copy the token now. Securo does not store it, so it cannot be shown again.',
+                )}
+              </p>
+              <details className="group mt-2 rounded-lg border border-border bg-muted/20">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  />
+                  {t('agents.providers.external.clientSetup', 'Client setup')}
+                </summary>
+                <div className="space-y-2.5 border-t border-border p-2.5">
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    {t(
+                      'agents.providers.external.maskedNote',
+                      'The token is masked here; copying a snippet copies the full configuration.',
+                    )}
+                  </p>
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
+                      {t('agents.mcpExternal.snippets.clientConfig', 'Client integration')}
+                    </div>
+                    <Tabs value={client} onValueChange={(value) => setClient(value as ClientId)}>
+                      <TabsList className="h-8">
+                        <TabsTrigger value="claude" className="px-2 py-1 text-[11px]">
+                          {t('agents.mcpExternal.clients.claude', 'Claude Desktop / Code / Cursor')}
+                        </TabsTrigger>
+                        <TabsTrigger value="openai" className="px-2 py-1 text-[11px]">
+                          {t('agents.mcpExternal.clients.openai', 'OpenAI Responses API')}
+                        </TabsTrigger>
+                      </TabsList>
+                      {(['claude', 'openai'] as const).map((id) => (
+                        <TabsContent key={id} value={id} className="mt-1.5">
+                          <CodeBlock
+                            display={clientConfigFor(id, url, '•'.repeat(12))}
+                            copy={clientConfigFor(id, url, token)}
+                            label={t('agents.providers.external.copySnippet', 'Copy snippet')}
+                          />
+                        </TabsContent>
+                      ))}
+                    </Tabs>
+                  </div>
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
+                      {t('agents.mcpExternal.snippets.curl', 'curl example')}
+                    </div>
+                    <CodeBlock
+                      display={curlFor(url, '•'.repeat(12))}
+                      copy={curlFor(url, token)}
+                      label={t('agents.providers.external.copySnippet', 'Copy snippet')}
+                    />
+                  </div>
+                </div>
+              </details>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2 h-11 w-full text-xs sm:h-8"
+                disabled={mintMut.isPending}
+                onClick={() => mintMut.mutate()}
+              >
+                {t('agents.mcpExternal.regenerate', 'Generate another')}
+              </Button>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+                {t(
+                  'agents.providers.external.ttlHint',
+                  'Tokens expire in {{days}} days and are scoped to your user.',
+                  { days: ttlDays },
+                )}
+              </p>
+            </>
+          )}
+        </div>
+      ) : (
+        <p className="mt-3 text-[11.5px] leading-relaxed text-muted-foreground">
+          {t(
+            'agents.providers.external.writeOnly',
+            'A workspace editor or owner can generate a token.',
+          )}
+        </p>
+      )}
+    </section>
   )
 }

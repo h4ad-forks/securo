@@ -102,12 +102,21 @@ export function AgentButton({ runs, unread, onOpen, onOpenRun, onOpenUnread, var
           data-working={working || undefined}
           className={cn('relative', variant === 'icon' && 'inline-flex items-center justify-center align-middle', className)}
         >
-          <span className="relative flex">
+          <span
+            className={cn(
+              'relative inline-grid shrink-0 place-items-center',
+              variant === 'pill' ? 'size-4' : 'size-[18px]',
+            )}
+          >
             <Bot size={variant === 'pill' ? 16 : 18} className={cn(working && 'text-primary')} />
             {working && (
-              // A ring turning around the robot while the agent works.
+              // A compact ring turning around the robot while the agent works:
+              // fixed to the icon's own box, never the pill around it.
               <span
-                className="pointer-events-none absolute -inset-[5px] rounded-full border-2 border-primary/20 border-t-primary motion-safe:animate-spin"
+                className={cn(
+                  'pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary/20 border-t-primary motion-safe:animate-spin',
+                  variant === 'pill' ? 'size-[24px]' : 'size-[26px]',
+                )}
                 data-testid="agent-working-ring"
                 aria-hidden
               />

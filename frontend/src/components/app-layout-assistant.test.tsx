@@ -72,6 +72,17 @@ function renderFromAgentsPage() {
   )
 }
 
+function renderDashboard() {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/" element={<AppLayout />}>
+        <Route index element={<h1>Dashboard content</h1>} />
+      </Route>
+    </Routes>,
+    { route: '/' },
+  )
+}
+
 beforeEach(() => {
   state.canWrite = true
 })
@@ -90,4 +101,22 @@ it('lands home without the chat for someone who cannot use it', async () => {
   expect(await screen.findByRole('heading', { name: 'Dashboard content' })).toBeInTheDocument()
   expect(screen.queryByText('assistant chat')).not.toBeInTheDocument()
   expect(screen.queryByText('agents page')).not.toBeInTheDocument()
+})
+
+it('shows the Assistant workspace item in the main sidebar when the chat is available', async () => {
+  renderDashboard()
+
+  // The phone-width test window keeps the sidebar off-canvas (aria-hidden);
+  // the item is still in the main nav and reaches /assistant.
+  const link = await screen.findByTestId('nav-assistant')
+  expect(link).toHaveAttribute('href', '/assistant')
+  expect(link).toHaveAttribute('aria-label', 'Assistant')
+})
+
+it('leaves the Assistant workspace item out for someone who cannot write', async () => {
+  state.canWrite = false
+  renderDashboard()
+
+  expect(await screen.findByRole('heading', { name: 'Dashboard content' })).toBeInTheDocument()
+  expect(screen.queryByTestId('nav-assistant')).not.toBeInTheDocument()
 })

@@ -216,7 +216,7 @@ const preview: Preview = {
   parameters: {
     options: {
       storySort: {
-        order: ['Agents', ['Chat', 'Widgets', 'Global panel', 'Agent button', 'Pages']],
+        order: ['Agents', ['Ask panel', 'Assistant workspace', 'Agent button', 'Pages']],
       },
     },
     layout: 'fullscreen',

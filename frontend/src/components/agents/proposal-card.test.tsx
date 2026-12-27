@@ -27,6 +27,9 @@ const {
   createPayee,
   updatePayee,
   mergePayees,
+  listProposals,
+  dismissProposal,
+  markAppliedProposal,
   displayLocaleRef,
 } =
   vi.hoisted(() => ({
@@ -50,10 +53,21 @@ const {
     updateTransaction: vi.fn(),
     createCategory: vi.fn(),
     createGroup: vi.fn(),
+    listProposals: vi.fn(),
+    dismissProposal: vi.fn(),
+    markAppliedProposal: vi.fn(),
     displayLocaleRef: { current: 'en-US' },
   }))
 vi.mock('@/lib/api', () => ({
   accounts: { create: createAccount, update: updateAccount },
+  agents: {
+    proposals: {
+      list: listProposals,
+      dismiss: dismissProposal,
+      markApplied: markAppliedProposal,
+    },
+    routines: { create: vi.fn(), update: vi.fn(), remove: vi.fn(), runNow: vi.fn() },
+  },
   assets: {
     create: createAsset,
     update: updateAsset,
@@ -83,6 +97,16 @@ afterEach(async () => {
   displayLocaleRef.current = 'en-US'
   await i18n.changeLanguage('en')
 })
+
+beforeEach(() => {
+  listProposals.mockReset()
+  dismissProposal.mockReset()
+  markAppliedProposal.mockReset()
+})
+
+const appliedText = () => t('agents.proposal.appliedStatus', { defaultValue: 'Applied' })
+const applyChangeText = () => t('agents.proposal.applyChange', { defaultValue: 'Apply change' })
+const dismissText = () => t('agents.proposal.dismiss', { defaultValue: 'Dismiss' })
 
 const debitLeg = {
   id: 'tx-debit',
@@ -607,7 +631,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     // First attempt rejects -> Apply stays retryable and not marked applied
     await user.click(screen.getByRole('button', { name: /Apply/ }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getByRole('button', { name: /Apply/ })).toBeEnabled()
     expect(invalidate).not.toHaveBeenCalled()
 
@@ -623,13 +647,13 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
       }),
     )
     expect(screen.getByRole('button', { name: /Apply/ })).toBeDisabled()
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(invalidate).not.toHaveBeenCalled()
 
     await act(async () => {
       resolveSecond({ id: 'asset-1' })
     })
-    await waitFor(() => expect(screen.getAllByText('applied').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(appliedText()).length).toBeGreaterThan(0))
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['assets'] }))
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['asset-groups'] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] })
@@ -662,7 +686,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     // First attempt rejects -> Apply remains enabled for retry
     await user.click(screen.getByRole('button', { name: /Apply/ }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getByRole('button', { name: /Apply/ })).toBeEnabled()
 
     // Retry -> stays disabled and unapplied while pending
@@ -675,12 +699,12 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
       ),
     )
     expect(screen.getByRole('button', { name: /Apply/ })).toBeDisabled()
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
 
     await act(async () => {
       resolveSecond({ id: 'asset-2' })
     })
-    await waitFor(() => expect(screen.getAllByText('applied').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(appliedText()).length).toBeGreaterThan(0))
   })
 
   it('formats old amount in target currency and proposed amount in new currency', () => {
@@ -775,7 +799,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     // First attempt rejects -> Apply stays available (not marked applied)
     await user.click(screen.getByRole('button', { name: /Apply/ }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getByRole('button', { name: /Apply/ })).toBeEnabled()
 
     // Retry -> stays pending (disabled, not applied) until promise resolves
@@ -784,12 +808,12 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
       expect(archiveAssetsBatch).toHaveBeenLastCalledWith(['a1', 'a2'], true),
     )
     expect(screen.getByRole('button', { name: /Apply/ })).toBeDisabled()
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
 
     await act(async () => {
       resolveSecond({ updated_count: 2 })
     })
-    await waitFor(() => expect(screen.getAllByText('applied').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(appliedText()).length).toBeGreaterThan(0))
     expect(updateAsset).not.toHaveBeenCalled()
   })
 
@@ -814,7 +838,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     await waitFor(() =>
       expect(archiveAssetsBatch).toHaveBeenCalledWith(['a1', 'a2'], true),
     )
-    await waitFor(() => expect(screen.getAllByText('applied').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(appliedText()).length).toBeGreaterThan(0))
   })
 
   it('marks archive_assets proposal stale when targets are missing, but accepts 0-change no-op when all exist', async () => {
@@ -835,7 +859,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
 
     await user.click(screen.getByRole('button', { name: /Apply/ }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getAllByText('stale').length).toBeGreaterThan(0)
     expect(screen.getByText(/1 target asset\(s\) no longer exist/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Apply/ })).not.toBeInTheDocument()
@@ -855,7 +879,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
       />,
     )
     await second.user.click(second.getByRole('button', { name: /Apply/ }))
-    await waitFor(() => expect(second.getAllByText('applied').length).toBeGreaterThan(0))
+    await waitFor(() => expect(second.getAllByText(appliedText()).length).toBeGreaterThan(0))
   })
 
   it('includes preview-time missing_ids in the stale archive result even when API returns none', async () => {
@@ -883,7 +907,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     const expectedMsg =
       '1 asset(s) updated, but 1 target asset(s) no longer exist; ask for a new proposal'
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expectedMsg))
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getAllByText('stale').length).toBeGreaterThan(0)
     expect(screen.getByText(expectedMsg)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Apply/ })).not.toBeInTheDocument()
@@ -921,7 +945,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     // First attempt rejects -> error surfaced, Apply remains retryable
     await user.click(screen.getByRole('button', { name: /Apply/ }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getByRole('button', { name: /Apply/ })).toBeEnabled()
 
     // Retry -> pending until resolved, then applied
@@ -937,12 +961,12 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
       }),
     )
     expect(screen.getByRole('button', { name: /Apply/ })).toBeDisabled()
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
 
     await act(async () => {
       resolveSecond({ asset: { id: 'asset-3' }, values_created: 2 })
     })
-    await waitFor(() => expect(screen.getAllByText('applied').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(appliedText()).length).toBeGreaterThan(0))
     expect(updateAsset).not.toHaveBeenCalled()
     expect(addAssetValue).not.toHaveBeenCalled()
   })
@@ -975,7 +999,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     const expectedMsg =
       '2 asset(s) updated, but 1 target asset(s) no longer exist; ask for a new proposal'
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expectedMsg))
-    expect(screen.queryAllByText('applied')).toHaveLength(0)
+    expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getAllByText('stale').length).toBeGreaterThan(0)
     expect(screen.getByText(expectedMsg)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Apply/ })).not.toBeInTheDocument()
@@ -1036,7 +1060,7 @@ describe('ProposalCard transaction and payee edits', () => {
 
   /** "Label: value" of every line of the card's change list. */
   const lines = () => screen.getAllByRole('listitem').map((item) => item.textContent)
-  const applyButton = () => screen.queryByRole('button', { name: t('agents.proposal.apply') })
+  const applyButton = () => screen.queryByRole('button', { name: applyChangeText() })
 
   const hotel = {
     id: 'tx-1',
@@ -1089,7 +1113,7 @@ describe('ProposalCard transaction and payee edits', () => {
 
     await user.click(applyButton()!)
     await waitFor(() => expect(updateTransaction).toHaveBeenCalledWith('tx-1', changes))
-    expect(await screen.findAllByText(t('agents.proposal.applied'))).not.toHaveLength(0)
+    expect(await screen.findAllByText(appliedText())).not.toHaveLength(0)
   })
 
   it('shows the converted amount a new rate gives, and sends only the rate', async () => {
@@ -1319,5 +1343,404 @@ describe('ProposalCard transaction and payee edits', () => {
     renderWithProviders(<ProposalCard toolCallId="call-refused" data={data as never} />)
     expect(screen.getByText(message)).toBeInTheDocument()
     expect(applyButton()).not.toBeInTheDocument()
+  })
+})
+
+describe('ProposalCard lifecycle', () => {
+  const budgetProposal = {
+    kind: 'create_budget' as const,
+    proposed: {
+      category_id: 'cat-dining',
+      category_name: 'Dining',
+      month: '2026-12-01',
+      amount: 900,
+      currency: 'BRL',
+      is_recurring: true,
+    },
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+    createBudget.mockReset().mockResolvedValue({ id: 'budget-1' })
+    vi.mocked(toast.success).mockReset()
+  })
+
+  it('renders the pending card with details, note and exactly Dismiss and Apply change', async () => {
+    listProposals.mockResolvedValue([])
+    renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Create budget' })).toBeInTheDocument()
+    expect(screen.getByText(t('agents.proposal.waiting', { defaultValue: 'Waiting for you' }))).toBeInTheDocument()
+    expect(screen.getByText(/Dining: .*900\.00.*December 2026/)).toBeInTheDocument()
+    expect(screen.getByText('Category')).toBeInTheDocument()
+    expect(screen.getByText('Monthly limit')).toBeInTheDocument()
+    expect(screen.getByText('Starts')).toBeInTheDocument()
+    expect(screen.getByText('Repeats')).toBeInTheDocument()
+    expect(screen.getByText('Every month')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        t('agents.proposal.createBudget.note', {
+          defaultValue: 'You can edit or remove it later in Budgets.',
+        }),
+      ),
+    ).toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: dismissText() })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: applyChangeText() })).toBeInTheDocument()
+    expect(screen.queryByText('PROPOSAL')).not.toBeInTheDocument()
+    expect(screen.queryByText(/reject/i)).not.toBeInTheDocument()
+  })
+
+  it('does not show the pending decisions while the server resolution is still loading', async () => {
+    let resolveList!: (items: never[]) => void
+    listProposals.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve
+        }),
+    )
+    renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      t('agents.proposal.checking', { defaultValue: 'Checking this proposal…' }),
+    )
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+
+    await act(async () => {
+      resolveList([])
+    })
+    expect(await screen.findByRole('button', { name: applyChangeText() })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: dismissText() })).toBeInTheDocument()
+  })
+
+  it('applies, records the decision with the created ref, shows Applied and links to the created budget', async () => {
+    listProposals.mockResolvedValue([])
+    markAppliedProposal.mockResolvedValue({
+      tool_call_id: 'call-budget',
+      status: 'applied',
+      created_ref: 'budget-1',
+      resolved_at: '2026-12-26T12:00:00Z',
+      resolved_by: 'user-1',
+    })
+    const onResolved = vi.fn()
+    const queryClient = createTestQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { user } = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={budgetProposal}
+        conversationId="conv-1"
+        onResolved={onResolved}
+      />,
+      { queryClient },
+    )
+
+    await user.click(await screen.findByRole('button', { name: applyChangeText() }))
+
+    await waitFor(() =>
+      expect(markAppliedProposal).toHaveBeenCalledWith('conv-1', 'call-budget', 'budget-1'),
+    )
+    expect(createBudget).toHaveBeenCalledWith({
+      category_id: 'cat-dining',
+      amount: 900,
+      month: '2026-12-01',
+      is_recurring: true,
+    })
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    expect(screen.getByText('Budget created')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open budget' })).toHaveAttribute('href', '/budgets')
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(onResolved).toHaveBeenCalledWith('applied', 'budget-1')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-proposals', 'conv-1'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-pending-proposals'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['budgets'] })
+  })
+
+  it('dismisses through the server, shows Dismissed with no changes, and calls the follow-up hook', async () => {
+    listProposals.mockResolvedValue([])
+    let resolveDismiss!: (item: {
+      tool_call_id: string
+      status: 'dismissed'
+      created_ref: null
+      resolved_at: string
+      resolved_by: string
+    }) => void
+    dismissProposal.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveDismiss = resolve
+        }),
+    )
+    const onResolved = vi.fn()
+    const onAskAgain = vi.fn()
+    const { user } = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={budgetProposal}
+        conversationId="conv-1"
+        onResolved={onResolved}
+        onAskAgain={onAskAgain}
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: dismissText() }))
+    expect(dismissProposal).toHaveBeenCalledWith('conv-1', 'call-budget')
+    expect(
+      screen.getByRole('button', {
+        name: t('agents.proposal.dismissing', { defaultValue: 'Dismissing…' }),
+      }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', {
+        name: t('agents.proposal.dismissing', { defaultValue: 'Dismissing…' }),
+      }),
+    ).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('button', { name: applyChangeText() })).toBeDisabled()
+
+    await act(async () => {
+      resolveDismiss({
+        tool_call_id: 'call-budget',
+        status: 'dismissed',
+        created_ref: null,
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      })
+    })
+
+    expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+    expect(
+      screen.getByText(t('agents.proposal.dismissedDetail', { defaultValue: 'No changes made' })),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(createBudget).not.toHaveBeenCalled()
+    expect(markAppliedProposal).not.toHaveBeenCalled()
+    expect(onResolved).toHaveBeenCalledWith('dismissed', undefined)
+
+    const followUp = screen.getByRole('button', { name: 'Ask for a different amount' })
+    await user.click(followUp)
+    expect(onAskAgain).toHaveBeenCalledWith('Suggest a different amount.')
+  })
+
+  it('shows a server-applied resolution on mount and ignores the old localStorage marker', async () => {
+    localStorage.setItem(
+      'securo:agent-proposal-applied',
+      JSON.stringify({ 'call-other': { ts: Date.now() } }),
+    )
+    listProposals.mockResolvedValue([
+      {
+        tool_call_id: 'call-budget',
+        status: 'applied' as const,
+        created_ref: 'budget-9',
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      },
+    ])
+    const applied = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    expect(await applied.findByText(appliedText())).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open budget' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(createBudget).not.toHaveBeenCalled()
+    applied.unmount()
+
+    // A stored marker for this call is ignored once a conversation is known.
+    localStorage.setItem(
+      'securo:agent-proposal-applied',
+      JSON.stringify({ 'call-budget': { ts: Date.now() } }),
+    )
+    listProposals.mockResolvedValue([])
+    const pending = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-2" />,
+    )
+    expect(await pending.findByRole('button', { name: applyChangeText() })).toBeInTheDocument()
+    expect(pending.queryByText(appliedText())).not.toBeInTheDocument()
+  })
+
+  it('shows a server-dismissed resolution on mount without pending decisions', async () => {
+    listProposals.mockResolvedValue([
+      {
+        tool_call_id: 'call-budget',
+        status: 'dismissed',
+        created_ref: null,
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      },
+    ])
+    renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+    expect(
+      screen.getByText(t('agents.proposal.dismissedDetail', { defaultValue: 'No changes made' })),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+  })
+
+  it('maps applied rows to the created object route, and links routines only with an agent id', async () => {
+    listProposals.mockResolvedValue([
+      {
+        tool_call_id: 'call-account',
+        status: 'applied',
+        created_ref: 'acc-1',
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      },
+    ])
+    const account = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-account"
+        data={{
+          kind: 'create_manual_account',
+          proposed: {
+            name: 'Wallet',
+            type: 'checking',
+            currency: 'BRL',
+            current_balance: 100,
+            opening_balance: 100,
+          },
+        }}
+        conversationId="conv-account"
+      />,
+    )
+    expect(await account.findByRole('link', { name: 'Open account' })).toHaveAttribute(
+      'href',
+      '/accounts/acc-1',
+    )
+    account.unmount()
+
+    listProposals.mockResolvedValue([
+      {
+        tool_call_id: 'call-routine',
+        status: 'applied',
+        created_ref: 'routine-1',
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      },
+    ])
+    const linked = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-routine"
+        data={{
+          kind: 'create_routine',
+          proposed: { name: 'Weekly check', instructions: 'Check budgets', agent_id: 'agent-7' },
+        }}
+        conversationId="conv-routine"
+      />,
+    )
+    expect(await linked.findByRole('link', { name: 'Open routines' })).toHaveAttribute(
+      'href',
+      '/agents/agent-7?tab=routines',
+    )
+    linked.unmount()
+
+    const unlinked = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-routine"
+        data={{
+          kind: 'create_routine',
+          proposed: { name: 'Weekly check', instructions: 'Check budgets' },
+        }}
+        conversationId="conv-routine-2"
+      />,
+    )
+    expect(await unlinked.findByText(appliedText())).toBeInTheDocument()
+    expect(unlinked.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('resolves a 409 conflict by refetching the server resolution instead of retrying the apply', async () => {
+    listProposals
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([
+        {
+          tool_call_id: 'call-budget',
+          status: 'applied',
+          created_ref: 'budget-server',
+          resolved_at: '2026-12-26T12:00:00Z',
+          resolved_by: 'user-1',
+        },
+      ])
+    markAppliedProposal.mockRejectedValue({
+      response: { status: 409, data: { detail: 'Proposal already resolved' } },
+    })
+    const { user } = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: applyChangeText() }))
+
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    expect(createBudget).toHaveBeenCalledTimes(1)
+    expect(markAppliedProposal).toHaveBeenCalledTimes(1)
+    expect(listProposals.mock.calls.length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByRole('link', { name: 'Open budget' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the card with an error surface when the server refuses the apply, and Dismiss still works', async () => {
+    listProposals.mockResolvedValue([])
+    createBudget.mockRejectedValue({
+      response: { status: 403, data: { detail: 'Permission denied for this workspace' } },
+    })
+    dismissProposal.mockResolvedValue({
+      tool_call_id: 'call-budget',
+      status: 'dismissed',
+      created_ref: null,
+      resolved_at: '2026-12-26T12:00:00Z',
+      resolved_by: 'user-1',
+    })
+    vi.mocked(toast.error).mockReset()
+    const { user } = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: applyChangeText() }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Permission denied for this workspace')
+    expect(toast.error).toHaveBeenCalled()
+    expect(markAppliedProposal).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: 'Create budget' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: applyChangeText() })).toBeEnabled()
+    expect(screen.getByRole('button', { name: dismissText() })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: dismissText() }))
+    expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+  })
+
+  it('falls back to localStorage for apply and dismiss when there is no conversationId', async () => {
+    const first = renderWithProviders(
+      <ProposalCard toolCallId="call-local-apply" data={budgetProposal} />,
+    )
+    await first.user.click(screen.getByRole('button', { name: applyChangeText() }))
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    expect(listProposals).not.toHaveBeenCalled()
+    expect(markAppliedProposal).not.toHaveBeenCalled()
+    first.unmount()
+
+    const second = renderWithProviders(
+      <ProposalCard toolCallId="call-local-apply" data={budgetProposal} />,
+    )
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    second.unmount()
+
+    const third = renderWithProviders(
+      <ProposalCard toolCallId="call-local-dismiss" data={budgetProposal} />,
+    )
+    await third.user.click(screen.getByRole('button', { name: dismissText() }))
+    expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+    expect(dismissProposal).not.toHaveBeenCalled()
+    third.unmount()
+
+    renderWithProviders(<ProposalCard toolCallId="call-local-dismiss" data={budgetProposal} />)
+    expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
   })
 })

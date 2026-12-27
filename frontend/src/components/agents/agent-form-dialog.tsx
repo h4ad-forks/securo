@@ -190,7 +190,7 @@ export function AgentFormDialog({ open, onOpenChange, agent, preset }: Props) {
                   )}
                 </p>
                 <Link
-                  to="/agents/connections"
+                  to="/agents/providers"
                   onClick={() => onOpenChange(false)}
                   className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-primary hover:underline"
                 >
@@ -205,7 +205,7 @@ export function AgentFormDialog({ open, onOpenChange, agent, preset }: Props) {
                 <div className="flex items-center justify-between">
                   <Label>{t('agents.form.connection')}</Label>
                   <Link
-                    to="/agents/connections"
+                    to="/agents/providers"
                     className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
                     onClick={() => onOpenChange(false)}
                   >

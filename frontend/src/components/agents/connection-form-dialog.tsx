@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -17,22 +19,12 @@ import { Switch } from '@/components/ui/switch'
 import { agents } from '@/lib/api'
 import type { LlmConnection, LlmConnectionKind } from '@/lib/api'
 import { extractApiError } from '@/lib/api-errors'
+import { PROVIDER_KIND_INFO, providerKindLabel } from './providers/provider-kind'
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   connection?: LlmConnection | null
-}
-
-const KIND_LABELS: Record<LlmConnectionKind, { label: string; needsBaseUrl: boolean; needsKey: boolean; modelHint: string; urlHint: string; defaultModel?: string }> = {
-  ollama: { label: 'Ollama', needsBaseUrl: false, needsKey: false, modelHint: 'llama3.1:8b', urlHint: 'http://host.docker.internal:11434' },
-  // OpenAI + Anthropic ship a sensible default model so non-tech users
-  // don't need to know which id to type. Self-hosted kinds (Ollama,
-  // OpenAI-compatible) intentionally have NO default — the right model
-  // depends on what the user actually has installed/loaded.
-  openai: { label: 'OpenAI', needsBaseUrl: false, needsKey: true, modelHint: 'gpt-4o-mini', urlHint: '', defaultModel: 'gpt-4o-mini' },
-  anthropic: { label: 'Anthropic', needsBaseUrl: false, needsKey: true, modelHint: 'claude-haiku-4-5', urlHint: '', defaultModel: 'claude-haiku-4-5' },
-  openai_compatible: { label: 'OpenAI-compatible (LM Studio, vLLM, Groq, Together, …)', needsBaseUrl: true, needsKey: false, modelHint: 'llama3.1-70b', urlHint: 'http://192.168.1.142:1234' },
 }
 
 export function ConnectionFormDialog({ open, onOpenChange, connection }: Props) {
@@ -59,7 +51,7 @@ export function ConnectionFormDialog({ open, onOpenChange, connection }: Props) 
     setKind(newKind)
     if (isEdit) return
     if (modelTouched) return
-    setDefaultModel(KIND_LABELS[newKind].defaultModel ?? '')
+    setDefaultModel(PROVIDER_KIND_INFO[newKind].defaultModel ?? '')
   }
 
   const [formSource, setFormSource] = useState<{ connection: typeof connection; open: typeof open } | null>(null)
@@ -72,7 +64,7 @@ export function ConnectionFormDialog({ open, onOpenChange, connection }: Props) 
       setApiKey('')
       setKeyTouched(false)
       setDefaultModel(connection.default_model ?? '')
-      // Editing a saved connection — treat the field as already
+      // Editing a saved connection: treat the field as already
       // user-touched so kind swaps don't clobber what's stored.
       setModelTouched(true)
       setIsDefault(connection.is_default)
@@ -85,13 +77,13 @@ export function ConnectionFormDialog({ open, onOpenChange, connection }: Props) 
       // Seed the model field with the initial kind's default (none
       // for ollama). Switching kinds inside the form will re-seed via
       // handleKindChange.
-      setDefaultModel(KIND_LABELS['ollama'].defaultModel ?? '')
+      setDefaultModel(PROVIDER_KIND_INFO.ollama.defaultModel ?? '')
       setModelTouched(false)
       setIsDefault(false)
     }
   }
 
-  const meta = KIND_LABELS[kind]
+  const meta = PROVIDER_KIND_INFO[kind]
 
   const saveMut = useMutation({
     mutationFn: async () => {
@@ -113,20 +105,24 @@ export function ConnectionFormDialog({ open, onOpenChange, connection }: Props) 
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['agent-connections'] })
       onOpenChange(false)
-      toast.success(isEdit ? t('agents.connections.updated') : t('agents.connections.created'))
+      toast.success(
+        isEdit
+          ? t('agents.connections.updated', 'Provider updated')
+          : t('agents.connections.created', 'Provider added'),
+      )
     },
     onError: (err: unknown) => {
-      toast.error(extractApiError(err, t('agents.connections.saveFailed')))
+      toast.error(extractApiError(err, t('agents.connections.saveFailed', 'Save failed')))
     },
   })
 
   const submit = () => {
     if (!name.trim()) {
-      toast.error(t('agents.connections.nameRequired'))
+      toast.error(t('agents.connections.nameRequired', 'Name is required'))
       return
     }
     if (meta.needsBaseUrl && !baseUrl.trim()) {
-      toast.error(t('agents.connections.baseUrlRequired'))
+      toast.error(t('agents.connections.baseUrlRequired', 'Endpoint URL is required for this provider'))
       return
     }
     saveMut.mutate()
@@ -136,68 +132,107 @@ export function ConnectionFormDialog({ open, onOpenChange, connection }: Props) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{isEdit ? t('agents.connections.editTitle') : t('agents.connections.createTitle')}</DialogTitle>
+          <DialogTitle>
+            {isEdit
+              ? t('agents.connections.editTitle', 'Edit AI provider')
+              : t('agents.connections.createTitle', 'New AI provider')}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              'agents.providers.form.description',
+              'Keys stay on this server and are never shown again after saving.',
+            )}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-2">
           <div className="grid gap-2">
-            <Label>{t('agents.connections.name')}</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('agents.connections.namePlaceholder')} />
+            <Label htmlFor="connection-name">{t('agents.connections.name', 'Name')}</Label>
+            <Input
+              id="connection-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('agents.connections.namePlaceholder', 'My Ollama (local)')}
+            />
           </div>
           <div className="grid gap-2">
-            <Label>{t('agents.connections.kind')}</Label>
+            <Label htmlFor="connection-kind">{t('agents.connections.kind', 'Provider type')}</Label>
             <Select value={kind} onValueChange={(v) => handleKindChange(v as LlmConnectionKind)} disabled={isEdit}>
-              <SelectTrigger>
+              <SelectTrigger id="connection-kind" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(Object.keys(KIND_LABELS) as LlmConnectionKind[]).map((k) => (
+                {(Object.keys(PROVIDER_KIND_INFO) as LlmConnectionKind[]).map((k) => (
                   <SelectItem key={k} value={k}>
-                    {KIND_LABELS[k].label}
+                    {providerKindLabel(k, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="grid gap-2">
-            <Label>
-              {t('agents.connections.baseUrl')}
-              {!meta.needsBaseUrl && <span className="text-xs text-muted-foreground ms-1">({t('agents.connections.optional')})</span>}
+            <Label htmlFor="connection-base-url">
+              {t('agents.connections.baseUrl', 'Endpoint URL')}
+              {!meta.needsBaseUrl && (
+                <span className="ms-1 text-xs text-muted-foreground">
+                  ({t('agents.connections.optional', 'optional')})
+                </span>
+              )}
             </Label>
             <Input
+              id="connection-base-url"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder={meta.urlHint || t('agents.connections.baseUrlPlaceholder')}
+              placeholder={meta.urlHint || t('agents.connections.baseUrlPlaceholder', 'https://...')}
             />
             {kind === 'ollama' && (
               <p className="text-xs text-muted-foreground">
-                {t('agents.connections.ollamaHint')}
+                {t(
+                  'agents.connections.ollamaHint',
+                  'If Ollama runs on your host machine, use http://host.docker.internal:11434 (Mac/Windows) or your host IP (Linux).',
+                )}
               </p>
             )}
             {kind === 'openai_compatible' && (
               <p className="text-xs text-muted-foreground">
-                {t('agents.connections.openaiCompatHint')}
+                {t(
+                  'agents.connections.openaiCompatHint',
+                  'Just paste the host:port (e.g. http://192.168.1.142:1234). The /v1 path is added automatically. From inside Docker on Mac/Windows, replace localhost with host.docker.internal.',
+                )}
               </p>
             )}
           </div>
           <div className="grid gap-2">
-            <Label>
-              {t('agents.connections.apiKey')}
-              {!meta.needsKey && <span className="text-xs text-muted-foreground ms-1">({t('agents.connections.optional')})</span>}
+            <Label htmlFor="connection-api-key">
+              {t('agents.connections.apiKey', 'API key / token')}
+              {!meta.needsKey && (
+                <span className="ms-1 text-xs text-muted-foreground">
+                  ({t('agents.connections.optional', 'optional')})
+                </span>
+              )}
             </Label>
             <Input
+              id="connection-api-key"
               type="password"
+              autoComplete="off"
               value={apiKey}
               onChange={(e) => {
                 setApiKey(e.target.value)
                 setKeyTouched(true)
               }}
-              placeholder={isEdit && connection?.has_api_key ? t('agents.connections.apiKeyPlaceholderEdit') : t('agents.connections.apiKeyPlaceholder')}
+              placeholder={
+                isEdit && connection?.has_api_key
+                  ? t('agents.connections.apiKeyPlaceholderEdit', 'Leave blank to keep the existing key')
+                  : t('agents.connections.apiKeyPlaceholder', 'sk-... or leave blank for local providers')
+              }
             />
-            <p className="text-xs text-muted-foreground">{t('agents.connections.apiKeyHint')}</p>
+            <p className="text-xs text-muted-foreground">
+              {t('agents.connections.apiKeyHint', 'Stored encrypted using your instance secret. Never returned by the API.')}
+            </p>
           </div>
           <div className="grid gap-2">
-            <Label>{t('agents.connections.defaultModel')}</Label>
+            <Label htmlFor="connection-default-model">{t('agents.connections.defaultModel', 'Default model')}</Label>
             <Input
+              id="connection-default-model"
               value={defaultModel}
               onChange={(e) => {
                 setDefaultModel(e.target.value)
@@ -206,19 +241,41 @@ export function ConnectionFormDialog({ open, onOpenChange, connection }: Props) 
               placeholder={meta.modelHint}
             />
           </div>
-          <div className="flex items-center gap-2">
-            <Switch checked={isDefault} onCheckedChange={(v) => setIsDefault(!!v)} />
-            <Label className="cursor-pointer" onClick={() => setIsDefault(!isDefault)}>
-              {t('agents.connections.setAsDefault')}
-            </Label>
+          <div className="flex items-start gap-2.5">
+            <Switch
+              id="connection-default-switch"
+              checked={isDefault}
+              onCheckedChange={(v) => setIsDefault(!!v)}
+              aria-labelledby="connection-default-label"
+            />
+            <div className="min-w-0">
+              <Label
+                id="connection-default-label"
+                htmlFor="connection-default-switch"
+                className="cursor-pointer"
+              >
+                {t('agents.connections.setAsDefault', 'Use as default for new agents')}
+              </Label>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {t(
+                  'agents.providers.form.defaultHint',
+                  'Agents without their own provider use this one.',
+                )}
+              </p>
+            </div>
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('agents.connections.cancel')}
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t('agents.connections.cancel', 'Cancel')}
           </Button>
-          <Button onClick={submit} disabled={saveMut.isPending}>
-            {saveMut.isPending ? t('agents.connections.saving') : isEdit ? t('agents.connections.save') : t('agents.connections.create')}
+          <Button type="button" onClick={submit} disabled={saveMut.isPending}>
+            {saveMut.isPending && <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />}
+            {saveMut.isPending
+              ? t('agents.connections.saving', 'Saving…')
+              : isEdit
+                ? t('agents.connections.save', 'Save')
+                : t('agents.connections.create', 'Create')}
           </Button>
         </DialogFooter>
       </DialogContent>

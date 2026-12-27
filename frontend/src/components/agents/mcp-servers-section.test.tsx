@@ -55,11 +55,29 @@ describe('McpServersSection', () => {
   it('lists every server with where it comes from and how it stands', async () => {
     renderWithProviders(<McpServersSection />)
     const securo = await screen.findByTestId('mcp-server-securo')
+    expect(securo).toHaveTextContent('Built-in Securo MCP')
     expect(securo).toHaveTextContent('Built in')
+    expect(securo).toHaveTextContent('Ready')
     expect(within(securo).queryByRole('button', { name: 'Check' })).not.toBeInTheDocument()
-    expect(screen.getByTestId('mcp-server-firecrawl')).toHaveTextContent('From a plugin')
+    expect(screen.getByTestId('mcp-server-firecrawl')).toHaveTextContent('Plugin')
     expect(screen.getByTestId('mcp-server-firecrawl')).toHaveTextContent('Needs setup')
-    expect(screen.getByTestId('mcp-server-web-tools')).toHaveTextContent('Tools: 2')
+    expect(screen.getByTestId('mcp-server-web-tools')).toHaveTextContent('Workspace')
+    expect(screen.getByTestId('mcp-server-web-tools')).toHaveTextContent('Ready')
+    expect(screen.getByTestId('mcp-server-web-tools')).toHaveTextContent('2 tools')
+  })
+
+  it('shows an unreachable server with its last error and when it was checked', async () => {
+    const broken = server({
+      id: 's5', name: 'market', label: 'Market data', source: 'manual', address: 'https://market.example',
+      tool_count: null, last_error: 'Connection refused', checked_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+    })
+    api.list.mockResolvedValue([builtin, broken])
+    renderWithProviders(<McpServersSection />)
+    const row = await screen.findByTestId('mcp-server-market')
+    expect(row).toHaveTextContent('Unreachable')
+    expect(row).toHaveTextContent('Connection refused')
+    expect(row).toHaveTextContent('Last checked 2h ago')
+    expect(row).toHaveTextContent('https://market.example')
   })
 
   it('adds a server by hand, with the header it needs, and shows it', async () => {
@@ -71,7 +89,7 @@ describe('McpServersSection', () => {
     renderWithProviders(<McpServersSection />)
     await screen.findByTestId('mcp-server-firecrawl')
     expect(screen.queryByTestId('mcp-server-web-tools')).not.toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('button', { name: 'Add server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add MCP server' }))
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Web tools' } })
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'https://tools.example/mcp' } })
     fireEvent.change(screen.getByLabelText('Header'), { target: { value: 'X-Api-Key' } })
@@ -84,7 +102,7 @@ describe('McpServersSection', () => {
     )
     // Saved: the dialog closes and the list shows the new server.
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(await screen.findByTestId('mcp-server-web-tools')).toHaveTextContent('Tools: 2')
+    expect(await screen.findByTestId('mcp-server-web-tools')).toHaveTextContent('2 tools')
   })
 
   it('sets up a plugin server with the fields its plugin asks for', async () => {
@@ -162,7 +180,7 @@ describe('McpServersSection', () => {
     renderWithProviders(<McpServersSection />)
     await screen.findByTestId('mcp-server-web-tools')
     expect(screen.queryByRole('button', { name: 'Browse plugins' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add server' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add MCP server' })).toBeInTheDocument()
   })
 
   it('offers no edit for a plugin server with nothing to fill in', async () => {
@@ -180,7 +198,7 @@ describe('McpServersSection', () => {
     role.canManage = false
     renderWithProviders(<McpServersSection />)
     await screen.findByTestId('mcp-server-web-tools')
-    expect(screen.queryByRole('button', { name: 'Add server' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add MCP server' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Check' })).not.toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })

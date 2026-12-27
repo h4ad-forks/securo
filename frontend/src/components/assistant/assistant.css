@@ -1,0 +1,133 @@
+/* Styles for the Assistant workspace and the shared assistant components.
+   Everything colour-related comes from Securo's theme tokens so light and dark
+   both keep working; only motion and glass surfaces live here. */
+
+.assistant-glass {
+  background: color-mix(in oklab, var(--card) 82%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.08);
+  backdrop-filter: blur(16px) saturate(1.08);
+}
+
+.assistant-elevated {
+  box-shadow: 0 16px 40px -22px rgb(0 0 0 / 0.3);
+}
+
+.dark .assistant-elevated {
+  box-shadow: 0 16px 40px -18px rgb(0 0 0 / 0.62);
+}
+
+.assistant-composer-shadow {
+  box-shadow: 0 14px 32px -20px rgb(0 0 0 / 0.3);
+}
+
+.dark .assistant-composer-shadow {
+  box-shadow: 0 14px 32px -18px rgb(0 0 0 / 0.62);
+}
+
+.assistant-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--muted-foreground) 0%,
+    var(--foreground) 42%,
+    var(--muted-foreground) 58%,
+    var(--muted-foreground) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: assistant-text-shimmer 2.2s steps(30) infinite;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes assistant-text-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.assistant-spin-ring {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 9999px;
+  border: 1.5px solid color-mix(in oklab, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  animation: assistant-slow-spin 1.6s linear infinite;
+}
+
+.assistant-spin-ring-lg {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
+@keyframes assistant-slow-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.assistant-prose p {
+  margin: 0.65rem 0;
+  text-wrap: pretty;
+}
+
+.assistant-prose > :first-child {
+  margin-top: 0;
+}
+
+.assistant-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.assistant-prose strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.assistant-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* The existing voice button keeps its look; the composer gives it the
+   44 px phone target and the desktop size of the other footer controls. */
+.assistant-voice-slot > button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.assistant-voice-slot > div > button {
+  min-height: 2.75rem;
+}
+
+@media (min-width: 1024px) {
+  .assistant-voice-slot > button,
+  .assistant-voice-slot > div > button {
+    min-height: 0;
+  }
+
+  .assistant-voice-slot > button {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-shimmer,
+  .assistant-spin-ring {
+    animation: none;
+  }
+
+  .assistant-shimmer {
+    background: none;
+    color: var(--muted-foreground);
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+  }
+}

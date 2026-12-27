@@ -1,6 +1,6 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppDirection } from '@/components/app-direction'
@@ -16,6 +16,7 @@ import { AgentsRoute } from '@/components/agents-route'
 import { PluginsRoute } from '@/components/plugins-route'
 import { ModuleRoute } from '@/components/module-route'
 import { AppLayout } from '@/components/app-layout'
+import { useAppTheme } from '@/hooks/use-app-theme'
 import { lazyWithPreload } from '@/lib/lazy-with-preload'
 
 const SetupPage = lazy(() => import('@/pages/setup'))
@@ -52,7 +53,8 @@ const AgentsListPage = lazy(() => import('@/pages/agents-list'))
 const PluginsPage = lazy(() => import('@/pages/plugins'))
 const PluginDetailPage = lazy(() => import('@/pages/plugin-detail'))
 const AgentDetailPage = lazy(() => import('@/pages/agent-detail'))
-const AgentConnectionsPage = lazy(() => import('@/pages/agent-connections'))
+const AgentProvidersPage = lazy(() => import('@/pages/agent-providers'))
+const AssistantPage = lazy(() => import('@/pages/assistant'))
 const InvoicesPage = lazy(() => import('@/pages/invoices'))
 const InvoiceSchedulesPage = lazy(() => import('@/pages/invoice-schedules'))
 const InvoiceScheduleDetailPage = lazy(() => import('@/pages/invoice-schedule-detail'))
@@ -80,6 +82,18 @@ function LoadingFallback() {
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
     </div>
   )
+}
+
+function LegacyAgentConnectionsRedirect() {
+  const { hash } = useLocation()
+  return <Navigate to={`/agents/providers${hash}`} replace />
+}
+
+/** Management pages render outside AppLayout's chrome, so they apply the
+ *  person's saved theme here too. */
+function WithAppTheme({ children }: { children: ReactNode }) {
+  useAppTheme()
+  return <>{children}</>
 }
 
 /**
@@ -166,10 +180,44 @@ function App() {
                   <Route path="/plugins/oauth/callback" element={<PluginsRoute><PluginOAuthCallbackPage /></PluginsRoute>} />
                   <Route path="/plugins/:owner/:name" element={<PluginsRoute><PluginDetailPage /></PluginsRoute>} />
                   <Route path="/admin" element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
-                  <Route path="/agents" element={<AgentsRoute><AgentsListPage /></AgentsRoute>} />
-                  <Route path="/agents/connections" element={<AgentsRoute><AgentConnectionsPage /></AgentsRoute>} />
-                  <Route path="/agents/:id" element={<AgentsRoute><AgentDetailPage /></AgentsRoute>} />
                 </Route>
+                {/* Management pages and the Assistant workspace carry their own
+                    full-page shells (rail + header), outside the main Securo
+                    layout. */}
+                <Route
+                  path="/assistant"
+                  element={
+                    <ProtectedRoute>
+                      <AssistantPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/assistant/new"
+                  element={
+                    <ProtectedRoute>
+                      <AssistantPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/agents"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><AgentsListPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/agents/providers"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><AgentProvidersPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                {/* Kept so links minted before the providers page moved keep
+                    working, including the MCP servers anchor. */}
+                <Route
+                  path="/agents/connections"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><LegacyAgentConnectionsRedirect /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/agents/:id"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><AgentDetailPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
               </Routes>
             </Suspense>
             <Toaster />

@@ -106,7 +106,7 @@ export function VoiceInputSettingsSection() {
       ) : !connectionsLoaded ? null : connections.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t('agents.voice.settings.noConnections')}{' '}
-          <Link to="/agents/connections" className="text-primary hover:underline">{t('agents.voice.settings.manageConnections')}</Link>
+          <Link to="/agents/providers" className="text-primary hover:underline">{t('agents.voice.settings.manageConnections')}</Link>
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -125,7 +125,7 @@ export function VoiceInputSettingsSection() {
                 <option key={c.id} value={c.id}>{c.name} ({c.kind})</option>
               ))}
             </select>
-            <Link to="/agents/connections" className="text-xs text-primary hover:underline">
+            <Link to="/agents/providers" className="text-xs text-primary hover:underline">
               {t('agents.voice.settings.manageConnections')}
             </Link>
           </div>

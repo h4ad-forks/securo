@@ -24,13 +24,16 @@ npm run storybook        # dev server on :6006
 npm run build-storybook  # static build in ./storybook-static
 ```
 
-The agent chat stories are under `src/components/agents/__stories__/`:
+The agent and assistant stories are under `src/components/assistant/__stories__/` and
+`src/components/agents/__stories__/`:
 
-- `chat-panel.stories.tsx` covers the chat panel states: empty, history, proposals, navigation,
-  memory, streaming, tools, errors, attachments, voice, mobile and RTL.
-- `global-chat-panel.stories.tsx` covers the docked, floating, history, no-agent and managed
-  assistant states.
-- `agent-button.stories.tsx` covers idle, working and unread states of the top-bar button.
+- `src/components/assistant/__stories__/assistant-workspace.stories.tsx` covers the Assistant
+  workspace states: answer, working, proposal waiting and new thread.
+- `src/components/assistant/__stories__/ask-panel.stories.tsx` covers the docked Ask panel states:
+  empty, thread, history, proposal waiting, live work, managed assistant, no agent and mobile
+  sheet.
+- `src/components/agents/__stories__/agent-button.stories.tsx` covers idle, working and unread
+  states of the top-bar button.
 
 Storybook uses its own `.storybook/vite.config.ts`, so the app's PWA service worker does not
 intercept stories or mocked requests. The generated `.storybook/public/mockServiceWorker.js`
@@ -40,7 +43,11 @@ belongs to MSW; refresh it with `npx msw init .storybook/public --save` after up
 
 - `src/pages/` route-level screens, lazy loaded in `src/App.tsx`.
 - `src/components/` shared and feature components, `src/components/ui/` is the shadcn-style kit.
-- `src/components/agents/` agent chat, proposals, knowledge, memory, tools and routines.
+- `src/components/agents/` agent proposals, knowledge, memory, tools, routines and attachments.
+- `src/components/agents/management/` management page shell, primitives and profile panel.
+- `src/components/agents/providers/` AI provider card, provider row and voice input section.
+- `src/components/assistant/` Assistant workspace, docked Ask panel, thread rail, timeline,
+  composer and work fold.
 - `src/contexts/` auth, workspace, collection and sidebar state.
 - `src/lib/` API client (`api.ts`), query invalidation, formatting, i18n and agent streams.
 - `src/locales/` translation bundles; every user-facing key must be added to all locales.

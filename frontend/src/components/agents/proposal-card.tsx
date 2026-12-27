@@ -1,7 +1,18 @@
-import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, Sparkles } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Loader2,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { translateApiMessage } from '@/lib/api-error-translations'
@@ -10,7 +21,9 @@ import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/date-range-format'
 import { formatCurrency } from '@/lib/format'
 import { invalidateCategoryQueries } from '@/lib/invalidate-queries'
+import { monthLabel } from '@/lib/month-utils'
 import { payeeErrorCodeMessage, payeeErrorMessage } from '@/lib/payee-error-message'
+import { useOpenPageHandler } from '@/lib/agent-navigation'
 import { useDateLocale, useDisplayLocale } from '@/hooks/use-display-locale'
 import {
   accounts,
@@ -27,21 +40,44 @@ import {
 } from '@/lib/api'
 
 import type { ProposalKind, ProposalData, TransferLeg } from '@/lib/agent-proposals'
-import type { RoutineSchedule } from '@/lib/api'
+import type { ConversationProposalResolution, RoutineSchedule } from '@/lib/api'
 import { describeSchedule } from '@/lib/routine-schedule'
 import { ProposalChanges } from './proposal-changes'
+import { ProposalDetailRow } from './proposal-detail-row'
 
 interface Props {
   toolCallId: string
   data: ProposalData
+  /** Persists the decision when present; falls back to localStorage without it
+   *  (Storybook and tests). */
+  conversationId?: string
   /** The raw payload behind a disclosure, for who builds agents; hidden
    *  where the chat is for people only (a managed instance). */
   showRaw?: boolean
+  /** Called after a successful apply or dismiss so the parent can refresh. */
+  onResolved?: (status: 'applied' | 'dismissed', createdRef?: string) => void
+  /** When given, a dismissed proposal offers a quiet follow-up prompt. */
+  onAskAgain?: (prompt: string) => void
+}
+
+type ResolutionStatus = 'applied' | 'dismissed'
+
+interface LocalResolution {
+  status: ResolutionStatus
+  createdRef?: string
+}
+
+interface StoredResolution {
+  ts: number
+  ref?: string
+  status?: ResolutionStatus
 }
 
 const APPLIED_KEY = 'securo:agent-proposal-applied'
+const PROPOSAL_QUERY_KEY = 'agent-proposals'
+const PENDING_PROPOSALS_QUERY_KEY = 'agent-pending-proposals'
 
-function loadApplied(): Record<string, { ts: number; ref?: string }> {
+function loadStoredResolutions(): Record<string, StoredResolution> {
   try {
     return JSON.parse(localStorage.getItem(APPLIED_KEY) || '{}')
   } catch {
@@ -49,10 +85,57 @@ function loadApplied(): Record<string, { ts: number; ref?: string }> {
   }
 }
 
-function persistApplied(toolCallId: string, ref?: string) {
-  const all = loadApplied()
-  all[toolCallId] = { ts: Date.now(), ref }
+function loadStoredResolution(toolCallId: string): LocalResolution | null {
+  const entry = loadStoredResolutions()[toolCallId]
+  if (!entry) return null
+  return {
+    status: entry.status === 'dismissed' ? 'dismissed' : 'applied',
+    createdRef: entry.ref,
+  }
+}
+
+function persistStoredResolution(
+  toolCallId: string,
+  status: ResolutionStatus,
+  ref?: string,
+) {
+  const all = loadStoredResolutions()
+  all[toolCallId] = { ts: Date.now(), status, ref }
   localStorage.setItem(APPLIED_KEY, JSON.stringify(all))
+}
+
+function isConflictError(err: unknown): boolean {
+  return (err as { response?: { status?: number } } | null)?.response?.status === 409
+}
+
+function proposalsQueryKey(conversationId: string) {
+  return [PROPOSAL_QUERY_KEY, conversationId] as const
+}
+
+function upsertResolution(
+  qc: ReturnType<typeof useQueryClient>,
+  conversationId: string,
+  resolution: ConversationProposalResolution,
+) {
+  qc.setQueryData<ConversationProposalResolution[]>(
+    proposalsQueryKey(conversationId),
+    (current) => {
+      if (!Array.isArray(current)) return current
+      return [
+        ...current.filter((item) => item.tool_call_id !== resolution.tool_call_id),
+        resolution,
+      ]
+    },
+  )
+}
+
+function invalidateProposalResolutionQueries(
+  qc: ReturnType<typeof useQueryClient>,
+  conversationId?: string,
+) {
+  if (!conversationId) return
+  qc.invalidateQueries({ queryKey: proposalsQueryKey(conversationId) })
+  qc.invalidateQueries({ queryKey: [PENDING_PROPOSALS_QUERY_KEY] })
 }
 
 class StaleArchiveProposalError extends Error {
@@ -66,42 +149,361 @@ class StaleArchiveProposalError extends Error {
   }
 }
 
-export function ProposalCard({ toolCallId, data, showRaw = true }: Props) {
+const OUTCOME_DEFAULTS: Record<ProposalKind, string> = {
+  categorize: 'Transactions recategorized',
+  create_category: 'Category created',
+  create_budget: 'Budget created',
+  create_manual_account: 'Account added',
+  create_payee_rule: 'Rule created',
+  create_rule: 'Rule created',
+  update_rule: 'Rule updated',
+  delete_rule: 'Rule deleted',
+  create_transaction: 'Transaction added',
+  create_recurring_transaction: 'Recurring transaction added',
+  update_recurring_transaction: 'Recurring transaction updated',
+  cancel_recurring_transaction: 'Recurring transaction canceled',
+  create_goal: 'Goal created',
+  link_transfer: 'Transfer linked',
+  unlink_transfer: 'Transfer unlinked',
+  update_goal: 'Goal updated',
+  update_budget: 'Budget updated',
+  update_manual_account: 'Account updated',
+  delete_budget: 'Budget deleted',
+  update_transaction: 'Transaction updated',
+  update_transaction_notes: 'Notes updated',
+  create_payee: 'Payee added',
+  update_payee: 'Payee updated',
+  merge_payees: 'Payees merged',
+  create_category_group: 'Category group created',
+  create_asset: 'Asset added',
+  update_asset: 'Asset updated',
+  archive_assets: 'Assets archived',
+  asset_purchase_backfill: 'Purchase history filled in',
+  create_routine: 'Routine created',
+  update_routine: 'Routine updated',
+  delete_routine: 'Routine removed',
+  run_routine: 'Routine started',
+}
+
+const AMOUNT_FOLLOW_UP_KINDS = new Set<ProposalKind>([
+  'create_budget',
+  'update_budget',
+  'create_transaction',
+  'update_transaction',
+  'create_recurring_transaction',
+  'update_recurring_transaction',
+  'create_goal',
+  'update_goal',
+])
+
+function appliedOutcome(
+  kind: ProposalKind,
+  data: ProposalData,
+  t: ReturnType<typeof useTranslation>['t'],
+): string {
+  if (kind === 'archive_assets' && data.is_archived === false) {
+    return t('agents.proposal.outcome.restore_assets', { defaultValue: 'Assets restored' })
+  }
+  return t(`agents.proposal.outcome.${kind}`, { defaultValue: OUTCOME_DEFAULTS[kind] })
+}
+
+function askAgainLabel(
+  kind: ProposalKind,
+  t: ReturnType<typeof useTranslation>['t'],
+): string {
+  return AMOUNT_FOLLOW_UP_KINDS.has(kind)
+    ? t('agents.proposal.askAgain.amount', { defaultValue: 'Ask for a different amount' })
+    : t('agents.proposal.askAgain.other', { defaultValue: 'Ask for another option' })
+}
+
+function askAgainPrompt(
+  kind: ProposalKind,
+  t: ReturnType<typeof useTranslation>['t'],
+): string {
+  return AMOUNT_FOLLOW_UP_KINDS.has(kind)
+    ? t('agents.proposal.followUp.amount', { defaultValue: 'Suggest a different amount.' })
+    : t('agents.proposal.followUp.other', { defaultValue: 'Suggest a different option.' })
+}
+
+function stringValue(value: unknown): string | undefined {
+  return typeof value === 'string' && value ? value : undefined
+}
+
+function createdObjectLink(
+  kind: ProposalKind,
+  data: ProposalData,
+  createdRef: string | undefined,
+  t: ReturnType<typeof useTranslation>['t'],
+): { href: string; label: string } | null {
+  const p = (data.proposed || {}) as Record<string, unknown>
+  const tgt = (data.target || {}) as Record<string, unknown>
+  const open = (key: string, defaultValue: string) => t(key, { defaultValue })
+  switch (kind) {
+    case 'create_manual_account':
+    case 'update_manual_account': {
+      const id = createdRef ?? stringValue(tgt.id)
+      return id
+        ? {
+            href: `/accounts/${encodeURIComponent(id)}`,
+            label: open('agents.proposal.openAccount', 'Open account'),
+          }
+        : {
+            href: '/accounts',
+            label: open('agents.proposal.openAccounts', 'Open accounts'),
+          }
+    }
+    case 'create_budget':
+    case 'update_budget':
+    case 'delete_budget':
+      return { href: '/budgets', label: open('agents.proposal.openBudget', 'Open budget') }
+    case 'categorize':
+    case 'create_transaction':
+    case 'update_transaction':
+    case 'update_transaction_notes':
+    case 'link_transfer':
+    case 'unlink_transfer':
+      return {
+        href: '/transactions',
+        label: open('agents.proposal.openTransactions', 'Open transactions'),
+      }
+    case 'create_goal':
+    case 'update_goal':
+      return { href: '/goals', label: open('agents.proposal.openGoals', 'Open goals') }
+    case 'create_rule':
+    case 'update_rule':
+    case 'delete_rule':
+    case 'create_payee_rule':
+      return { href: '/rules', label: open('agents.proposal.openRules', 'Open rules') }
+    case 'create_payee':
+    case 'update_payee':
+    case 'merge_payees':
+      return { href: '/payees', label: open('agents.proposal.openPayees', 'Open payees') }
+    case 'create_category':
+    case 'create_category_group':
+      return {
+        href: '/categories',
+        label: open('agents.proposal.openCategories', 'Open categories'),
+      }
+    case 'create_recurring_transaction':
+    case 'update_recurring_transaction':
+    case 'cancel_recurring_transaction':
+      return {
+        href: '/recurring',
+        label: open('agents.proposal.openRecurring', 'Open recurring'),
+      }
+    case 'create_asset':
+    case 'update_asset':
+    case 'archive_assets':
+    case 'asset_purchase_backfill':
+      return { href: '/assets', label: open('agents.proposal.openAssets', 'Open assets') }
+    case 'create_routine':
+    case 'update_routine':
+    case 'delete_routine':
+    case 'run_routine': {
+      const agentId = stringValue(tgt.agent_id) ?? stringValue(p.agent_id)
+      if (!agentId) return null
+      return {
+        href: `/agents/${encodeURIComponent(agentId)}?tab=routines`,
+        label: open('agents.proposal.openRoutines', 'Open routines'),
+      }
+    }
+    default:
+      return null
+  }
+}
+
+function formatProposalMonth(month: unknown, dateLocale: string): string {
+  const raw = String(month ?? '?')
+  const yearMonth = raw.slice(0, 7)
+  if (!/^\d{4}-\d{2}$/.test(yearMonth)) return raw
+  return monthLabel(yearMonth, dateLocale)
+}
+
+function CreatedObjectLink({ href, label }: { href: string; label: string }) {
+  const navigate = useNavigate()
+  const handler = useOpenPageHandler()
+  return (
+    <a
+      href={href}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+          return
+        }
+        event.preventDefault()
+        if (handler) handler(href)
+        else navigate(href)
+      }}
+      className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
+      {label}
+      <ArrowRight className="h-3 w-3" aria-hidden />
+    </a>
+  )
+}
+
+function ProposalRawDisclosure({
+  data,
+  className,
+}: {
+  data: ProposalData
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className={cn(
+          'flex w-full items-center gap-1.5 py-1.5 text-start text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          className,
+        )}
+      >
+        {open ? (
+          <ChevronDown className="h-3 w-3 shrink-0" aria-hidden />
+        ) : (
+          <ChevronRight className="h-3 w-3 shrink-0" aria-hidden />
+        )}
+        {t('agents.proposal.showRaw')}
+      </button>
+      {open && (
+        <pre className="overflow-x-auto border-t border-border bg-background/60 px-3 py-2 font-mono text-[11px] leading-snug">
+          {safeStringify(data)}
+        </pre>
+      )}
+    </div>
+  )
+}
+
+export function ProposalCard({
+  toolCallId,
+  data,
+  conversationId,
+  showRaw = true,
+  onResolved,
+  onAskAgain,
+}: Props) {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
   const displayLocale = useDisplayLocale()
   const qc = useQueryClient()
-  const initiallyApplied = loadApplied()[toolCallId]
-  const [appliedAt, setAppliedAt] = useState<number | null>(initiallyApplied?.ts ?? null)
+  const [localResolution, setLocalResolution] = useState<LocalResolution | null>(null)
   const [staleMessage, setStaleMessage] = useState<string | null>(null)
-  const [showJson, setShowJson] = useState(false)
+  const [applyError, setApplyError] = useState<string | null>(null)
+  const [dismissError, setDismissError] = useState<string | null>(null)
+  const storedResolution = useMemo(
+    () => (conversationId ? null : loadStoredResolution(toolCallId)),
+    [conversationId, toolCallId],
+  )
+
+  const resolutionsQuery = useQuery({
+    queryKey: [PROPOSAL_QUERY_KEY, conversationId],
+    queryFn: () => agents.proposals.list(conversationId!),
+    enabled: Boolean(conversationId),
+  })
+
+  const serverResolution = useMemo<LocalResolution | null>(() => {
+    if (!conversationId) return null
+    const item = resolutionsQuery.data?.find((entry) => entry.tool_call_id === toolCallId)
+    if (!item) return null
+    return { status: item.status, createdRef: item.created_ref ?? undefined }
+  }, [conversationId, resolutionsQuery.data, toolCallId])
+
+  const resolution = localResolution ?? serverResolution ?? storedResolution
 
   const apply = useMutation({
-    mutationFn: () => applyProposal(data),
-    onSuccess: (ref) => {
+    mutationFn: async (): Promise<{
+      status: ResolutionStatus
+      createdRef?: string
+      persistWarning?: string
+    }> => {
+      const ref = await applyProposal(data)
+      const createdRef = typeof ref === 'string' && ref ? ref : undefined
+      if (!conversationId) return { status: 'applied', createdRef }
+      try {
+        const result = await agents.proposals.markApplied(
+          conversationId,
+          toolCallId,
+          createdRef ?? null,
+        )
+        return {
+          status: result.status,
+          createdRef: result.created_ref ?? createdRef,
+        }
+      } catch (err) {
+        if (isConflictError(err)) {
+          const list = await agents.proposals.list(conversationId)
+          qc.setQueryData(proposalsQueryKey(conversationId), list)
+          const existing = list.find((item) => item.tool_call_id === toolCallId)
+          if (existing) {
+            return {
+              status: existing.status,
+              createdRef: existing.created_ref ?? createdRef,
+            }
+          }
+          throw err
+        }
+        // The financial change went through. Do not invite a duplicate retry;
+        // keep it applied and say that its decision marker was not recorded.
+        return {
+          status: 'applied',
+          createdRef,
+          persistWarning:
+            payeeErrorMessage(err, t) ??
+            extractApiError(
+              err,
+              t('agents.proposal.persistFailed', {
+                defaultValue: "Applied, but couldn't save the decision.",
+              }),
+            ),
+        }
+      }
+    },
+    onSuccess: (outcome) => {
       setStaleMessage(null)
-      persistApplied(toolCallId, typeof ref === 'string' ? ref : undefined)
-      setAppliedAt(Date.now())
-      toast.success(t('agents.proposal.applied'))
-      // Invalidate the broad surface that proposals may have changed.
-      invalidateCategoryQueries(qc)
-      ;[
-        'transactions',
-        'payees',
-        'accounts',
-        'recurring-transactions',
-        'budgets',
-        'rules',
-        'goals',
-        'dashboard',
-        'reports',
-        'assets',
-        'asset-groups',
-        'portfolio-trend',
-        'asset-values',
-        'asset-trend',
-        'agent-routines',
-      ].forEach((key) => qc.invalidateQueries({ queryKey: [key] }))
+      setApplyError(null)
+      setDismissError(null)
+      if (!conversationId) {
+        persistStoredResolution(toolCallId, outcome.status, outcome.createdRef)
+      } else {
+        if (outcome.status === 'applied') {
+          upsertResolution(qc, conversationId, {
+            tool_call_id: toolCallId,
+            status: 'applied',
+            created_ref: outcome.createdRef ?? null,
+            resolved_at: new Date().toISOString(),
+            resolved_by: null,
+          })
+        }
+        invalidateProposalResolutionQueries(qc, conversationId)
+      }
+      setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
+      if (outcome.status === 'applied') {
+        toast.success(t('agents.proposal.appliedToast', { defaultValue: 'Change applied' }))
+        // Invalidate the broad surface that proposals may have changed.
+        invalidateCategoryQueries(qc)
+        ;[
+          'transactions',
+          'payees',
+          'accounts',
+          'recurring-transactions',
+          'budgets',
+          'rules',
+          'goals',
+          'dashboard',
+          'reports',
+          'assets',
+          'asset-groups',
+          'portfolio-trend',
+          'asset-values',
+          'asset-trend',
+          'agent-routines',
+        ].forEach((key) => qc.invalidateQueries({ queryKey: [key] }))
+      }
+      if (outcome.persistWarning) toast.error(outcome.persistWarning)
+      onResolved?.(outcome.status, outcome.createdRef)
     },
     onError: (err: unknown) => {
       if (err instanceof StaleArchiveProposalError) {
@@ -127,7 +529,68 @@ export function ProposalCard({ toolCallId, data, showRaw = true }: Props) {
         }
         return
       }
-      toast.error(payeeErrorMessage(err, t) ?? extractApiError(err, t('agents.proposal.applyFailed')))
+      const message =
+        payeeErrorMessage(err, t) ?? extractApiError(err, t('agents.proposal.applyFailed'))
+      setApplyError(message)
+      toast.error(message)
+    },
+  })
+
+  const dismiss = useMutation({
+    mutationFn: async (): Promise<LocalResolution> => {
+      if (!conversationId) return { status: 'dismissed' }
+      try {
+        const result = await agents.proposals.dismiss(conversationId, toolCallId)
+        return {
+          status: result.status,
+          createdRef: result.created_ref ?? undefined,
+        }
+      } catch (err) {
+        if (isConflictError(err)) {
+          const list = await agents.proposals.list(conversationId)
+          qc.setQueryData(proposalsQueryKey(conversationId), list)
+          const existing = list.find((item) => item.tool_call_id === toolCallId)
+          if (existing) {
+            return {
+              status: existing.status,
+              createdRef: existing.created_ref ?? undefined,
+            }
+          }
+        }
+        throw err
+      }
+    },
+    onSuccess: (outcome) => {
+      setDismissError(null)
+      setApplyError(null)
+      if (!conversationId) {
+        persistStoredResolution(toolCallId, outcome.status, outcome.createdRef)
+      } else {
+        if (outcome.status === 'dismissed') {
+          upsertResolution(qc, conversationId, {
+            tool_call_id: toolCallId,
+            status: 'dismissed',
+            created_ref: outcome.createdRef ?? null,
+            resolved_at: new Date().toISOString(),
+            resolved_by: null,
+          })
+        }
+        invalidateProposalResolutionQueries(qc, conversationId)
+      }
+      setLocalResolution(outcome)
+      onResolved?.(outcome.status, outcome.createdRef)
+    },
+    onError: (err: unknown) => {
+      const message =
+        payeeErrorMessage(err, t) ??
+        extractApiError(
+          err,
+          t('agents.proposal.dismissFailed', {
+            defaultValue: "Couldn't dismiss this proposal",
+          }),
+        )
+      setDismissError(message)
+      toast.error(message)
     },
   })
 
@@ -136,8 +599,11 @@ export function ProposalCard({ toolCallId, data, showRaw = true }: Props) {
   const error = data.error || (data.derived?.amount_primary === null ? data.derived.note : undefined)
   if (error) {
     return (
-      <div className="rounded-md border border-rose-300/50 bg-rose-50/40 dark:bg-rose-950/15 px-3 py-2 text-sm flex items-center gap-2 text-rose-700 dark:text-rose-200">
-        <AlertCircle className="h-4 w-4 shrink-0" />
+      <div
+        role="alert"
+        className="flex items-center gap-2 rounded-xl border border-rose-300/60 bg-rose-50/60 px-3 py-2 text-sm text-rose-800 dark:border-rose-400/30 dark:bg-rose-950/25 dark:text-rose-200"
+      >
+        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
         <span className="min-w-0 break-words">
           {payeeErrorCodeMessage(error, t) ?? translateApiMessage(error)}
         </span>
@@ -149,96 +615,252 @@ export function ProposalCard({ toolCallId, data, showRaw = true }: Props) {
 
   const kind = data.kind
   const summary = renderSummary(kind, data, t, dateLocale, displayLocale)
-  const isApplied = appliedAt !== null
-  const isStale = !isApplied && staleMessage !== null
+  const isStale = !resolution && staleMessage !== null
+  const resolutionLoading =
+    Boolean(conversationId) && resolutionsQuery.isLoading && !resolution
 
-  return (
-    <div
-      className={cn(
-        'rounded-md border text-sm overflow-hidden',
-        isApplied
-          ? 'border-emerald-300/40 bg-emerald-50/30 dark:bg-emerald-950/15'
-          : isStale
-            ? 'border-rose-300/50 bg-rose-50/40 dark:bg-rose-950/15'
-            : 'border-amber-300/50 bg-amber-50/40 dark:bg-amber-950/15',
-      )}
-    >
-      <div className="px-3 py-2.5 flex items-start gap-3">
-        <div className="shrink-0 mt-0.5">
-          {isApplied ? (
-            <Check className="h-4 w-4 text-emerald-600" />
-          ) : isStale ? (
-            <AlertCircle className="h-4 w-4 text-rose-600" />
-          ) : (
-            <Sparkles className="h-4 w-4 text-amber-600" />
-          )}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-semibold">{kindTitle(kind, t)}</span>
-            <span
-              className={cn(
-                'text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded',
-                isApplied
-                  ? 'bg-emerald-200/70 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200'
-                  : isStale
-                    ? 'bg-rose-200/70 text-rose-900 dark:bg-rose-900/40 dark:text-rose-200'
-                    : 'bg-amber-200/70 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200',
-              )}
-            >
-              {isApplied
-                ? t('agents.proposal.applied')
-                : isStale
-                  ? t('agents.proposal.stale')
-                  : t('agents.proposal.label')}
-            </span>
+  if (resolutionLoading) {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className="overflow-hidden rounded-2xl border border-amber-300/70 bg-card/85 text-sm shadow-[0_10px_30px_-24px_rgba(0,0,0,0.5)] backdrop-blur-md dark:border-amber-400/30"
+      >
+        <div className="flex items-start gap-3 p-4">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-300">
+            <Sparkles className="h-4 w-4" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[13.5px] font-semibold text-foreground">{kindTitle(kind, t)}</div>
+            <div className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
+              {summary}
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                aria-hidden
+              />
+              {t('agents.proposal.checking', { defaultValue: 'Checking this proposal…' })}
+            </div>
           </div>
-          <div className="mt-1 text-muted-foreground text-[13px] leading-snug">{summary}</div>
-          {isStale && (
-            <div className="mt-1 text-xs text-rose-700 dark:text-rose-300">{staleMessage}</div>
-          )}
-          <SplitPreview proposed={data.proposed} />
-          <ProposalChanges data={data} />
-        </div>
-        <div className="shrink-0 flex items-center gap-1.5">
-          {isApplied ? (
-            <span className="text-xs text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1">
-              <Check className="h-3.5 w-3.5" />
-              {t('agents.proposal.applied')}
-            </span>
-          ) : isStale ? (
-            <span className="text-xs text-rose-700 dark:text-rose-300 inline-flex items-center gap-1">
-              <AlertCircle className="h-3.5 w-3.5" />
-              {t('agents.proposal.stale')}
-            </span>
-          ) : (
-            <Button size="sm" onClick={() => apply.mutate()} disabled={apply.isPending}>
-              {apply.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin me-1.5" />
-              ) : (
-                <Check className="h-3.5 w-3.5 me-1.5" />
-              )}
-              {t('agents.proposal.apply')}
-            </Button>
-          )}
         </div>
       </div>
-      {showRaw && (
-        <button
-          type="button"
-          onClick={() => setShowJson((v) => !v)}
-          className="w-full text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground border-t px-3 py-1.5 flex items-center gap-1.5"
+    )
+  }
+
+  if (resolution?.status === 'applied') {
+    const outcome = appliedOutcome(kind, data, t)
+    const link = createdObjectLink(kind, data, resolution.createdRef, t)
+    return (
+      <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-emerald-300/50 bg-emerald-50/60 px-3 py-2.5 text-[13px] dark:border-emerald-400/30 dark:bg-emerald-950/20">
+          <Check
+            className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+            aria-hidden
+          />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium text-foreground">{outcome}</span>
+            <span className="text-muted-foreground">{' · '}</span>
+            <span className="text-muted-foreground">{summary}</span>
+          </span>
+          <span className="inline-flex items-center rounded-md border border-emerald-300/60 bg-emerald-100/70 px-1.5 py-0.5 text-[10.5px] font-medium text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-900/40 dark:text-emerald-200">
+            {t('agents.proposal.appliedStatus', { defaultValue: 'Applied' })}
+          </span>
+          {link && <CreatedObjectLink href={link.href} label={link.label} />}
+        </div>
+        {showRaw && <ProposalRawDisclosure data={data} className="px-1 pt-1.5" />}
+      </div>
+    )
+  }
+
+  if (resolution?.status === 'dismissed') {
+    return (
+      <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card/70 px-3 py-2.5 text-[13px]">
+          <X className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium text-foreground">
+              {t('agents.proposal.dismissed', { defaultValue: 'Dismissed' })}
+            </span>
+            <span className="text-muted-foreground">{' · '}</span>
+            <span className="text-muted-foreground">
+              {t('agents.proposal.dismissedDetail', { defaultValue: 'No changes made' })}
+            </span>
+          </span>
+        </div>
+        {onAskAgain && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onAskAgain(askAgainPrompt(kind, t))}
+              className="inline-flex h-7 items-center rounded-lg border border-border bg-transparent px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {askAgainLabel(kind, t)}
+            </button>
+          </div>
+        )}
+        {showRaw && <ProposalRawDisclosure data={data} className="px-1 pt-1.5" />}
+      </div>
+    )
+  }
+
+  const budgetProposal = (data.proposed || {}) as Record<string, unknown>
+  const activeError = applyError ?? dismissError
+
+  return (
+    <section
+      aria-label={t('agents.proposal.ariaLabel', {
+        title: kindTitle(kind, t),
+        defaultValue: 'Proposal: {{title}}',
+      })}
+      className={cn(
+        'overflow-hidden rounded-2xl border bg-card/85 text-sm shadow-[0_10px_30px_-24px_rgba(0,0,0,0.5)] backdrop-blur-md',
+        isStale
+          ? 'border-rose-300/60 dark:border-rose-400/30'
+          : 'border-amber-300/70 dark:border-amber-400/30',
+      )}
+    >
+      <div className="flex items-start gap-3 px-4 pt-4">
+        <span
+          className={cn(
+            'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border',
+            isStale
+              ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/30 dark:bg-rose-950/35 dark:text-rose-300'
+              : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-300',
+          )}
         >
-          {showJson ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-          {t('agents.proposal.showRaw')}
-        </button>
+          {isStale ? (
+            <AlertCircle className="h-4 w-4" aria-hidden />
+          ) : (
+            <Sparkles className="h-4 w-4" aria-hidden />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-[13.5px] font-semibold text-foreground">
+              {kindTitle(kind, t)}
+            </h3>
+            {isStale ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-rose-300/60 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-800 dark:border-rose-400/30 dark:bg-rose-950/40 dark:text-rose-200">
+                <AlertCircle className="h-3 w-3" aria-hidden />
+                {t('agents.proposal.stale')}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-200">
+                <Clock className="h-3 w-3" aria-hidden />
+                {t('agents.proposal.waiting', { defaultValue: 'Waiting for you' })}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{summary}</p>
+        </div>
+      </div>
+
+      <div className="space-y-2.5 px-4 pb-4 pt-3">
+        {kind === 'create_budget' && (
+          <dl className="rounded-[10px] border border-border bg-background/60 px-3">
+            <ProposalDetailRow
+              label={t('agents.proposal.detail.category', { defaultValue: 'Category' })}
+              value={String(budgetProposal.category_name ?? budgetProposal.category_id ?? '?')}
+            />
+            <ProposalDetailRow
+              label={t('agents.proposal.detail.monthlyLimit', {
+                defaultValue: 'Monthly limit',
+              })}
+              value={fmt(budgetProposal.amount, budgetProposal.currency)}
+            />
+            <ProposalDetailRow
+              label={t('agents.proposal.detail.starts', { defaultValue: 'Starts' })}
+              value={formatProposalMonth(budgetProposal.month, dateLocale)}
+            />
+            <ProposalDetailRow
+              label={t('agents.proposal.detail.repeats', { defaultValue: 'Repeats' })}
+              value={
+                budgetProposal.is_recurring === true
+                  ? t('agents.proposal.detail.everyMonth', { defaultValue: 'Every month' })
+                  : t('agents.proposal.detail.oneMonth', { defaultValue: 'One month only' })
+              }
+            />
+          </dl>
+        )}
+
+        <SplitPreview proposed={data.proposed} />
+        <ProposalChanges data={data} />
+
+        {isStale && staleMessage && (
+          <div className="flex items-start gap-2 rounded-lg border border-rose-300/60 bg-rose-50/70 px-2.5 py-2 text-xs text-rose-800 dark:border-rose-400/30 dark:bg-rose-950/30 dark:text-rose-200">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{staleMessage}</span>
+          </div>
+        )}
+
+        {!isStale && activeError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-rose-300/60 bg-rose-50/70 px-2.5 py-2 text-xs text-rose-800 dark:border-rose-400/30 dark:bg-rose-950/30 dark:text-rose-200"
+          >
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{activeError}</span>
+          </div>
+        )}
+
+        {!isStale && (
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+            {kind === 'create_budget' && (
+              <span className="me-auto text-[11.5px] text-muted-foreground">
+                {t('agents.proposal.createBudget.note', {
+                  defaultValue: 'You can edit or remove it later in Budgets.',
+                })}
+              </span>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => dismiss.mutate()}
+              disabled={apply.isPending || dismiss.isPending}
+              aria-busy={dismiss.isPending || undefined}
+            >
+              {dismiss.isPending ? (
+                <>
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                    aria-hidden
+                  />
+                  {t('agents.proposal.dismissing', { defaultValue: 'Dismissing…' })}
+                </>
+              ) : (
+                t('agents.proposal.dismiss', { defaultValue: 'Dismiss' })
+              )}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => apply.mutate()}
+              disabled={apply.isPending || dismiss.isPending}
+              aria-busy={apply.isPending || undefined}
+            >
+              {apply.isPending ? (
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                  aria-hidden
+                />
+              ) : (
+                <Check className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {apply.isPending
+                ? t('agents.proposal.applying', { defaultValue: 'Applying…' })
+                : t('agents.proposal.applyChange', { defaultValue: 'Apply change' })}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {showRaw && (
+        <ProposalRawDisclosure
+          data={data}
+          className="border-t border-border/70 px-4"
+        />
       )}
-      {showRaw && showJson && (
-        <pre className="border-t px-3 py-2 text-[11px] leading-snug font-mono bg-background/60 overflow-x-auto">
-          {safeStringify(data)}
-        </pre>
-      )}
-    </div>
+    </section>
   )
 }
 
@@ -396,12 +1018,12 @@ function renderSummary(
       return t('agents.proposal.summary.createCategory', {
         name: String(p.name ?? '?'),
       }) + (p.is_income === true ? ` · ${t('categories.isIncomeBadge')}` : '')
-        + (d.name_collision ? ` — ${t('agents.proposal.collision', { name: d.name_collision.name })}` : '')
+        + (d.name_collision ? `, ${t('agents.proposal.collision', { name: d.name_collision.name })}` : '')
     case 'create_budget':
       return t('agents.proposal.summary.createBudget', {
         category: String((p.category_name as string) ?? p.category_id ?? '?'),
         amount: fmt(p.amount, p.currency),
-        month: String(p.month ?? '?'),
+        month: formatProposalMonth(p.month, dateLocale),
       })
     case 'create_manual_account': {
       const balanceDate = p.opening_balance_date
@@ -462,7 +1084,7 @@ function renderSummary(
       })
       return t('agents.proposal.summary.updateRecurring', {
         description: String(tgt.description ?? '?'),
-        changes: lines.join(', ') || '—',
+        changes: lines.join(', ') || t('agents.proposal.notSet', { defaultValue: 'Not set' }),
       })
     }
     case 'cancel_recurring_transaction':
@@ -487,14 +1109,18 @@ function renderSummary(
     case 'create_routine':
       return t('agents.proposal.summary.createRoutine', {
         name: String(p.name ?? '?'),
-        when: p.schedule ? describeSchedule(p.schedule as RoutineSchedule, t, dateLocale) : '—',
+        when: p.schedule
+          ? describeSchedule(p.schedule as RoutineSchedule, t, dateLocale)
+          : t('agents.proposal.notSet', { defaultValue: 'Not set' }),
         instructions: String(p.instructions ?? ''),
       })
     case 'create_goal':
       return t('agents.proposal.summary.createGoal', {
         name: String(p.name ?? '?'),
         target: fmt(p.target_amount, p.currency),
-        deadline: p.deadline ? String(p.deadline) : '—',
+        deadline: p.deadline
+          ? String(p.deadline)
+          : t('agents.proposal.notSet', { defaultValue: 'Not set' }),
       })
     case 'link_transfer':
     case 'unlink_transfer': {
@@ -515,7 +1141,7 @@ function renderSummary(
       })
       return t('agents.proposal.summary.updateGoal', {
         name: String(tgt.name ?? '?'),
-        changes: lines.join(', ') || '—',
+        changes: lines.join(', ') || t('agents.proposal.notSet', { defaultValue: 'Not set' }),
       })
     }
     case 'update_budget': {
@@ -572,14 +1198,16 @@ function renderSummary(
     case 'create_category_group':
       return t('agents.proposal.summary.createCategoryGroup', {
         name: String(p.name ?? '?'),
-      }) + (d.name_collision ? ` — ${t('agents.proposal.collision', { name: d.name_collision.name })}` : '')
+      }) + (d.name_collision ? `, ${t('agents.proposal.collision', { name: d.name_collision.name })}` : '')
     case 'create_asset': {
       const val = p.current_value ?? p.purchase_price
       return t('agents.proposal.summary.createAsset', {
         name: String(p.name ?? '?'),
         type: assetTypeLabel(p.type, t),
-        amount: val != null ? formatAssetMoney(val, p.currency, displayLocale) : '—',
-      }) + (d.name_collision ? ` — ${t('agents.proposal.collision', { name: d.name_collision.name })}` : '')
+        amount: val != null
+          ? formatAssetMoney(val, p.currency, displayLocale)
+          : t('agents.proposal.notSet', { defaultValue: 'Not set' }),
+      }) + (d.name_collision ? `, ${t('agents.proposal.collision', { name: d.name_collision.name })}` : '')
     }
     case 'update_asset': {
       const changes = (d.changes || {}) as Record<string, unknown>
@@ -599,7 +1227,7 @@ function renderSummary(
       ]
       return t('agents.proposal.summary.updateAsset', {
         name: String(tgt.name ?? '?'),
-        changes: parts.join(', ') || '—',
+        changes: parts.join(', ') || t('agents.proposal.notSet', { defaultValue: 'Not set' }),
       })
     }
     case 'archive_assets': {
@@ -628,7 +1256,7 @@ function renderSummary(
               ? formatDate(String(changes.purchase_date), dateLocale)
               : tgt.purchase_date
                 ? formatDate(String(tgt.purchase_date), dateLocale)
-                : '—',
+                : t('agents.proposal.notSet', { defaultValue: 'Not set' }),
           }),
         )
       }
@@ -638,7 +1266,7 @@ function renderSummary(
       }
       return t('agents.proposal.summary.assetPurchaseBackfill', {
         name: String(tgt.name ?? '?'),
-        details: parts.join(' · ') || '—',
+        details: parts.join(' · ') || t('agents.proposal.notSet', { defaultValue: 'Not set' }),
       })
     }
     default:
@@ -730,9 +1358,8 @@ function rejectNameCollision(data: ProposalData): void {
 }
 
 // Each kind maps to one Securo endpoint already exposed via lib/api.ts.
-// Returns a string ref (id of the new entity) when available — used as a
-// breadcrumb in the localStorage record so a future "view created entity"
-// affordance can deep-link to it.
+// Returns a string ref (id of the new entity) when available, kept as the
+// created-object link target and in the stored resolution.
 async function applyProposal(data: ProposalData): Promise<string | void> {
   const p = (data.proposed || {}) as Record<string, unknown>
   switch (data.kind) {
