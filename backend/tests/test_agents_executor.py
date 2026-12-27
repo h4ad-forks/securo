@@ -98,6 +98,16 @@ async def _drain(executor: AgentExecutor, **kwargs) -> list[ExecutorEvent]:
     return [ev async for ev in executor.run(**kwargs)]
 
 
+def _looping_tool_turn() -> list[ChatChunk]:
+    """One model round that asks for the same tool again."""
+    return [
+        ChatChunk(type="tool_call_start", tool_call_id="t1", tool_name="securo__loop_tool"),
+        ChatChunk(type="tool_call_args_delta", tool_call_id="t1", args_delta="{}"),
+        ChatChunk(type="tool_call_end", tool_call_id="t1"),
+        ChatChunk(type="finish", finish_reason="tool_calls"),
+    ]
+
+
 # --- Tests ----------------------------------------------------------------
 
 
@@ -537,15 +547,7 @@ async def test_max_iterations_terminates_runaway_agent(session, test_user, test_
     fake_mcp = _FakeMCP(tools=tools)
 
     # Same tool-call turn repeated indefinitely.
-    def _looping_turn():
-        return [
-            ChatChunk(type="tool_call_start", tool_call_id=f"t{uuid.uuid4().hex[:6]}", tool_name="securo__loop_tool"),
-            ChatChunk(type="tool_call_args_delta", tool_call_id="t1", args_delta="{}"),
-            ChatChunk(type="tool_call_end", tool_call_id="t1"),
-            ChatChunk(type="finish", finish_reason="tool_calls"),
-        ]
-
-    provider = _ScriptedProvider([_looping_turn() for _ in range(20)])
+    provider = _ScriptedProvider([_looping_tool_turn() for _ in range(20)])
     executor = AgentExecutor(mcp=fake_mcp)
     with _patch_provider(provider):
         events = await _drain(
@@ -557,6 +559,95 @@ async def test_max_iterations_terminates_runaway_agent(session, test_user, test_
             user_message="loop forever",
         )
 
+    err = next((e for e in events if e.type == "error"), None)
+    done = next((e for e in events if e.type == "done"), None)
+    assert err is not None and err.error_code == "max_iterations"
+    assert done is not None and done.finish_reason == "max_iterations"
+
+
+async def test_max_tool_calls_env_sets_the_cap(
+    session, test_user, test_agent, test_conversation, monkeypatch,
+):
+    """AGENTS_MAX_TOOL_CALLS=3 stops the loop after 3 tool-call turns.
+
+    The default is 6, so a run that ends on the third turn proves the
+    environment is read rather than the constant being ignored."""
+    monkeypatch.setenv("AGENTS_MAX_TOOL_CALLS", "3")
+    tools = [ToolHandle(server="securo", name="loop_tool", description="", parameters={"type": "object"})]
+    fake_mcp = _FakeMCP(tools=tools)
+    provider = _ScriptedProvider([_looping_tool_turn() for _ in range(20)])
+    executor = AgentExecutor(mcp=fake_mcp)
+    with _patch_provider(provider):
+        events = await _drain(
+            executor,
+            session=session,
+            agent=test_agent,
+            user_id=test_user.id,
+            conversation_id=test_conversation.id,
+            user_message="loop forever",
+        )
+
+    assert len(fake_mcp.calls) == 3
+    assert len(provider.requests) == 3
+    err = next((e for e in events if e.type == "error"), None)
+    done = next((e for e in events if e.type == "done"), None)
+    assert err is not None and err.error_code == "max_iterations"
+    assert done is not None and done.finish_reason == "max_iterations"
+
+
+async def test_max_tool_calls_env_refuses_a_run_that_needs_one_more(
+    session, test_user, test_agent, test_conversation, monkeypatch,
+):
+    """A request that needs 4 tool-call turns stops at 3 with the error."""
+    monkeypatch.setenv("AGENTS_MAX_TOOL_CALLS", "3")
+    tools = [ToolHandle(server="securo", name="loop_tool", description="", parameters={"type": "object"})]
+    fake_mcp = _FakeMCP(tools=tools)
+    provider = _ScriptedProvider(
+        [_looping_tool_turn() for _ in range(4)]
+        + [[ChatChunk(type="text_delta", text="done"), ChatChunk(type="finish", finish_reason="stop")]]
+    )
+    executor = AgentExecutor(mcp=fake_mcp)
+    with _patch_provider(provider):
+        events = await _drain(
+            executor,
+            session=session,
+            agent=test_agent,
+            user_id=test_user.id,
+            conversation_id=test_conversation.id,
+            user_message="four calls please",
+        )
+
+    assert len(fake_mcp.calls) == 3
+    assert len(provider.requests) == 3
+    err = next((e for e in events if e.type == "error"), None)
+    done = next((e for e in events if e.type == "done"), None)
+    assert err is not None and err.error_code == "max_iterations"
+    assert done is not None and done.finish_reason == "max_iterations"
+
+
+@pytest.mark.parametrize("value", ["", "six", "0", "-2"], ids=["empty", "words", "zero", "negative"])
+async def test_max_tool_calls_env_invalid_value_falls_back_to_six(
+    session, test_user, test_agent, test_conversation, monkeypatch, value,
+):
+    """An unusable value keeps the default cap instead of lifting or
+    lowering it."""
+    monkeypatch.setenv("AGENTS_MAX_TOOL_CALLS", value)
+    tools = [ToolHandle(server="securo", name="loop_tool", description="", parameters={"type": "object"})]
+    fake_mcp = _FakeMCP(tools=tools)
+    provider = _ScriptedProvider([_looping_tool_turn() for _ in range(20)])
+    executor = AgentExecutor(mcp=fake_mcp)
+    with _patch_provider(provider):
+        events = await _drain(
+            executor,
+            session=session,
+            agent=test_agent,
+            user_id=test_user.id,
+            conversation_id=test_conversation.id,
+            user_message="loop forever",
+        )
+
+    assert len(fake_mcp.calls) == 6
+    assert len(provider.requests) == 6
     err = next((e for e in events if e.type == "error"), None)
     done = next((e for e in events if e.type == "done"), None)
     assert err is not None and err.error_code == "max_iterations"

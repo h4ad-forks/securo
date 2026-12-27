@@ -114,6 +114,21 @@ def _model_for(agent: Agent) -> str:
     return os.getenv("AGENTS_DEFAULT_MODEL", "")
 
 
+def _max_tool_calls() -> int:
+    """Tool-call turns per request, from ``AGENTS_MAX_TOOL_CALLS``.
+
+    Six is the historical cap and stays the default here. A missing, empty,
+    non-numeric or below-1 value falls back to it: a typo in the environment
+    must not lift the guard, and a 0 would stop an agent before its first
+    turn.
+    """
+    try:
+        calls = int(os.getenv("AGENTS_MAX_TOOL_CALLS", ""))
+    except ValueError:
+        return 6
+    return calls if calls >= 1 else 6
+
+
 async def _connection_for(session, agent: Agent):
     """The user-managed connection the agent runs on, or None for the instance's own."""
     from app.agents.services import connection_service  # local import: cycle safety
@@ -820,7 +835,7 @@ class AgentExecutor:
         # The learning call never outlives the run: a Stop cancels the run
         # with CancelledError, which no handler below catches.
         try:
-            MAX_ITERS = 6
+            MAX_ITERS = _max_tool_calls()
             for iteration in range(MAX_ITERS):
                 text_buf: list[str] = []
                 open_calls: dict[str, dict] = {}
