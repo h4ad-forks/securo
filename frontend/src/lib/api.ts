@@ -592,23 +592,38 @@ export const categoryGroups = {
   },
 }
 
+export interface PluggyConfigOption {
+  id: string
+  name: string
+  configured: boolean
+  invalid?: boolean
+}
+
+export interface PluggyConfig {
+  id: string
+  name: string
+  configured: boolean
+  invalid?: boolean
+  created_at: string
+}
+
 // Bank Connections
 export const connections = {
   list: async (): Promise<BankConnection[]> => {
     const { data } = await api.get('/connections')
     return data
   },
-  getProviders: async (): Promise<{ name: string; display_name: string; description: string; flow_type: string; configured: boolean; requires_institution_select?: boolean; supports_asset_sync?: boolean }[]> => {
+  getProviders: async (): Promise<{ name: string; display_name: string; description: string; flow_type: string; configured: boolean; requires_institution_select?: boolean; supports_asset_sync?: boolean; default_configured?: boolean; configs?: PluggyConfigOption[] }[]> => {
     const { data } = await api.get('/connections/providers')
     return data.providers
   },
   /** The providers plus whether this is a hosted instance (ADR 0045). */
-  getProviderCatalog: async (): Promise<{ providers: { name: string; display_name: string; description: string; flow_type: string; configured: boolean; requires_institution_select?: boolean; supports_asset_sync?: boolean }[]; managed: boolean }> => {
+  getProviderCatalog: async (): Promise<{ providers: { name: string; display_name: string; description: string; flow_type: string; configured: boolean; requires_institution_select?: boolean; supports_asset_sync?: boolean; default_configured?: boolean; configs?: PluggyConfigOption[] }[]; managed: boolean }> => {
     const { data } = await api.get('/connections/providers')
     return { providers: data.providers, managed: data.managed === true }
   },
-  getConnectToken: async (provider = 'pluggy'): Promise<string> => {
-    const { data } = await api.post('/connections/connect-token', { provider }, readOnly)
+  getConnectToken: async (provider = 'pluggy', configId?: string): Promise<string> => {
+    const { data } = await api.post('/connections/connect-token', { provider, ...(configId ? { config_id: configId } : {}) }, readOnly)
     return data.access_token
   },
   getOAuthUrl: async (provider: string, flow_params?: Record<string, unknown>): Promise<string> => {
@@ -642,6 +657,7 @@ export const connections = {
     state?: string,
     settings?: Pick<ConnectionSettings, 'sync_assets'>,
     reconnectConnectionId?: string,
+    configId?: string,
   ): Promise<BankConnection> => {
     const { data } = await api.post('/connections/oauth/callback', {
       code,
@@ -649,6 +665,7 @@ export const connections = {
       state,
       reconnect_connection_id: reconnectConnectionId,
       ...settings,
+      ...(configId ? { config_id: configId } : {}),
     })
     return data
   },
@@ -704,6 +721,25 @@ export const connections = {
   // asks for them to be deleted too.
   delete: async (id: string, { keepAccounts = true }: { keepAccounts?: boolean } = {}): Promise<void> => {
     await api.delete(`/connections/${id}`, { params: { keep_accounts: keepAccounts } })
+  },
+}
+
+// Workspace Pluggy configurations
+export const pluggyConfigs = {
+  list: async (): Promise<PluggyConfig[]> => {
+    const { data } = await api.get('/pluggy-configs')
+    return data
+  },
+  create: async (body: { name: string; client_id: string; client_secret: string }): Promise<PluggyConfig> => {
+    const { data } = await api.post('/pluggy-configs', body)
+    return data
+  },
+  update: async (id: string, body: { name?: string; client_id?: string; client_secret?: string }): Promise<PluggyConfig> => {
+    const { data } = await api.patch(`/pluggy-configs/${id}`, body)
+    return data
+  },
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/pluggy-configs/${id}`)
   },
 }
 

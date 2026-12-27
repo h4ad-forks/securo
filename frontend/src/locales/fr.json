@@ -1584,7 +1584,11 @@
     "confirmJointAccount": "Lier comme compte joint",
     "keepSeparateAccount": "Garder séparé",
     "jointAccountConfirmed": "Comptes liés comme compte joint",
-    "jointAccountKeptSeparate": "Conservés comme comptes séparés"
+    "jointAccountKeptSeparate": "Conservés comme comptes séparés",
+    "instanceDefault": "Instance default",
+    "pluggyNotConfigured": "No Pluggy configuration in this workspace yet.",
+    "configurePluggy": "Configure Pluggy in workspace settings",
+    "pluggyConfigInvalid": "Needs attention: replace the stored credentials."
   },
   "loans": {
     "title": "Contrat de prêt",
@@ -6405,5 +6409,36 @@
     "rail": "Management",
     "workspaceFallback": "Workspace",
     "workspacePill": "Workspace: {{name}}"
+  },
+  "pluggyConfigs": {
+    "title": "Pluggy configurations",
+    "description": "Each configuration is one Pluggy application with its own client ID and secret. Connections remember which application they belong to.",
+    "add": "Add configuration",
+    "addTitle": "Add Pluggy configuration",
+    "addDescription": "Enter the credentials of a Pluggy application. Values are encrypted and never shown again.",
+    "editTitle": "Edit Pluggy configuration",
+    "editDescription": "Rename it or replace its credentials. Leave a credential blank to keep the current value.",
+    "editCredentialsHint": "Leave both credential fields blank to keep the existing pair.",
+    "name": "Name",
+    "namePlaceholder": "Personal, Work, ...",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "clientIdPlaceholder": "Enter the Pluggy client ID",
+    "clientSecretPlaceholder": "Enter the Pluggy client secret",
+    "replacementPlaceholder": "Enter a new value to replace",
+    "save": "Save configuration",
+    "saving": "Saving…",
+    "saved": "Pluggy configuration saved",
+    "deleted": "Pluggy configuration deleted",
+    "saveError": "Could not save the Pluggy configuration",
+    "deleteError": "Could not delete the Pluggy configuration. Remove its connections first.",
+    "loadError": "Could not load the Pluggy configurations",
+    "configured": "Configured",
+    "invalid": "Needs attention",
+    "empty": "No Pluggy configuration in this workspace yet.",
+    "editConfig": "Edit {{name}}",
+    "deleteConfig": "Delete {{name}}",
+    "deleteTitle": "Delete Pluggy configuration?",
+    "deleteDescription": "Delete {{name}}? Credentials are removed permanently. A configuration used by a bank connection cannot be deleted."
   }
 }

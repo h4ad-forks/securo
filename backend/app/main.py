@@ -67,6 +67,7 @@ from app.api.account_email import router as account_email_router
 from app.api.users_me import router as users_me_router
 from app.api.access_tokens import router as access_tokens_router, token_info_router
 from app.api.plugins import router as plugins_router
+from app.api.pluggy_configs import router as pluggy_configs_router
 from app.api.ui_layouts import router as ui_layouts_router
 from app.api.admin import router as admin_router, check_registration_enabled
 from app.core.auth import SESSION_TOKEN_HEADER, fastapi_users
@@ -399,6 +400,7 @@ app.include_router(import_router)
 app.include_router(import_logs_router)
 app.include_router(accounts_router)
 app.include_router(connections_router)
+app.include_router(pluggy_configs_router)
 app.include_router(recurring_router)
 app.include_router(forecast_router)
 app.include_router(budgets_router)

@@ -218,6 +218,8 @@ def seed_credentials(url: str, old_key: str) -> dict:
         "enable_banking": agents_old.encrypt(b"eb-session-id").decode(),
         "setting": agents_old.encrypt(b"pluggy-client-secret").decode(),
         "workspace": agents_old.encrypt(b"workspace-client-secret").decode(),
+        "pluggy_config_id": agents_old.encrypt(b"workspace-pluggy-client-id").decode(),
+        "pluggy_config_secret": agents_old.encrypt(b"workspace-pluggy-secret").decode(),
         "unreadable": unrelated.encrypt(b"lost-already").decode(),
     }
     run(execute(
@@ -241,6 +243,11 @@ def seed_credentials(url: str, old_key: str) -> dict:
         }),
         ("INSERT INTO app_settings VALUES ('pluggy_client_secret', :v), ('simplefin_enabled', 'true'),"
          " ('timezone', 'Europe/Paris')", {"v": values["setting"]}),
+        ("CREATE TABLE pluggy_configs (id INTEGER PRIMARY KEY, client_id_encrypted TEXT,"
+         " client_secret_encrypted TEXT)", {}),
+        ("INSERT INTO pluggy_configs VALUES (1, :i, :s)", {
+            "i": values["pluggy_config_id"], "s": values["pluggy_config_secret"],
+        }),
     ))
     return values
 
@@ -252,6 +259,9 @@ def read_credentials(url: str) -> dict:
         "bank": {i: (json.loads(c) if c else None) for i, c in run(fetch(url, "SELECT id, credentials FROM bank_connections"))},
         "settings": dict(run(fetch(url, "SELECT key, value FROM app_settings"))),
         "workspace": dict(run(fetch(url, "SELECT workspace_id, value FROM workspace_provider_credentials"))),
+        "pluggy_configs": run(fetch(
+            url, "SELECT client_id_encrypted, client_secret_encrypted FROM pluggy_configs"
+        )),
     }
 
 
@@ -281,8 +291,17 @@ def test_credentials_under_a_public_default_move_to_the_new_key(db_url, monkeypa
     assert after["settings"]["timezone"] == "Europe/Paris"
     assert agents_new.decrypt(after["workspace"]["w1"].encode()) == b"workspace-client-secret"
     assert after["workspace"]["w2"] == seeded["unreadable"]
+    config_id, config_secret = after["pluggy_configs"][0]
+    assert agents_new.decrypt(config_id.encode()) == b"workspace-pluggy-client-id"
+    assert agents_new.decrypt(config_secret.encode()) == b"workspace-pluggy-secret"
     # The public key no longer opens anything that was moved.
-    for token in (after["llm"][1], after["bank"][1]["access_url_enc"], after["settings"]["pluggy_client_secret"]):
+    for token in (
+        after["llm"][1],
+        after["bank"][1]["access_url_enc"],
+        after["settings"]["pluggy_client_secret"],
+        config_id,
+        config_secret,
+    ):
         with pytest.raises(Exception):
             agents_old.decrypt(token.encode())
 

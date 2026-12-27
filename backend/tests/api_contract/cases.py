@@ -153,6 +153,12 @@ BODY_OVERRIDES: dict[tuple[str, str], Callable[[dict], Any]] = {
 # empty body answers 400 there before the case reaches what it checks.
 MANUAL_JSON_BODIES: dict[tuple[str, str], Callable[[dict], Any]] = {
     ("PUT", "/api/admin/email"): lambda world: {"templates": {}, "first_access_templates": {}},
+    ("POST", "/api/pluggy-configs"): lambda world: {
+        "name": "Contract Pluggy",
+        "client_id": "contract-client",
+        "client_secret": "contract-secret",
+    },
+    ("PATCH", "/api/pluggy-configs/{config_id}"): lambda world: {"name": "Contract Pluggy 2"},
 }
 
 # Routes that need an issued (open) invoice rather than the world's draft.

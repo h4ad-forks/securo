@@ -1019,6 +1019,7 @@ export default function AccountsPage() {
         open={!!selectedProvider && selectedProvider.flow_type === 'widget'}
         onClose={() => setSelectedProvider(null)}
         provider={selectedProvider?.name}
+        configId={selectedProvider?.configId}
         supportsAssetSync={selectedProvider?.supports_asset_sync ?? false}
       />
 

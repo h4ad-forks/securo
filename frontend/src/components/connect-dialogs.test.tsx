@@ -231,3 +231,30 @@ it('does not ask the catalog for icons when no plugin is offered', async () => {
   await screen.findByText('Pluggy')
   expect(api.catalog).not.toHaveBeenCalled()
 })
+
+it('lists workspace Pluggy configurations and selects the chosen one', async () => {
+  api.getProviders.mockResolvedValue([{
+    name: 'pluggy', display_name: 'Pluggy', description: 'Bank connection', configured: true,
+    default_configured: true,
+    configs: [{ id: 'cfg-1', name: 'Casa', configured: true }],
+  }])
+  const onSelect = vi.fn()
+  const { user } = renderWithProviders(<ConnectorSelectDialog open onClose={vi.fn()} onSelect={onSelect} />)
+  expect(await screen.findByText('Pluggy · Casa')).toBeVisible()
+  expect(screen.getByText('Instance default')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: /Pluggy · Casa/ }))
+  expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: 'pluggy', configId: 'cfg-1' }))
+})
+
+it('passes the chosen Pluggy configuration to the token and callback', async () => {
+  api.getConnectToken.mockResolvedValue('token')
+  api.handleCallback.mockResolvedValue({ id: 'new-connection', status: 'active', last_sync_at: null })
+  const { user } = renderWithProviders(
+    <BankConnectDialog open provider="pluggy" configId="cfg-1" onClose={vi.fn()} />,
+  )
+  await user.click(await screen.findByRole('button', { name: 'Finish connect' }))
+  expect(api.getConnectToken).toHaveBeenCalledWith('pluggy', 'cfg-1')
+  await waitFor(() => expect(api.handleCallback).toHaveBeenCalledWith(
+    'item-1', 'pluggy', undefined, undefined, undefined, 'cfg-1',
+  ))
+})

@@ -1583,7 +1583,11 @@
     "confirmJointAccount": "Associar como conta conjunta",
     "keepSeparateAccount": "Manter separada",
     "jointAccountConfirmed": "Contas associadas como conta conjunta",
-    "jointAccountKeptSeparate": "Mantidas como contas separadas"
+    "jointAccountKeptSeparate": "Mantidas como contas separadas",
+    "instanceDefault": "Padrão da instância",
+    "pluggyNotConfigured": "Ainda não há uma configuração do Pluggy neste workspace.",
+    "configurePluggy": "Configurar o Pluggy nas configurações do workspace",
+    "pluggyConfigInvalid": "Requer atenção: substitua as credenciais salvas."
   },
   "loans": {
     "title": "Contrato do empréstimo",
@@ -6404,5 +6408,36 @@
     "rail": "Management",
     "workspaceFallback": "Workspace",
     "workspacePill": "Workspace: {{name}}"
+  },
+  "pluggyConfigs": {
+    "title": "Configurações do Pluggy",
+    "description": "Cada configuração é um aplicativo Pluggy com seu próprio client ID e secret. As conexões lembram a qual aplicativo pertencem.",
+    "add": "Adicionar configuração",
+    "addTitle": "Adicionar configuração do Pluggy",
+    "addDescription": "Informe as credenciais de um aplicativo Pluggy. Os valores são criptografados e nunca são exibidos novamente.",
+    "editTitle": "Editar configuração do Pluggy",
+    "editDescription": "Renomeie-a ou substitua suas credenciais. Deixe uma credencial em branco para manter o valor atual.",
+    "editCredentialsHint": "Deixe os dois campos de credencial em branco para manter o par atual.",
+    "name": "Nome",
+    "namePlaceholder": "Pessoal, Trabalho, ...",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "clientIdPlaceholder": "Informe o client ID do Pluggy",
+    "clientSecretPlaceholder": "Informe o client secret do Pluggy",
+    "replacementPlaceholder": "Informe um novo valor para substituir",
+    "save": "Salvar configuração",
+    "saving": "Salvando…",
+    "saved": "Configuração do Pluggy salva",
+    "deleted": "Configuração do Pluggy excluída",
+    "saveError": "Não foi possível salvar a configuração do Pluggy",
+    "deleteError": "Não foi possível excluir a configuração do Pluggy. Remova primeiro suas conexões.",
+    "loadError": "Não foi possível carregar as configurações do Pluggy",
+    "configured": "Configurada",
+    "invalid": "Requer atenção",
+    "empty": "Ainda não há uma configuração do Pluggy neste workspace.",
+    "editConfig": "Editar {{name}}",
+    "deleteConfig": "Excluir {{name}}",
+    "deleteTitle": "Excluir configuração do Pluggy?",
+    "deleteDescription": "Excluir {{name}}? As credenciais são removidas permanentemente. Uma configuração usada por uma conexão bancária não pode ser excluída."
   }
 }

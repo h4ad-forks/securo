@@ -38,7 +38,7 @@ from app.schemas.bank_connection import (
     ReconnectTokenRequest,
     ReconnectTokenResponse,
 )
-from app.services import connection_service, quota_service
+from app.services import connection_service, pluggy_config_service, quota_service
 from app.services.transfer_detection_service import detect_transfer_pairs, unlink_transfer_pair
 
 router = APIRouter(prefix="/api/connections", tags=["connections"])
@@ -66,12 +66,31 @@ async def get_available_providers(
     """List all known open finance providers, configured as this workspace sees them.
 
     `managed` tells the connect dialog it speaks to a customer of a hosted
-    instance, whose operator sets the providers up (ADR 0045).
+    instance, whose operator sets the providers up (ADR 0045). Pluggy entries
+    also carry the workspace's named Pluggy configurations (ADR 0106).
     """
     from app.services.provider_settings import resolve_settings
 
+    providers = all_known_providers(await resolve_settings(session, ctx.workspace.id))
+    configs = await pluggy_config_service.list_configs(session, ctx.workspace.id)
+    for provider in providers:
+        if provider["name"] != "pluggy":
+            continue
+        provider["default_configured"] = provider["configured"]
+        provider["configs"] = [
+            {
+                "id": str(summary["id"]),
+                "name": summary["name"],
+                "configured": summary["configured"],
+                "invalid": summary["invalid"],
+            }
+            for summary in (pluggy_config_service.config_summary(row) for row in configs)
+        ]
+        provider["configured"] = provider["default_configured"] or any(
+            config["configured"] for config in provider["configs"]
+        )
     return {
-        "providers": all_known_providers(await resolve_settings(session, ctx.workspace.id)),
+        "providers": providers,
         "managed": get_settings().managed_instance,
     }
 
@@ -86,6 +105,7 @@ async def create_connect_token(
     try:
         token_data = await connection_service.create_connect_token(
             data.provider, ctx.user_id, session=session, workspace_id=ctx.workspace.id,
+            config_id=data.config_id,
             oauth_redirect_uri=data.oauth_redirect_uri,
         )
         return ConnectTokenResponse(**token_data)
@@ -206,6 +226,7 @@ async def oauth_callback(
                 state=data.state,
                 sync_assets=data.sync_assets,
                 reconnect_connection_id=data.reconnect_connection_id,
+                config_id=data.config_id,
             )
         return _serialize_connection(connection)
     except HTTPException:
@@ -359,6 +380,7 @@ async def get_reconnect_token(
         token_data = await connection_service.create_connect_token(
             connection.provider, ctx.user_id, item_id=item_id, session=session,
             workspace_id=ctx.workspace.id,
+            config_id=connection.pluggy_config_id,
             oauth_redirect_uri=data.oauth_redirect_uri if data else None,
         )
         return ReconnectTokenResponse(**token_data)

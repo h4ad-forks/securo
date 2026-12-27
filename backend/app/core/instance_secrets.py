@@ -310,6 +310,12 @@ def reencrypt_with(old_keys: Iterable[str]) -> OnCreated:
             "workspace_provider_credentials": await _rewrite_workspace_credentials(
                 conn, agents_value
             ),
+            "pluggy_config_client_ids": await _rewrite_column(
+                conn, "pluggy_configs", "client_id_encrypted", agents_value
+            ),
+            "pluggy_config_client_secrets": await _rewrite_column(
+                conn, "pluggy_configs", "client_secret_encrypted", agents_value
+            ),
         }
         logger.warning("Re-encrypted saved credentials under the new instance key: %s", counts)
 

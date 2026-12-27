@@ -392,6 +392,7 @@ EXCLUDED_WORKSPACE_TABLES: dict[str, str] = {
     "agent_routine_runs": "what routines of the optional agents module ran and reported",
     "agent_memories": "what agents of the optional agents module remember, tied to its agents",
     "agent_mcp_servers": "MCP servers of the optional agents module, with their keys; plugins bring theirs back",
+    "pluggy_configs": "workspace Pluggy credentials tied to bank connections; connections are not backed up either",
     "workspace_members": "membership is managed per instance",
     "workspace_invitations": "membership is managed per instance; links expire within days",
     "workspace_plugins": "install state tied to the plugin runtime",

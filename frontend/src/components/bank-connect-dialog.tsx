@@ -15,6 +15,7 @@ interface BankConnectDialogProps {
   reconnectConnectionId?: string
   updateItemId?: string
   provider?: string
+  configId?: string
   supportsAssetSync?: boolean
 }
 
@@ -24,6 +25,7 @@ export function BankConnectDialog({
   reconnectConnectionId,
   updateItemId,
   provider = 'pluggy',
+  configId,
   supportsAssetSync = false,
 }: BankConnectDialogProps) {
   const { t } = useTranslation()
@@ -47,7 +49,7 @@ export function BankConnectDialog({
       try {
         const token = reconnectConnectionId
           ? await connections.getReconnectToken(reconnectConnectionId)
-          : await connections.getConnectToken(provider)
+          : await connections.getConnectToken(provider, configId)
         if (!cancelled) setConnectToken(token)
       } catch {
         if (!cancelled) {
@@ -58,7 +60,7 @@ export function BankConnectDialog({
     fetchToken()
 
     return () => { cancelled = true }
-  }, [open, reconnectConnectionId, provider])
+  }, [open, reconnectConnectionId, provider, configId])
 
   const handleSuccess = async (data: { item: { id: string } }) => {
     let syncing = false
@@ -81,6 +83,8 @@ export function BankConnectDialog({
           // Holdings are imported by default, without a step before the
           // bank's own screen; the connection's settings turn it off later.
           supportsAssetSync ? { sync_assets: true } : undefined,
+          undefined,
+          configId,
         )
         if (knownConnectionIds.has(connection.id)) {
           // Connecting the bank again re-authored the connection that already

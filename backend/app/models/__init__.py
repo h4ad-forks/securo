@@ -7,6 +7,7 @@ from app.models.workspace import Workspace, WorkspaceMember, WorkspaceTaxId
 from app.models.category import Category
 from app.models.category_group import CategoryGroup
 from app.models.bank_connection import BankConnection
+from app.models.pluggy_config import PluggyConfig
 from app.models.institution import Institution
 from app.models.account import Account
 from app.models.account_card import AccountCard
@@ -91,6 +92,7 @@ __all__ = [
     "Category",
     "CategoryGroup",
     "BankConnection",
+    "PluggyConfig",
     "Institution",
     "Account",
     "AccountCard",

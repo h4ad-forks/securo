@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Building2, Settings2 } from 'lucide-react'
+import type { PluggyConfigOption } from '@/lib/api'
 import { PluginAvatar } from '@/components/plugin-avatar'
 import { usePluginIcons } from '@/hooks/use-plugin-icons'
 import { countryFlag } from '@/lib/country-flag'
@@ -25,6 +26,10 @@ export interface Provider {
   configured: boolean
   requires_institution_select?: boolean
   supports_asset_sync?: boolean
+  default_configured?: boolean
+  configs?: PluggyConfigOption[]
+  /** Chosen workspace Pluggy configuration for this connection. */
+  configId?: string
 }
 
 /**
@@ -98,28 +103,101 @@ function ConnectorSelectSession({ open, onClose, onSelect, plugins = [], onSelec
               {t('accounts.noConnectorsAvailable')}
             </p>
           ) : (
-            listed.map((p) => {
+            listed.flatMap((p) => {
               const region = managed ? HOSTED_REGIONS[p.name] : undefined
               const available = isAvailable(p)
               const unavailableNote = user?.is_superuser ? t('accounts.connectorNotConfigured') : t('accounts.connectorAskAdmin')
+              const icon = (
+                <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
+                  {region ? (
+                    <span className="text-base leading-none">{region.flag}</span>
+                  ) : (
+                    <Building2 size={16} className="text-muted-foreground" />
+                  )}
+                </div>
+              )
+              const providerName = region ? t(`accounts.hostedConnectors.${p.name}.name`) : p.display_name
+              const providerDescription = region
+                ? t(`accounts.hostedConnectors.${p.name}.description`)
+                : t(`accounts.providers.${p.name}.description`, p.description)
+
+              if (p.name === 'pluggy' && p.configs !== undefined) {
+                const options: { key: string; label: string; sublabel?: string; configId?: string; configured: boolean }[] = []
+                if (p.default_configured) {
+                  options.push({
+                    key: 'pluggy-default',
+                    label: providerName,
+                    sublabel: t('accounts.instanceDefault'),
+                    configured: true,
+                  })
+                }
+                for (const config of p.configs) {
+                  options.push({
+                    key: `pluggy-${config.id}`,
+                    label: `${providerName} · ${config.name}`,
+                    configId: config.id,
+                    configured: config.configured,
+                  })
+                }
+                if (options.length === 0) {
+                  return [
+                    <div key="pluggy-empty" className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/20 p-4">
+                      {icon}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">{providerName}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{providerDescription}</p>
+                        <p className="text-xs text-amber-700 dark:text-amber-400 mt-1.5">{t('accounts.pluggyNotConfigured')}</p>
+                      </div>
+                      <Link
+                        to="/workspace-settings"
+                        onClick={onClose}
+                        title={t('accounts.configurePluggy')}
+                        aria-label={t('accounts.configurePluggy')}
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Settings2 className="size-4" aria-hidden="true" />
+                      </Link>
+                    </div>,
+                  ]
+                }
+                return options.map((option) => {
+                  const content = (
+                    <>
+                      {icon}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">{option.label}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {option.sublabel ?? providerDescription}
+                        </p>
+                        {!option.configured && (
+                          <p className="text-xs text-amber-700 dark:text-amber-400 mt-1.5">{t('accounts.pluggyConfigInvalid')}</p>
+                        )}
+                      </div>
+                    </>
+                  )
+                  return option.configured ? (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => { onSelect({ ...p, display_name: option.label, configId: option.configId }); onClose() }}
+                      className="w-full flex items-start gap-3 rounded-lg border border-border p-4 text-start transition-colors hover:border-primary hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <div key={option.key} className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/20 p-4">
+                      {content}
+                    </div>
+                  )
+                })
+              }
+
               const content = (
                 <>
-                  <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
-                    {region ? (
-                      <span className="text-base leading-none">{region.flag}</span>
-                    ) : (
-                      <Building2 size={16} className="text-muted-foreground" />
-                    )}
-                  </div>
+                  {icon}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground">
-                      {region ? t(`accounts.hostedConnectors.${p.name}.name`) : p.display_name}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {region
-                        ? t(`accounts.hostedConnectors.${p.name}.description`)
-                        : t(`accounts.providers.${p.name}.description`, p.description)}
-                    </p>
+                    <p className="text-sm font-medium text-foreground">{providerName}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{providerDescription}</p>
                     {!available && (
                       <p className="text-xs text-amber-700 dark:text-amber-400 mt-1.5">{unavailableNote}</p>
                     )}
@@ -127,7 +205,7 @@ function ConnectorSelectSession({ open, onClose, onSelect, plugins = [], onSelec
                 </>
               )
 
-              return available ? (
+              return [available ? (
                 <button
                   key={p.name}
                   type="button"
@@ -151,7 +229,7 @@ function ConnectorSelectSession({ open, onClose, onSelect, plugins = [], onSelec
                     </Link>
                   )}
                 </div>
-              )
+              )]
             })
           )}
           {!loading && plugins.length > 0 && (

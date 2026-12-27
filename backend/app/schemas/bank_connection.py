@@ -65,6 +65,9 @@ class AccountLinkActionRequest(BaseModel):
 class BankConnectionRead(BankConnectionBase):
     id: uuid.UUID
     user_id: uuid.UUID
+    # Which workspace Pluggy configuration owns this item; null uses the
+    # instance-wide Pluggy credentials.
+    pluggy_config_id: Optional[uuid.UUID] = None
     external_id: str
     display_name: Optional[str] = None
     logo_url: Optional[str] = None
@@ -100,6 +103,7 @@ class OAuthCallbackRequest(BaseModel):
     provider: Optional[str] = None
     sync_assets: Optional[bool] = None
     reconnect_connection_id: Optional[uuid.UUID] = None
+    config_id: Optional[uuid.UUID] = None
 
 
 class ReauthUrlResponse(BaseModel):
@@ -127,6 +131,8 @@ class ConnectTokenRequest(BaseModel):
     # A native app's return address for banks that authorize on their own page
     # (Open Finance); must be one of PLUGGY_APP_OAUTH_REDIRECT_URIS.
     oauth_redirect_uri: Optional[str] = None
+    # Which workspace Pluggy configuration to use; null uses the instance default.
+    config_id: Optional[uuid.UUID] = None
 
 
 class ReconnectTokenRequest(BaseModel):

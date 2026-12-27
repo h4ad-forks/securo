@@ -20,6 +20,7 @@ import { IconPicker } from '@/components/icon-picker'
 import { PluginsSection } from '@/components/plugins-section'
 import { DocumentAiSettingsSection } from '@/components/document-ai-settings-section'
 import { VoiceInputSettingsSection } from '@/components/voice-input-settings-section'
+import { PluggyConfigsSection } from '@/components/pluggy-configs-section'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
 import { CategoryIcon } from '@/components/category-icon'
 import {
@@ -720,6 +721,8 @@ export default function WorkspaceSettingsPage() {
       {documentAiEnabled && canManage && <DocumentAiSettingsSection />}
 
       {voiceInputEnabled && canManage && <VoiceInputSettingsSection />}
+
+      {canManage && <PluggyConfigsSection />}
 
       {/* Danger zone — owners only. An account being closed can't archive
           (the server refuses it, ADR 0059); a suspended workspace still can. */}

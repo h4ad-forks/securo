@@ -115,3 +115,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0103](0103-persisted-agent-proposal-decisions.md) | Agent proposal decisions, thread search and provider health persist on the server |
 | [0104](0104-agent-turn-timing-page-context-and-viewer-chat.md) | Agent turn timing, page context label and read-only viewer chat |
 | [0105](0105-answer-feedback-and-regenerate.md) | Answer feedback and regenerate the last turn from the stored question |
+| [0106](0106-workspace-pluggy-configurations.md) | Workspaces can keep more than one Pluggy application |

@@ -360,6 +360,8 @@ export interface BankConnection {
   id: string
   user_id: string
   provider: string
+  /** Which workspace Pluggy configuration owns this item; null uses the instance default. */
+  pluggy_config_id?: string | null
   institution_name: string
   display_name: string | null
   logo_url: string | null
