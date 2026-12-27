@@ -124,10 +124,20 @@ async def _seeded_world(
     test_agent,
     test_conversation,
 ) -> WorldSnapshot:
+    from app.agents.services import conversation_service
+
     # Business workspaces get every module (personal lacks invoicing), so
     # the sweep reaches the invoice/product/schedule routes.
     test_workspace.kind = BUSINESS_KIND
     await session.commit()
+    # A seeded turn gives answer feedback a message to rate and regenerate a
+    # question to reuse (ADR 0105).
+    await conversation_service.append_message(
+        session, conversation_id=test_conversation.id, role="user", content="Contract question",
+    )
+    answer = await conversation_service.append_message(
+        session, conversation_id=test_conversation.id, role="assistant", content="Contract answer",
+    )
     world = await build_world(
         client,
         auth_headers,
@@ -135,6 +145,7 @@ async def _seeded_world(
             "connection_id": str(test_connection.id),
             "agent_id": str(test_agent.id),
             "conversation_id": str(test_conversation.id),
+            "message_id": str(answer.id),
         },
     )
     async with _test_database() as live:

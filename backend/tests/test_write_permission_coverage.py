@@ -118,6 +118,12 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     # Stopping a run is allowed for the person who started it, viewer or
     # writer; someone else's run needs write access (ADR 0104).
     ("POST", "/api/agents/runs/{run_id}/cancel"): "the run's own user may stop it; others need write access",
+    # Rating an answer records whether it helped; it changes no workspace data
+    # (ADR 0105), so any member, viewers included, may set or clear it.
+    ("POST", "/api/agents/conversations/{conversation_id}/messages/{message_id}/feedback"): "a member's rating of an assistant answer, no workspace data (ADR 0105)",
+    # Regenerating keeps the viewer's read-only tool set and replaces the last
+    # answer with a fresh run; no financial data is written (ADR 0105).
+    ("POST", "/api/agents/conversations/{conversation_id}/regenerate"): "read-only tool set for viewers; replaces the last answer (ADR 0105)",
     ("POST", "/api/agents/connections"): "the requester's own LLM credentials",
     ("PATCH", "/api/agents/connections/{conn_id}"): "the requester's own LLM credentials",
     ("DELETE", "/api/agents/connections/{conn_id}"): "the requester's own LLM credentials",

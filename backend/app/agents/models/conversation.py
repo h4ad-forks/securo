@@ -84,6 +84,9 @@ class Message(Base):
     # the user message that opened the turn; older messages stay unknown.
     turn_duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     turn_stopped: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # The person's rating of an assistant answer: "up", "down" or None
+    # (ADR 0105).
+    feedback: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     # A person's message that the instance's own LLM connection answered:
     # what the monthly assistant limit counts on a managed instance (ADR 0053).
     instance_llm: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

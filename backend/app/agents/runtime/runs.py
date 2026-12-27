@@ -481,6 +481,7 @@ def chat_executor(
     attachments: Any,
     bind_user_id: Optional[uuid.UUID] = None,
     read_only: bool = False,
+    reuse_user_message_id: Optional[uuid.UUID] = None,
 ) -> Callable[[], AsyncIterator[ExecutorEvent]]:
     """What a chat message runs: the executor in a session of its own.
 
@@ -512,6 +513,7 @@ def chat_executor(
                 instance_llm=instance_llm,
                 attachments=attachments,
                 read_only=read_only,
+                reuse_user_message_id=reuse_user_message_id,
             )
             try:
                 async for event in stream:

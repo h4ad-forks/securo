@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.models.conversation import Conversation
+from app.agents.models.conversation import AgentProposalResolution, Conversation
 from app.agents.services import conversation_service
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
@@ -344,6 +346,11 @@ async def test_viewer_cannot_resolve_proposals_but_can_read(
         headers=viewer_auth_headers,
     )
     assert r.status_code == 403
+    r = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/tc-1/undone",
+        headers=viewer_auth_headers,
+    )
+    assert r.status_code == 403
 
 
 async def test_pending_proposals_scope_and_resolution_filter(
@@ -430,3 +437,205 @@ async def test_assistant_propose_call_without_result_is_recognised(
     )
     assert r.status_code == 200
     assert r.json()["status"] == "applied"
+
+
+async def test_undo_applied_proposal_keeps_ref_and_updates_actor_and_time(
+    client: AsyncClient,
+    auth_headers: dict,
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+):
+    conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent
+    )
+    await _add_proposal(session, conv)
+    applied = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/tc-1/applied",
+        json={"created_ref": "budget:123"},
+        headers=auth_headers,
+    )
+    assert applied.status_code == 200
+
+    row = (await session.execute(
+        select(AgentProposalResolution).where(
+            AgentProposalResolution.conversation_id == conv.id,
+            AgentProposalResolution.tool_call_id == "tc-1",
+        )
+    )).scalar_one()
+    row.resolved_by = None
+    row.resolved_at = datetime(2020, 1, 1, tzinfo=timezone.utc)
+    await session.commit()
+
+    r = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/tc-1/undone",
+        headers=auth_headers,
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["tool_call_id"] == "tc-1"
+    assert body["status"] == "undone"
+    assert body["created_ref"] == "budget:123"
+    assert body["resolved_by"] == str(test_user.id)
+    assert body["resolved_at"] != "2020-01-01T00:00:00"
+
+    listed = await client.get(
+        f"/api/agents/conversations/{conv.id}/proposals", headers=auth_headers
+    )
+    assert listed.status_code == 200
+    items = listed.json()["items"]
+    assert len(items) == 1
+    assert items[0]["status"] == "undone"
+    assert items[0]["created_ref"] == "budget:123"
+
+
+async def test_undo_is_idempotent(
+    client: AsyncClient,
+    auth_headers: dict,
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+):
+    conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent
+    )
+    await _add_proposal(session, conv)
+    r = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/tc-1/applied",
+        json={"created_ref": "budget:1"},
+        headers=auth_headers,
+    )
+    assert r.status_code == 200
+
+    first = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/tc-1/undone",
+        headers=auth_headers,
+    )
+    assert first.status_code == 200
+    first_body = first.json()
+    assert first_body["status"] == "undone"
+
+    second = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/tc-1/undone",
+        headers=auth_headers,
+    )
+    assert second.status_code == 200
+    second_body = second.json()
+    assert second_body["status"] == "undone"
+    assert second_body["created_ref"] == "budget:1"
+    assert second_body["resolved_by"] == first_body["resolved_by"]
+    assert second_body["resolved_at"] == first_body["resolved_at"]
+
+
+async def test_undo_requires_an_applied_proposal(
+    client: AsyncClient,
+    auth_headers: dict,
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+):
+    pending_conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent, title="Pending"
+    )
+    await _add_proposal(session, pending_conv, tool_call_id="tc-pending")
+
+    r = await client.post(
+        f"/api/agents/conversations/{pending_conv.id}/proposals/tc-pending/undone",
+        headers=auth_headers,
+    )
+    assert r.status_code == 404
+    assert r.json()["detail"] == "proposal not applied"
+
+    r = await client.post(
+        f"/api/agents/conversations/{pending_conv.id}/proposals/missing/undone",
+        headers=auth_headers,
+    )
+    assert r.status_code == 404
+    assert r.json()["detail"] == "proposal not found"
+
+    r = await client.post(
+        f"/api/agents/conversations/{uuid.uuid4()}/proposals/tc-pending/undone",
+        headers=auth_headers,
+    )
+    assert r.status_code == 404
+    assert r.json()["detail"] == "conversation not found"
+
+    dismissed_conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent, title="Dismissed"
+    )
+    await _add_proposal(session, dismissed_conv, tool_call_id="tc-dismissed")
+    dismissed = await client.post(
+        f"/api/agents/conversations/{dismissed_conv.id}/proposals/tc-dismissed/dismiss",
+        headers=auth_headers,
+    )
+    assert dismissed.status_code == 200
+
+    r = await client.post(
+        f"/api/agents/conversations/{dismissed_conv.id}/proposals/tc-dismissed/undone",
+        headers=auth_headers,
+    )
+    assert r.status_code == 409
+    assert r.json()["detail"] == "proposal is not applied"
+
+
+async def test_undo_in_other_workspace_is_404(
+    client: AsyncClient,
+    auth_headers: dict,
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+):
+    other_workspace = await _second_workspace(session, test_user)
+    conv = await _conversation(
+        session, workspace=other_workspace, user=test_user, agent=test_agent
+    )
+    await _add_proposal(session, conv)
+    other_headers = {**auth_headers, "X-Workspace-Id": str(other_workspace.id)}
+    applied = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/tc-1/applied",
+        json={"created_ref": "budget:1"},
+        headers=other_headers,
+    )
+    assert applied.status_code == 200
+
+    headers = {**auth_headers, "X-Workspace-Id": str(test_workspace.id)}
+    r = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/tc-1/undone",
+        headers=headers,
+    )
+    assert r.status_code == 404
+    assert r.json()["detail"] == "conversation not found"
+
+
+async def test_pending_proposals_exclude_undone_resolution(
+    client: AsyncClient,
+    auth_headers: dict,
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+):
+    conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent
+    )
+    await _add_proposal(session, conv, tool_call_id="undone-one")
+    applied = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/undone-one/applied",
+        json={"created_ref": "budget:1"},
+        headers=auth_headers,
+    )
+    assert applied.status_code == 200
+    undone = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/undone-one/undone",
+        headers=auth_headers,
+    )
+    assert undone.status_code == 200
+    assert undone.json()["status"] == "undone"
+
+    pending = await client.get("/api/agents/proposals/pending", headers=auth_headers)
+    assert pending.status_code == 200
+    assert pending.json()["items"] == []

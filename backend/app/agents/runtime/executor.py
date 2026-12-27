@@ -480,6 +480,7 @@ class AgentExecutor:
         attachments: Optional[PreparedAttachments] = None,
         extra_system: Optional[str] = None,
         read_only: bool = False,
+        reuse_user_message_id: Optional[uuid.UUID] = None,
     ) -> AsyncIterator[ExecutorEvent]:
         """Run one chat turn, recording its duration and stop marker on the
         user message that opened it (ADR 0104).
@@ -532,6 +533,7 @@ class AgentExecutor:
             attachments=attachments,
             extra_system=extra_system,
             read_only=read_only,
+            reuse_user_message_id=reuse_user_message_id,
             turn_state=state,
         )
         try:
@@ -562,22 +564,39 @@ class AgentExecutor:
         attachments: Optional[PreparedAttachments] = None,
         extra_system: Optional[str] = None,
         read_only: bool = False,
+        reuse_user_message_id: Optional[uuid.UUID] = None,
         turn_state: Optional[dict[str, Any]] = None,
     ) -> AsyncIterator[ExecutorEvent]:
         # 1. Persist the user message first so it survives crashes. It counts
         #    toward the monthly assistant limit only once the instance's own
         #    model has answered it (ADR 0053), so it is stored uncounted here.
+        #    A regenerate reuses the last question instead (ADR 0105): it
+        #    removes the previous answer and resets the question's turn fields
+        #    before building history.
         attached = attachments if attachments is not None and not attachments.empty else None
-        user_msg = await conversation_service.append_message(
-            session, conversation_id=conversation_id, role="user", content=user_message,
-            attachments=attached.meta if attached else None,
-        )
+        if reuse_user_message_id is not None:
+            user_msg = await conversation_service.prepare_regenerate_turn(
+                session, conversation_id=conversation_id, message_id=reuse_user_message_id,
+            )
+            if user_msg is None:
+                yield ExecutorEvent(
+                    type="error", error_code="not_found", error_message="message not found",
+                )
+                yield ExecutorEvent(type="done", finish_reason="error")
+                return
+            user_message = user_msg.content or ""
+            attached = None
+        else:
+            user_msg = await conversation_service.append_message(
+                session, conversation_id=conversation_id, role="user", content=user_message,
+                attachments=attached.meta if attached else None,
+            )
+            await conversation_service.update_title_if_empty(
+                session, conversation_id,
+                user_message.strip() or (", ".join(m["name"] for m in attached.meta) if attached else ""),
+            )
         if turn_state is not None:
             turn_state["user_message_id"] = user_msg.id
-        await conversation_service.update_title_if_empty(
-            session, conversation_id,
-            user_message.strip() or (", ".join(m["name"] for m in attached.meta) if attached else ""),
-        )
 
         # 2. Build the message list. Order, top to bottom:
         #      1. Runtime guardrail (app-level invariants — always)

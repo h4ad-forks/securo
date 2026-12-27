@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Optional
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models.conversation import Conversation, Message
@@ -149,6 +149,65 @@ async def list_messages(
     rows = list((await session.execute(q)).scalars().all())
     rows.reverse()
     return rows
+
+
+async def get_message(
+    session: AsyncSession, conversation_id: uuid.UUID, message_id: uuid.UUID
+) -> Optional[Message]:
+    return (await session.execute(
+        select(Message).where(
+            Message.id == message_id,
+            Message.conversation_id == conversation_id,
+        )
+    )).scalar_one_or_none()
+
+
+async def latest_user_message(
+    session: AsyncSession, conversation_id: uuid.UUID
+) -> Optional[Message]:
+    return (await session.execute(
+        select(Message)
+        .where(Message.conversation_id == conversation_id, Message.role == "user")
+        .order_by(Message.ordinal.desc())
+        .limit(1)
+    )).scalar_one_or_none()
+
+
+async def set_message_feedback(
+    session: AsyncSession, message: Message, rating: Optional[str]
+) -> Message:
+    """Store or clear an answer's rating (ADR 0105)."""
+    message.feedback = rating
+    await session.commit()
+    await session.refresh(message)
+    return message
+
+
+async def prepare_regenerate_turn(
+    session: AsyncSession, *, conversation_id: uuid.UUID, message_id: uuid.UUID
+) -> Optional[Message]:
+    """Reset the last question for a fresh answer (ADR 0105).
+
+    Removes the previous turn's assistant and tool messages after the reused
+    user message and clears its turn timing, stop marker and feedback. The
+    conversation and its title stay as they are.
+    """
+    message = await get_message(session, conversation_id, message_id)
+    if message is None:
+        return None
+    await session.execute(
+        delete(Message).where(
+            Message.conversation_id == conversation_id,
+            Message.ordinal > message.ordinal,
+            Message.role.in_(("assistant", "tool")),
+        )
+    )
+    message.turn_duration_ms = None
+    message.turn_stopped = None
+    message.feedback = None
+    await session.commit()
+    await session.refresh(message)
+    return message
 
 
 async def append_message(

@@ -114,3 +114,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0102](0102-a-read-can-ask-for-the-other-card-accounting-mode.md) | A read can ask for the other card accounting mode |
 | [0103](0103-persisted-agent-proposal-decisions.md) | Agent proposal decisions, thread search and provider health persist on the server |
 | [0104](0104-agent-turn-timing-page-context-and-viewer-chat.md) | Agent turn timing, page context label and read-only viewer chat |
+| [0105](0105-answer-feedback-and-regenerate.md) | Answer feedback and regenerate the last turn from the stored question |

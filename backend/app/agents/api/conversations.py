@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.schemas.conversation import (
     ConversationRead,
+    MessageFeedbackRequest,
     MessageRead,
     PendingProposalList,
     PendingProposalRead,
@@ -135,6 +136,31 @@ async def list_messages(
     return await conversation_service.list_messages(session, conversation_id, limit=limit)
 
 
+@router.post(
+    "/conversations/{conversation_id}/messages/{message_id}/feedback",
+    response_model=MessageRead,
+)
+async def set_message_feedback(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    body: MessageFeedbackRequest,
+    ctx: WorkspaceContext = Depends(current_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Rate an assistant answer, or clear its rating with null (ADR 0105).
+    Any workspace member, viewers included, may rate an answer."""
+    conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="conversation not found")
+    message = await conversation_service.get_message(session, conversation_id, message_id)
+    if message is None:
+        raise HTTPException(status_code=404, detail="message not found")
+    if message.role != "assistant":
+        raise HTTPException(status_code=400, detail="Only assistant messages can be rated")
+    updated = await conversation_service.set_message_feedback(session, message, body.rating)
+    return MessageRead.model_validate(updated)
+
+
 @router.get(
     "/conversations/{conversation_id}/proposals",
     response_model=ProposalResolutionList,
@@ -203,6 +229,31 @@ async def mark_proposal_applied(
             created_ref=body.created_ref if body else None,
         )
     except proposal_service.ProposalNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except proposal_service.ProposalConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ProposalResolutionRead.model_validate(row)
+
+
+@router.post(
+    "/conversations/{conversation_id}/proposals/{tool_call_id}/undone",
+    response_model=ProposalResolutionRead,
+)
+async def undo_proposal(
+    conversation_id: uuid.UUID,
+    tool_call_id: str,
+    ctx: WorkspaceContext = Depends(current_writable_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    try:
+        row = await proposal_service.undo_proposal(
+            session,
+            workspace_id=ctx.workspace.id,
+            conversation_id=conversation_id,
+            tool_call_id=tool_call_id,
+            resolved_by=ctx.user_id,
+        )
+    except (proposal_service.ProposalNotFoundError, proposal_service.ProposalNotAppliedError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except proposal_service.ProposalConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc

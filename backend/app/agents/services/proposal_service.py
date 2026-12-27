@@ -11,11 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.models.conversation import AgentProposalResolution, Conversation, Message
 from app.agents.services import conversation_service
 
-VALID_STATUSES = ("applied", "dismissed")
+VALID_STATUSES = ("applied", "dismissed", "undone")
+DECISION_STATUSES = ("applied", "dismissed")
 
 
 class ProposalNotFoundError(LookupError):
     """The conversation or the proposal tool call does not exist."""
+
+
+class ProposalNotAppliedError(LookupError):
+    """The proposal exists but has no applied resolution to undo."""
 
 
 class ProposalConflictError(RuntimeError):
@@ -82,7 +87,7 @@ async def resolve_proposal(
     resolved_by: uuid.UUID,
     created_ref: Optional[str] = None,
 ) -> AgentProposalResolution:
-    if status not in VALID_STATUSES:
+    if status not in DECISION_STATUSES:
         raise ValueError(f"unknown proposal status: {status}")
     conv = await conversation_service.get_conversation(session, conversation_id, workspace_id)
     if conv is None:
@@ -122,6 +127,48 @@ async def resolve_proposal(
     await session.commit()
     await session.refresh(row)
     return row
+
+
+async def undo_proposal(
+    session: AsyncSession,
+    *,
+    workspace_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    tool_call_id: str,
+    resolved_by: uuid.UUID,
+) -> AgentProposalResolution:
+    """Mark an applied proposal undone, keeping what it created.
+
+    Undoing is idempotent once the row is undone. Only an applied proposal
+    can be undone; a dismissal or a proposal still pending is refused.
+    """
+    conv = await conversation_service.get_conversation(session, conversation_id, workspace_id)
+    if conv is None:
+        raise ProposalNotFoundError("conversation not found")
+    existing = (await session.execute(
+        select(AgentProposalResolution).where(
+            AgentProposalResolution.conversation_id == conversation_id,
+            AgentProposalResolution.tool_call_id == tool_call_id,
+        )
+    )).scalar_one_or_none()
+    if existing is not None:
+        if existing.status == "undone":
+            return existing
+        if existing.status != "applied":
+            raise ProposalConflictError("proposal is not applied")
+        existing.status = "undone"
+        existing.resolved_by = resolved_by
+        existing.resolved_at = datetime.now(timezone.utc)
+        await session.commit()
+        await session.refresh(existing)
+        return existing
+
+    proposal_ids: set[str] = set()
+    for message in await _messages_of(session, conversation_id):
+        proposal_ids.update(_proposal_ids_from_message(message))
+    if tool_call_id not in proposal_ids:
+        raise ProposalNotFoundError("proposal not found")
+    raise ProposalNotAppliedError("proposal not applied")
 
 
 async def pending_proposals(

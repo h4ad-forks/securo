@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -23,7 +23,13 @@ class MessageRead(BaseModel):
     output_tokens: Optional[int]
     turn_duration_ms: Optional[int] = None
     turn_stopped: Optional[bool] = None
+    feedback: Optional[str] = None
     created_at: datetime
+
+
+class MessageFeedbackRequest(BaseModel):
+    # "up", "down" or null to clear the rating.
+    rating: Optional[Literal["up", "down"]]
 
 
 class ConversationRead(BaseModel):

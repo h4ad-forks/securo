@@ -143,3 +143,94 @@ async def chat(
         "X-Accel-Buffering": "no",
         "Connection": "keep-alive",
     })
+
+
+@router.post(
+    "/conversations/{conversation_id}/regenerate",
+    dependencies=[Depends(agents_chat_rate_limit)],
+)
+async def regenerate(
+    conversation_id: uuid.UUID,
+    request: Request,
+    # A viewer may regenerate too (ADR 0105): the new run keeps the
+    # read-only tool set, so the write path stays out of reach.
+    ctx: WorkspaceContext = Depends(current_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Replace the last answer in a thread with a fresh run (ADR 0105).
+
+    The last user message is reused, so no duplicate question is written and
+    its turn timing is recorded again by the new run. Files attached to that
+    question are not stored and cannot be read again, so a message with
+    attachments is refused before anything changes.
+    """
+    conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="conversation not found")
+    agent = await agent_service.get_agent(session, conv.agent_id, ctx.workspace.id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="agent not found")
+    managed_assistant.refuse_other_agents_on_managed_instance(agent)
+
+    if await runs.active_run(conversation_id):
+        raise HTTPException(status_code=409, detail=STILL_ANSWERING)
+
+    last_user = await conversation_service.latest_user_message(session, conversation_id)
+    if last_user is None:
+        raise HTTPException(status_code=409, detail="This thread has no question to regenerate")
+    if last_user.attachments:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "This question had attached files that are not stored. "
+                "Ask again with the files attached to regenerate the answer."
+            ),
+        )
+
+    try:
+        ctx.require_write()
+        read_only = False
+    except HTTPException:
+        read_only = True
+
+    instance_llm = await uses_instance_connection(session, agent)
+    await quota_service.check_assistant_message(session, ctx.workspace.id, instance_llm=instance_llm)
+
+    last_user_id = last_user.id
+    last_user_content = last_user.content or ""
+    page_context = {"label": conv.page_context_label} if conv.page_context_label else None
+    try:
+        run_id = await runs.start_run(
+            conversation_id=conversation_id,
+            workspace_id=ctx.workspace.id,
+            user_id=ctx.user_id,
+            trigger="regenerate",
+            agent_id=agent.id,
+            label=last_user_content.strip() or "Regenerate",
+            execute=runs.chat_executor(
+                agent_id=agent.id,
+                workspace_id=ctx.workspace.id,
+                user_id=ctx.user_id,
+                conversation_id=conversation_id,
+                user_message=last_user_content,
+                channel=conv.channel,
+                page_context=page_context,
+                instance_llm=instance_llm,
+                attachments=None,
+                bind_user_id=None if getattr(request.state, "access_token", None) else ctx.user_id,
+                read_only=read_only,
+                reuse_user_message_id=last_user_id,
+            ),
+        )
+    except runs.RunAlreadyGoing as exc:
+        raise HTTPException(status_code=409, detail=STILL_ANSWERING) from exc
+
+    async def gen() -> AsyncIterator[bytes]:
+        async for entry_id, payload in runs.follow(run_id):
+            yield runs.sse(entry_id, payload)
+
+    return StreamingResponse(gen(), media_type="text/event-stream", headers={
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+        "Connection": "keep-alive",
+    })
