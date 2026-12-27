@@ -10,8 +10,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from typing import AsyncIterator
+from typing import AsyncGenerator, AsyncIterator, Optional
 
+import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import StreamingResponse
@@ -29,11 +30,54 @@ router = APIRouter(prefix="/api/agents", tags=["agents"])
 
 logger = logging.getLogger(__name__)
 
+# The stream goes quiet while the model reasons, writes a tool call or waits
+# for a tool. A proxy in between drops a response that is silent for too long
+# (nginx: 60s by default), and the browser reports that as a network error.
+KEEPALIVE_INTERVAL_SECONDS = 15.0
+# A line starting with a colon is a comment in SSE, so clients ignore it.
+KEEPALIVE_FRAME = b": keepalive\n\n"
+
+
 # Sent when the stream breaks on an error the executor did not shape. Its own
 # text can carry SQL and its parameters (a failed write mid-stream), so it goes
 # to the server log only (task 645).
 CHAT_FAILED = runs.CHAT_FAILED
 STILL_ANSWERING = "The agent is still answering in this conversation"
+
+
+async def _with_keepalive(frames: AsyncIterator[bytes]) -> AsyncGenerator[bytes, None]:
+    """Relay `frames`, adding a keepalive whenever none arrives in time.
+
+    One task reads `frames` from start to end. Putting a timeout on each read
+    instead would cancel the model call the read is waiting for.
+    """
+    queue: asyncio.Queue[Optional[bytes]] = asyncio.Queue()
+
+    async def produce() -> None:
+        try:
+            async for frame in frames:
+                queue.put_nowait(frame)
+        finally:
+            queue.put_nowait(None)
+
+    producer = asyncio.create_task(produce())
+    try:
+        while True:
+            try:
+                frame = await asyncio.wait_for(queue.get(), KEEPALIVE_INTERVAL_SECONDS)
+            except TimeoutError:
+                yield KEEPALIVE_FRAME
+                continue
+            if frame is None:
+                await producer  # raises if the stream failed
+                return
+            yield frame
+    finally:
+        # The client may have left early. Wait for the producer to stop,
+        # because it uses the request's database session, which closes next.
+        producer.cancel()
+        with anyio.CancelScope(shield=True):
+            await asyncio.wait({producer})
 
 
 # The rate limit is a route dependency so it runs before the response starts
@@ -138,7 +182,7 @@ async def chat(
         async for entry_id, payload in runs.follow(run_id):
             yield runs.sse(entry_id, payload)
 
-    return StreamingResponse(gen(), media_type="text/event-stream", headers={
+    return StreamingResponse(_with_keepalive(gen()), media_type="text/event-stream", headers={
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
         "Connection": "keep-alive",
@@ -229,7 +273,7 @@ async def regenerate(
         async for entry_id, payload in runs.follow(run_id):
             yield runs.sse(entry_id, payload)
 
-    return StreamingResponse(gen(), media_type="text/event-stream", headers={
+    return StreamingResponse(_with_keepalive(gen()), media_type="text/event-stream", headers={
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
         "Connection": "keep-alive",
