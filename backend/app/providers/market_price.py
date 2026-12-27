@@ -229,6 +229,21 @@ class MarketPriceProvider(ABC):
         """Whether ``get_daily_closes`` can answer for this kind of symbol."""
         return False
 
+    async def get_history(
+        self, symbols: list[str], start: date, end: date
+    ) -> dict[str, list[tuple[date, Decimal]]]:
+        """Daily closes per symbol over ``[start, end]``, oldest first.
+
+        Optional, and deliberately has no sequential fallback: a history
+        request per day per symbol is thousands of HTTP calls, which is not a
+        shape anything should fall back to by accident. Only the attribution
+        backfill needs it, and it needs a provider that can answer in bulk.
+
+        Returns an empty list for a symbol the provider has no data for, so a
+        delisted ticker does not take the whole run down.
+        """
+        raise NotImplementedError(f"{self.name} does not provide price history")
+
 
 class YFinanceProvider(MarketPriceProvider):
     """Yahoo Finance provider backed by the ``yfinance`` Python library.
@@ -466,6 +481,87 @@ class YFinanceProvider(MarketPriceProvider):
                 raise MarketPriceRateLimitedError(
                     "Yahoo Finance rate-limited the batch price download"
                 )
+        return out
+
+    #: History is heavier than a quote, so keep the batches smaller and pause
+    #: between them; this is a one-off backfill, not a live path.
+    _HISTORY_CHUNK_SIZE = 25
+    _HISTORY_PAUSE_SECONDS = 0.5
+
+    async def get_history(
+        self, symbols: list[str], start: date, end: date
+    ) -> dict[str, list[tuple[date, Decimal]]]:
+        """Daily closes over ``[start, end]`` via one ``yf.download`` per chunk.
+
+        ``auto_adjust=False`` on purpose: the rows land in
+        ``asset_values.price`` next to the live sync's unadjusted closes, and
+        mixing adjusted and unadjusted rows in one series would put a fake step
+        on every ex-dividend date.
+        """
+        unique = list(dict.fromkeys(s.strip().upper() for s in symbols if s and s.strip()))
+        out: dict[str, list[tuple[date, Decimal]]] = {s: [] for s in unique}
+        if not unique or start > end:
+            return out
+
+        for i in range(0, len(unique), self._HISTORY_CHUNK_SIZE):
+            chunk = unique[i : i + self._HISTORY_CHUNK_SIZE]
+            try:
+                fetched = await asyncio.to_thread(
+                    self._download_history_sync, chunk, start, end
+                )
+            except _rate_limit_exception_types():
+                raise MarketPriceRateLimitedError(
+                    "Yahoo Finance rate-limited the price history download"
+                )
+            out.update(fetched)
+            if i + self._HISTORY_CHUNK_SIZE < len(unique):
+                await asyncio.sleep(self._HISTORY_PAUSE_SECONDS)
+        return out
+
+    @staticmethod
+    def _download_history_sync(
+        symbols: list[str], start: date, end: date
+    ) -> dict[str, list[tuple[date, Decimal]]]:
+        """Run ``yf.download`` over a range and return every non-NaN close."""
+        from datetime import timedelta
+
+        import yfinance as yf
+
+        out: dict[str, list[tuple[date, Decimal]]] = {s: [] for s in symbols}
+        try:
+            df = yf.download(
+                tickers=symbols,
+                start=start.isoformat(),
+                # yfinance treats `end` as exclusive, so ask for one extra day.
+                end=(end + timedelta(days=1)).isoformat(),
+                interval="1d",
+                progress=False,
+                threads=False,
+                auto_adjust=False,
+                group_by="ticker",
+            )
+        except Exception as e:  # pragma: no cover (upstream flakiness)
+            logger.warning("yfinance history download failed for %d symbols: %s", len(symbols), e)
+            return out
+
+        if df is None or len(df) == 0:
+            return out
+
+        if len(symbols) == 1:
+            close = df.get("Close") if "Close" in getattr(df, "columns", []) else None
+            out[symbols[0]] = _close_history(close)
+            return out
+
+        try:
+            level0 = set(df.columns.get_level_values(0))
+        except AttributeError:  # pragma: no cover (unexpected frame shape)
+            return out
+        for sym in symbols:
+            if sym not in level0:
+                continue
+            frame = df[sym]
+            close = frame.get("Close") if "Close" in getattr(frame, "columns", []) else None
+            out[sym] = _close_history(close)
         return out
 
     async def get_quote(self, symbol: str) -> Optional[MarketSymbolQuote]:
@@ -900,6 +996,28 @@ def _trading_day(label) -> Optional[date]:
     if isinstance(label, date):
         return label
     return None
+
+
+def _close_history(series) -> list[tuple[date, Decimal]]:
+    """Every non-NaN close in a pandas Series, as ``(date, Decimal)``."""
+    if series is None or len(series) == 0:
+        return []
+    try:
+        import pandas as pd
+    except ImportError:  # pragma: no cover
+        return []
+    rows: list[tuple[date, Decimal]] = []
+    for index, value in series.items():
+        if pd.isna(value):
+            continue
+        day = index.date() if hasattr(index, "date") else index
+        if not isinstance(day, date):
+            continue
+        try:
+            rows.append((day, Decimal(str(float(value)))))
+        except (TypeError, ValueError):
+            continue
+    return rows
 
 
 def _fast_info_value(fast_info, key: str):
