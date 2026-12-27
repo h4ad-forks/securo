@@ -404,7 +404,7 @@ async def test_a_backup_without_the_flag_is_marked_as_the_migration_marks_it(
 
 
 async def _archive_without_the_flag(session, workspace, content=None) -> bytes:
-    """The workspace's backup as written before migration 169."""
+    """The workspace's backup as written before migration 170."""
     from app.services import backup_service
 
     current = await backup_service.build_backup_zip(
@@ -428,7 +428,7 @@ async def _archive_without_the_flag(session, workspace, content=None) -> bytes:
 async def test_an_old_backup_marks_the_categories_with_only_credits(
     session, test_user, test_workspace, month, content
 ):
-    """As migrations 169 and 170 do: a category whose credits outweigh its
+    """As migrations 170 and 171 do: a category whose credits outweigh its
     debits is income, and a split row counts through its lines."""
     from app.models.transaction_category_line import TransactionCategoryLine
     from app.services import backup_service

@@ -5391,7 +5391,7 @@ async def _resolve_sync_account(
         )
 
     # Disambiguated fallback over remaining unclaimed links that lack both
-    # account_fingerprint and stable_external_id (e.g. migration-148 backfill or
+    # account_fingerprint and stable_external_id (e.g. migration-149 backfill or
     # SimpleFIN secondary links) so a rotated external_id re-binds instead of
     # creating a duplicate account.
     fallback_candidates = [

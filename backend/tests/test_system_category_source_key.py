@@ -3,7 +3,7 @@
 Covers stamping at creation, resolving by `source_key` first across rule packs,
 plugins, universal rules, plugin reports, and cross-workspace category mapping,
 merging pre-existing duplicate system categories without losing references or
-corrupting identity, and the idempotent/reversible migration 158 backfill.
+corrupting identity, and the idempotent/reversible migration 159 backfill.
 """
 from __future__ import annotations
 
@@ -50,16 +50,16 @@ from app.services.rule_service import (
     resolve_default_category_keys,
 )
 
-MIGRATION_158_PATH = (
+MIGRATION_159_PATH = (
     Path(__file__).resolve().parent.parent
     / "alembic"
     / "versions"
-    / "158_backfill_system_category_source_keys.py"
+    / "159_backfill_system_category_source_keys.py"
 )
 
 
-def _load_migration_158():
-    spec = importlib.util.spec_from_file_location("migration_158", MIGRATION_158_PATH)
+def _load_migration_159():
+    spec = importlib.util.spec_from_file_location("migration_159", MIGRATION_159_PATH)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -619,7 +619,7 @@ async def test_merge_existing_duplicate_system_categories_preserves_references_a
         balance=Decimal("0.00"),
         currency="BRL",
     )
-    # Simulate pre-upgrade duplicate of the SAME default (`food`): migration 158 claimed
+    # Simulate pre-upgrade duplicate of the SAME default (`food`): migration 159 claimed
     # one copy (`duplicate`) and left the second localized copy (`unkeyed_orig`) unstamped.
     unkeyed_orig = Category(
         id=uuid.uuid4(),
@@ -1369,21 +1369,21 @@ async def test_keyed_default_renamed_to_another_defaults_name_does_not_hijack_ke
 
 
 @pytest.mark.asyncio
-async def test_pre_upgrade_renamed_default_migration_158_and_rule_pack_install(
+async def test_pre_upgrade_renamed_default_migration_159_and_rule_pack_install(
     client: AsyncClient,
     auth_headers: dict,
     session: AsyncSession,
     test_user: User,
     test_workspace: Workspace,
 ):
-    """Documents conservative behavior for a default renamed *before* migration 158.
+    """Documents conservative behavior for a default renamed *before* migration 159.
 
     Revision 157 stored no immutable key on default categories (name, icon, color,
-    and group are all user-editable), so migration 158 stamps only rows whose names
+    and group are all user-editable), so migration 159 stamps only rows whose names
     still match a canonical default name/alias and deliberately leaves pre-upgrade
     renamed rows with `source_key=None` rather than guessing ambiguously.
     """
-    migration = _load_migration_158()
+    migration = _load_migration_159()
     user_id = test_user.id
     workspace_id = test_workspace.id
 
@@ -1419,7 +1419,7 @@ async def test_pre_upgrade_renamed_default_migration_158_and_rule_pack_install(
     await session.commit()
     assert renamed_food_id is not None and groceries_id is not None
 
-    # Run migration 158 backfill on the pre-upgrade workspace.
+    # Run migration 159 backfill on the pre-upgrade workspace.
     cats_updated, groups_updated = await session.run_sync(migration.backfill_system_source_keys)
     await session.commit()
     assert cats_updated == len(DEFAULT_CATEGORIES) - 1
@@ -1431,7 +1431,7 @@ async def test_pre_upgrade_renamed_default_migration_158_and_rule_pack_install(
     assert pre_renamed is not None and pre_renamed.source_key is None
     assert stamped_groceries is not None and stamped_groceries.source_key == "groceries"
 
-    # A default renamed *after* migration 158 keeps its stamped key.
+    # A default renamed *after* migration 159 keeps its stamped key.
     assert (
         await client.patch(
             f"/api/categories/{groceries_id}",
@@ -1507,10 +1507,10 @@ async def test_pre_upgrade_renamed_default_migration_158_and_rule_pack_install(
 
 
 @pytest.mark.asyncio
-async def test_migration_158_backfills_system_categories_and_groups_idempotently(
+async def test_migration_159_backfills_system_categories_and_groups_idempotently(
     session: AsyncSession, test_user: User, test_workspace: Workspace
 ):
-    migration = _load_migration_158()
+    migration = _load_migration_159()
 
     # Groups: localized name, alias, already-stamped, non-system, plugin-owned.
     g_pt = CategoryGroup(
@@ -1862,7 +1862,7 @@ async def test_delete_category_merge_rejects_deleted_stale_source_without_stampi
 
 
 @pytest.mark.asyncio
-async def test_migration_158_is_self_contained_and_frozen_against_runtime_taxonomy_changes(
+async def test_migration_159_is_self_contained_and_frozen_against_runtime_taxonomy_changes(
     session: AsyncSession,
     test_user: User,
     test_workspace: Workspace,
@@ -1873,7 +1873,7 @@ async def test_migration_158_is_self_contained_and_frozen_against_runtime_taxono
 
     from app.services import category_defaults
 
-    tree = ast.parse(MIGRATION_158_PATH.read_text(encoding="utf-8"))
+    tree = ast.parse(MIGRATION_159_PATH.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -1886,7 +1886,7 @@ async def test_migration_158_is_self_contained_and_frozen_against_runtime_taxono
     import hashlib
     import json
 
-    migration = _load_migration_158()
+    migration = _load_migration_159()
     for lookup, size, digest in (
         (
             migration._CATEGORY_KEY_BY_NAME,

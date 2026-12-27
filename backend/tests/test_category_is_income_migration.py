@@ -1,4 +1,4 @@
-"""Migration 169: which existing categories the upgrade marks as income."""
+"""Migration 170: which existing categories the upgrade marks as income."""
 import importlib.util
 import random
 from pathlib import Path

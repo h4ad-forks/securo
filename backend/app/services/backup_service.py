@@ -1387,10 +1387,10 @@ def _rewrite_polymorphic_reference(
 def _mostly_credit_categories(
     transactions: list[dict[str, Any]], lines: list[dict[str, Any]]
 ) -> set[str]:
-    """The archive's categories that migrations 169 and 170 mark as income:
+    """The archive's categories that migrations 170 and 171 mark as income:
     those whose transactions are all credits, and those whose credits add up
     to more than their debits. A split row counts through its lines. The sums
-    read what the totals count, in the primary currency, as migration 170."""
+    read what the totals count, in the primary currency, as migration 171."""
     seen: dict[str, set[str]] = {"credit": set(), "debit": set()}
     net: dict[str, Decimal] = {}
 
@@ -1431,7 +1431,7 @@ def _mostly_credit_categories(
 
 
 async def _legacy_is_income(session: AsyncSession, category: dict[str, Any]) -> bool:
-    """Whether migration 169 would have marked this category as income: the
+    """Whether migration 170 would have marked this category as income: the
     default salary category, or any category in the default income group.
     `_mostly_credit_categories` answers the rest of its rule."""
     # The exact names the migration matched, not the looser default matching.
@@ -1472,7 +1472,7 @@ def _legacy_account_amount(data: dict[str, Any]) -> tuple[Optional[Decimal], Opt
 
 
 def _normalize_restored_agorot(model: Any, data: dict[str, Any], converted_assets: set[uuid.UUID]) -> None:
-    """Apply migration 164 to archived ILA holdings and their own child rows."""
+    """Apply migration 165 to archived ILA holdings and their own child rows."""
     fields: tuple[str, ...]
     if model is Asset and data.get("currency") == "ILA":
         if data.get("id") is not None:
@@ -2115,7 +2115,7 @@ async def restore_backup_bytes(
                 workspace_user_ids = {str(target_user_id)}
             else:
                 target_workspace = current_workspace
-                # A backup from before migration 169 with no transactions in it
+                # A backup from before migration 170 with no transactions in it
                 # says nothing of the credits the workspace keeps: the flag its
                 # categories have now does.
                 if "transactions.json" not in zf.namelist():
@@ -2383,7 +2383,7 @@ async def restore_backup_bytes(
                             currency_cache,
                         )
                     if model is Category and "is_income" not in row:
-                        # A backup from before migration 169: marked the way
+                        # A backup from before migration 170: marked the way
                         # the migration marks the categories it finds.
                         source_id = str(row.get("id"))
                         prepared["is_income"] = (

@@ -1596,7 +1596,7 @@ async def reopen_account(
     closed_at = account.closed_at
     account.is_closed = False
     account.closed_at = None
-    # In particular, migration 168 seeded even closed feeds from the
+    # In particular, migration 169 seeded even closed feeds from the
     # connection's last sync rather than their last transaction fetch.
     # Rewind only a checkpoint newer than the closure. An older or null
     # checkpoint may already represent unfinished history. Keep the known

@@ -8751,7 +8751,7 @@ async def test_reopening_connected_card_recovers_missed_history(
         await sync_connection(session, conn_id, workspace_id, user_id)
         assert all(call.args[1] != "card-a" for call in provider.get_transactions.await_args_list)
 
-        # Migration 168 seeded closed links with the connection's timestamp,
+        # Migration 169 seeded closed links with the connection's timestamp,
         # which can be newer than every missed transaction.
         await session.execute(
             update(AccountConnectionLink)

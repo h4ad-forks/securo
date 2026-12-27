@@ -81,7 +81,7 @@ def max_asset_value() -> Decimal:
 
     The asset columns keep 6 decimals and have their own width — today
     `Numeric(19, 6)`, 13 integer digits like the money columns, after
-    migration 144 widened it from `Numeric(15, 6)`. The bound is taken from
+    migration 145 widened it from `Numeric(15, 6)`. The bound is taken from
     the model instead of written down here so a migration that changes the
     column moves it along.
     """

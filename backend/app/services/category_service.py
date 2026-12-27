@@ -327,7 +327,7 @@ async def update_category(
 
     if changes.get("is_income", category.is_income) != category.is_income:
         # The person's choice makes a plugin's category theirs. The flag stays
-        # out of the fingerprint: migration 169 set it on rows already stamped,
+        # out of the fingerprint: migration 170 set it on rows already stamped,
         # which would all read as edited.
         category.source_hash = None
 
@@ -815,7 +815,7 @@ async def delete_category(
             )
             if other_holder is None:
                 # Merging a verified duplicate of the same default (e.g. an
-                # unkeyed localized copy left unstamped by migration 152)
+                # unkeyed localized copy left unstamped by migration 153)
                 # preserves the canonical key on the surviving row (#466).
                 destination.source_key = category.source_key
     else:

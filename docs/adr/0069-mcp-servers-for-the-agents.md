@@ -10,7 +10,7 @@ Agents call tools over MCP. Until now the only servers were Securo's own and the
 
 ## Decision
 
-- A workspace keeps its own MCP servers (`agent_mcp_servers`, migration 152), listed with Securo's and the instance's in Agents > AI providers > MCP servers (`GET /api/agents/mcp-servers`). Each one either:
+- A workspace keeps its own MCP servers (`agent_mcp_servers`, migration 153), listed with Securo's and the instance's in Agents > AI providers > MCP servers (`GET /api/agents/mcp-servers`). Each one either:
   - is **added by hand**: a name, an http(s) address and, optionally, one header with a secret value (an API key, say), or
   - comes from a **plugin**: a new contribution kind, `mcp_servers`, describes the server (`url`, `headers`, and the `fields` the person fills in, with `{{field}}` placeholders). Installing the plugin adds the server, an update renames it and keeps what was filled in, removing the plugin removes it.
 - A workspace's server is sent only what was configured for it: its own headers and address, never a Securo token. Securo's built-in server keeps its audience-bound token (ADR 0014), and instance servers keep theirs.

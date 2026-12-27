@@ -4373,8 +4373,8 @@ async def test_migrated_pluggy_link_rejects_name_only_rebind_while_simplefin_and
     assert sf_acc.external_id == "sf-rotated-id"
 
 
-def test_migration_168_backfill_links_and_ranks_duplicate_conn_ext():
-    """Migration 168 backfill creates primary links for all unique connected
+def test_migration_169_backfill_links_and_ranks_duplicate_conn_ext():
+    """Migration 169 backfill creates primary links for all unique connected
     accounts. When older data holds two accounts with the same
     (connection_id, external_id), one keeps the active feed (open first, then
     the most transactions) and the others get a rejected link, so the upgrade
@@ -4390,7 +4390,7 @@ def test_migration_168_backfill_links_and_ranks_duplicate_conn_ext():
         Path(__file__).resolve().parents[1]
         / "alembic"
         / "versions"
-        / "168_account_fingerprint_and_links.py"
+        / "169_account_fingerprint_and_links.py"
     )
     source = mig_path.read_text(encoding="utf-8")
     assert "ON CONFLICT (account_id, connection_id) DO NOTHING" in source
