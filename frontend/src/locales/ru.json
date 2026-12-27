@@ -176,7 +176,9 @@
     "documentation": "Документация",
     "mySubscription": "Моя подписка",
     "collapseSidebar": "Свернуть боковую панель",
-    "expandSidebar": "Развернуть боковую панель"
+    "expandSidebar": "Развернуть боковую панель",
+    "inbox": "Inbox",
+    "routines": "Routines"
   },
   "invoices": {
     "title": "Invoices",
@@ -2107,7 +2109,9 @@
       "not_eligible": "Нельзя связать",
       "holding_not_found": "Позиция не найдена",
       "pending": "В ожидании: свяжется после проведения"
-    }
+    },
+    "openInbox": "Open Inbox",
+    "queueMoved": "Suggestions and matches waiting for you moved to Inbox."
   },
   "categoryFallback": {
     "title": "Когда ни одно правило не подошло",
@@ -4576,7 +4580,9 @@
       "footNote": "Рутины работают, пока никто не смотрит. Запуски учитываются в лимитах этого рабочего пространства, и у каждой рутины своя ветка отчётов.",
       "pausedLabel": "Приостановлена",
       "subtitleShort": "Работа, которую агент выполняет сам. Отчёты приходят уведомлениями и в ветках.",
-      "viewUsage": "Посмотреть использование"
+      "viewUsage": "Посмотреть использование",
+      "openInRoutines": "Open in Routines",
+      "scheduleFallback": "Schedule"
     },
     "memory": {
       "title": "Память",
@@ -6229,6 +6235,10 @@
       "category_suggestions": {
         "label": "Категории, предложенные агентом",
         "hint": "Агент предложил категории для транзакций, которые не подошли ни под одно правило."
+      },
+      "agent_proposals": {
+        "hint": "A routine or assistant prepared a change for you to review.",
+        "label": "Proposals waiting"
       }
     },
     "group": {
@@ -6251,6 +6261,10 @@
     },
     "routine": {
       "detail": "Рутина: {{name}}"
+    },
+    "proposals": {
+      "detail": "Routine and assistant changes are waiting for your decision in Inbox.",
+      "title": "Proposals waiting: {{number}}"
     }
   },
   "accessLog": {
@@ -6571,5 +6585,643 @@
     "deleteConfig": "Delete {{name}}",
     "deleteTitle": "Delete Pluggy configuration?",
     "deleteDescription": "Delete {{name}}? Credentials are removed permanently. A configuration used by a bank connection cannot be deleted."
+  },
+  "inbox": {
+    "action": {
+      "applyBudget": "Apply budget change",
+      "applyCategoriesGeneric": "Apply categories",
+      "applyChange": "Apply change",
+      "applyRoutine": "Apply routine change",
+      "applyRule": "Apply rule change",
+      "createRoutine": "Create routine",
+      "createRule": "Create rule",
+      "runRoutine": "Run routine",
+      "acceptCategory": "Accept category",
+      "acceptMatch": "Accept match",
+      "decline": "Decline",
+      "dismiss": "Dismiss",
+      "reject": "Reject",
+      "accept": "Accept"
+    },
+    "approval": {
+      "all": "Apply every answer",
+      "ask": "Ask me first",
+      "repeat": "File repeat merchants automatically"
+    },
+    "budget": {
+      "colDifference": "Difference",
+      "colLimit": "Budget",
+      "colMonth": "Month",
+      "colSpent": "Spent",
+      "historyTitle": "Recent months",
+      "note": "You can edit or remove the budget after applying.",
+      "onPlan": "On plan"
+    },
+    "categorize": {
+      "applyNote": "Each transaction gets the category shown. The choice is remembered for next time.",
+      "caption": "Transactions with suggested categories",
+      "colAmount": "Amount",
+      "colCategory": "Category",
+      "colDate": "Date",
+      "colTransaction": "Transaction",
+      "empty": "No affected transactions were listed with this proposal.",
+      "targetFallback": "Suggested category",
+      "whatHappens": "What happens when you apply"
+    },
+    "category": {
+      "applyNote": "The transaction gets the category shown. The choice is remembered for this merchant next time.",
+      "learningNote": "Repeated same choices can prompt a rule offer that files future purchases before the assistant runs.",
+      "panelTitle": "Suggested category",
+      "suggestedByAgent": "Suggested by assistant",
+      "whatHappens": "What happens when you apply"
+    },
+    "detail": {
+      "active": "Active",
+      "category": "category",
+      "empty": "None",
+      "inactive": "Paused",
+      "matchAll": "All conditions",
+      "matchAny": "Any condition",
+      "no": "No",
+      "showRaw": "Show raw payload",
+      "yes": "Yes",
+      "missing": "-"
+    },
+    "evidence": {
+      "amountExact": "Exact amount",
+      "descriptionMatch": "Description looks alike",
+      "knownPayer": "Known counterparty",
+      "sameDay": "Same day",
+      "unknownPayer": "Counterparty not identified"
+    },
+    "footer": {
+      "backToSecuro": "Back to Securo",
+      "label": "Workspace links"
+    },
+    "groups": {
+      "external": "External MCP",
+      "routines": "Routines",
+      "rules": "Rules & reconciliation",
+      "thread": "From a thread"
+    },
+    "inspector": {
+      "account": "Account",
+      "amount": "Amount",
+      "arrived": "Arrived",
+      "asked": "Asked",
+      "confidence": "Confidence",
+      "date": "Date",
+      "evidence": "Evidence",
+      "expected": "Expected",
+      "externalNote": "This proposal arrived through an external MCP tool.",
+      "from": "From",
+      "fromThisRun": "From this run",
+      "kind": "Match type",
+      "links": "Context",
+      "noButtonsNote": "Decisions live in the bar at the bottom of the workbench.",
+      "noConfidence": "Not reported",
+      "payee": "Payee",
+      "policy": "Policy",
+      "run": "Run",
+      "runnerUp": "Runner-up",
+      "schedule": "Schedule",
+      "source": "Source",
+      "suggestedCategory": "Suggested category",
+      "trigger": "Trigger",
+      "waitingInInbox": "Waiting in Inbox",
+      "whenAccept": "What happens on accept",
+      "whenApply": "When you apply",
+      "whenBudget": "The budget change takes effect when you apply it. You can edit or remove it later in Budgets.",
+      "whenCategory": "The choice is saved as your past decision for this merchant.",
+      "whenDefault": "Nothing changes until you apply it. You can edit or remove it later.",
+      "whenReconciliation": "Accepting links this payment to what it matches and updates balances.",
+      "whenRoutine": "Applying a routine change makes you the owner, because it then runs on your access.",
+      "whenRule": "The rule starts with the next transaction. Past transactions are not changed.",
+      "label": "Origin and policy"
+    },
+    "kind": {
+      "categorySuggestion": "Suggested category",
+      "proposal": "Proposal",
+      "reconciliation": "Reconciliation",
+      "reconciliationInvoice": "Possible invoice match",
+      "reconciliationRecurring": "Possible recurring match",
+      "reconciliationTransfer": "Possible transfer"
+    },
+    "link": {
+      "openAccounts": "Open accounts",
+      "openAssets": "Open assets",
+      "openBudgets": "Open budgets",
+      "openCategories": "Open categories",
+      "openGoals": "Open goals",
+      "openPayees": "Open payees",
+      "openRecurring": "Open recurring",
+      "openRoutine": "Open routine",
+      "openRoutines": "Open routines",
+      "openRules": "Open rules",
+      "openRun": "Open run report",
+      "openThread": "Open thread",
+      "openTransactions": "Open transactions"
+    },
+    "notify": {
+      "always": "After every run",
+      "new": "Only when there is news"
+    },
+    "panel": {
+      "budget": "The change",
+      "categories": "Suggested categories",
+      "change": "The change",
+      "noDetails": "No extra details were included with this proposal.",
+      "routine": "The change",
+      "rule": "The rule"
+    },
+    "policy": {
+      "categoryNote": "Choices are saved as your past decisions. Three same decisions can prompt a rule offer.",
+      "externalNote": "Sent through an external MCP tool. Nothing changes until you decide.",
+      "noAuto": "Waiting proposals do not change your data on their own.",
+      "proposalNote": "Nothing changes until you apply it.",
+      "reconciliationNote": "Matched by amount, account and date. No agent was used.",
+      "reviewLater": "You can come back and decide later.",
+      "routineNote": "This routine cannot change your data on its own. Proposals wait in Inbox until you decide.",
+      "rulesFirst": "Rules always run before the assistant.",
+      "threadNote": "Routine changes apply as the person who applies them. You will own the routine and its future runs."
+    },
+    "queue": {
+      "empty": "Nothing waiting.",
+      "label": "Inbox queue",
+      "title": "Queue",
+      "waitingZero": "Waiting 0"
+    },
+    "readOnly": {
+      "badge": "Read only",
+      "note": "Viewers can review items but cannot decide them."
+    },
+    "reasons": {
+      "title": "Why this was proposed",
+      "whyHere": "Why these are here"
+    },
+    "reconciliation": {
+      "aPayment": "A payment",
+      "amount": "Amount",
+      "applyNote": "Accepting links this payment to what it matches and updates balances.",
+      "daysApart": "Days apart",
+      "detailsTitle": "Match details",
+      "evidenceTitle": "Evidence",
+      "expectedItem": "Expected item",
+      "from": "From",
+      "sameDay": "Same day",
+      "to": "To",
+      "whatHappens": "What happens when you accept"
+    },
+    "resolved": {
+      "appliedDetail": "The change was applied and is ready to use.",
+      "dismissedDetail": "Nothing changed. You can dismiss this safely.",
+      "accepted": "Accepted",
+      "applied": "Applied",
+      "categoryDetail": "The transaction was filed under the chosen category.",
+      "declined": "Declined",
+      "dismissed": "Dismissed",
+      "nothingChanged": "Nothing changed.",
+      "nothingToDecide": "Nothing to decide",
+      "reconciliationDetail": "The payment was linked to what it matches.",
+      "rejected": "Rejected"
+    },
+    "routine": {
+      "createNote": "Nothing is scheduled until you create it.",
+      "ownerNote": "Applying as yourself makes you the owner, because the routine then runs on your access.",
+      "reportsLine": "Reports: {{value}}",
+      "summaryFallback": "Runs as described in the proposal.",
+      "summaryTitle": "What {{name}} does"
+    },
+    "rule": {
+      "action": {
+        "asset": "Link to holding",
+        "group": "Add to shared group",
+        "hide": "Hide from dashboard",
+        "ignore": "Ignore transaction"
+      },
+      "applyNote": "The rule starts with the next transaction. Past transactions are not changed.",
+      "note": "You can edit or remove the rule later in Rules.",
+      "previewSub": "Recent matching transactions",
+      "previewTitle": "What it would have filed",
+      "whatHappens": "What happens on apply"
+    },
+    "search": {
+      "clear": "Clear search",
+      "empty": "No items match your search.",
+      "label": "Search proposals",
+      "placeholder": "Search proposals"
+    },
+    "source": {
+      "assistant": "Assistant",
+      "external": "External MCP",
+      "routine": "Routine",
+      "rules": "Rules & reconciliation",
+      "thread": "Thread"
+    },
+    "time": {
+      "justNow": "now"
+    },
+    "trigger": {
+      "budget80": "When a budget crosses 80%",
+      "manual": "Manual only",
+      "monthClosed": "When the month closes",
+      "schedule": "Schedule",
+      "transactionsArrived": "When transactions arrive"
+    },
+    "workspacePill": "Workspace: {{name}}",
+    "backToQueue": "Queue",
+    "breadcrumb": "Breadcrumb",
+    "breadcrumbRoot": "Inbox",
+    "decision": {
+      "category": "Decision for this transaction",
+      "proposal": "Decision for this proposal",
+      "reconciliation": "Decision for this match"
+    },
+    "empty": {
+      "nothing": "Nothing needs a decision right now.",
+      "openRoutines": "Open routines",
+      "reportsNote": "Reports stay in your notifications.",
+      "subtitle": "No proposals are waiting for you.",
+      "today": "Today",
+      "viewNotifications": "View notifications",
+      "waitingTitle": "Waiting"
+    },
+    "error": {
+      "conflict": "This proposal changed since it was prepared. The queue was refreshed.",
+      "description": "Check your connection and try again.",
+      "retry": "Retry"
+    },
+    "loading": "Loading Inbox…",
+    "off": {
+      "quiet": "Agent proposals and routines are off on this server.",
+      "withRules": "Agent proposals and routines are off on this server. Rules suggestions still wait here."
+    },
+    "origin": {
+      "aThread": "a thread",
+      "from": "From"
+    },
+    "stale": {
+      "back": "Back to Inbox",
+      "subtitle": "It may have been decided already. Pick another item from the queue.",
+      "title": "This item is no longer waiting."
+    },
+    "status": {
+      "waiting": "Waiting for you"
+    },
+    "toast": {
+      "applied": "Change applied",
+      "dismissed": "Dismissed",
+      "matchAccepted": "Match accepted",
+      "matchDeclined": "Match declined",
+      "rejected": "Suggestion rejected"
+    },
+    "workspaceFallback": "Workspace",
+    "counts": {
+      "all": "All waiting",
+      "categorySuggestion": "Suggested categories",
+      "proposal": "Proposals",
+      "reconciliation": "Matches"
+    }
+  },
+  "routines": {
+    "active": "Active",
+    "approval": {
+      "applyAll": "Apply every answer",
+      "ask": "Ask me first",
+      "repeat": "File repeat merchants automatically",
+      "agentNote": "Proposals wait in Inbox. Agent routines never change your data on their own.",
+      "applyAllSub": "Every answer writes right away, with no Inbox step.",
+      "askSub": "Every category waits in Inbox.",
+      "repeatSub": "Same merchant you already filed before. New or unsure merchants wait in Inbox."
+    },
+    "breadcrumb": "Breadcrumb",
+    "descriptions": {
+      "categorizeApplyAll": "Applies every suggested category right away. New or unsure merchants are not sent to Inbox.",
+      "categorizeAsk": "Suggests a category for new transactions and sends every answer to Inbox for your decision.",
+      "categorizeRepeat": "Files repeat merchants as you filed them before. New or unsure merchants wait in Inbox as one batch."
+    },
+    "flow": {
+      "agentSubEmpty": "What should it check? Add instructions in the builder.",
+      "builtIn": "Built-in",
+      "categorizeRest": "Categorize the rest",
+      "edgeNew": "new",
+      "edgeProposal": "proposal",
+      "edgeRepeat": "repeat",
+      "edgeReport": "report",
+      "edgeUnmatched": "unmatched",
+      "legendAgent": "Assistant step",
+      "legendAuto": "Runs by itself",
+      "legendTrigger": "Trigger",
+      "legendWait": "Waits in Inbox",
+      "noAgent": "No agent",
+      "nothingWaits": "Nothing waits",
+      "off": "Off",
+      "outcomes": {
+        "autoFile": "Auto-file repeat merchants",
+        "autoFileSubApplyAll": "Every answer is written right away, with no Inbox step.",
+        "autoFileSubAsk": "Turned off. Every suggested category waits in Inbox.",
+        "autoFileSubRepeat": "When you already filed the same merchant before, the new one is filed silently.",
+        "proposals": "Proposals to Inbox",
+        "proposalsSub": "Any change the agent proposes waits in Inbox for your decision.",
+        "report": "Report",
+        "reportSub": "A report is written for you and kept in run history and notifications.",
+        "sendInbox": "Send new ones to Inbox",
+        "sendInboxSubApplyAll": "Nothing waits here. Answers are applied right away.",
+        "sendInboxSubAsk": "Every suggested category waits for your decision.",
+        "sendInboxSubRepeat": "New or unsure merchants wait as one batch for your decision."
+      },
+      "reportsOnly": "Reports only",
+      "rulesFirst": "Rules first",
+      "rulesFirstSub": "Your active rules file what they match before the assistant reads anything.",
+      "runsByItself": "Runs by itself",
+      "title": "How it runs",
+      "triggerSub": {
+        "budget80": "When a budget crosses 80% of its limit",
+        "manual": "Runs when you press Run now",
+        "monthClosed": "When a month closes",
+        "transactionsArrived": "After a sync or import · about a minute later"
+      },
+      "waitsForYou": "Waits for you",
+      "writesDirectly": "Writes directly",
+      "detailHint": "Click a node to see its settings",
+      "rulesInspector": "Your active rules file what they match before the assistant reads anything. Only unmatched transactions reach the assistant.",
+      "workspaceTime": "Workspace time, {{tz}}",
+      "trigger": "Trigger"
+    },
+    "lane": {
+      "do": "Do",
+      "then": "Then",
+      "when": "When"
+    },
+    "links": {
+      "agents": "Agents",
+      "backToSecuro": "Back to Securo",
+      "assistant": "Open Assistant"
+    },
+    "new": "New routine",
+    "overview": "Overview",
+    "paused": "Paused",
+    "policy": {
+      "agentReports": "Reports only. This routine cannot change your data without you.",
+      "applyAllMay": "Write a category for every new transaction as soon as the assistant answers.",
+      "applyAllRisk": "Every answer writes right away, with no Inbox step. Rules always run first.",
+      "applyAllSummary": "Applies every answer right away. Not recommended.",
+      "askMay": "Nothing is filed automatically. Every suggested category waits in Inbox.",
+      "proposalsWait": "Any proposed change waits in Inbox until you decide.",
+      "repeatMay": "File a transaction under a category when you already filed the same merchant before.",
+      "repeatSummary": "Files repeat merchants automatically. Everything else waits in Inbox.",
+      "reportsOnly": "Reports only. This routine cannot change your data without you.",
+      "rulesFirst": "Rules always run first. The assistant only sees what no rule matched.",
+      "rulesFirstInbox": "New or unsure merchants wait in Inbox. Rules always run first."
+    },
+    "railAria": "Routines navigation",
+    "search": "Search routines",
+    "status": {
+      "active": "Active",
+      "failed": "Failed",
+      "paused": "Paused",
+      "queued": "Waiting",
+      "reported": "Reported",
+      "running": "Working",
+      "silent": "Nothing new",
+      "working": "Working"
+    },
+    "time": {
+      "today": "Today",
+      "tomorrow": "Tomorrow"
+    },
+    "title": "Routines",
+    "trigger": {
+      "schedule": "Schedule",
+      "kindSchedule": "Schedule"
+    },
+    "triggerSource": {
+      "event": "After a workspace event",
+      "manual": "After Run now",
+      "schedule": "On schedule"
+    },
+    "activeRoutines": "Active routines",
+    "activeRoutinesSub": "Trigger, last result and anything waiting",
+    "afterNextEvent": "After the next event",
+    "agentDefault": "Default agent",
+    "agentDefaultSub": "Workspace agent",
+    "allCaughtUp": "Caught up",
+    "askAssistant": "Ask assistant",
+    "automaticWrites": "Automatic writes",
+    "automaticWritesApplyAll": "Applies every answer",
+    "automaticWritesApplyAllNote": "Every suggested category writes right away with no Inbox step. Not recommended.",
+    "automaticWritesNone": "No routine changes your data by itself. Every proposal waits in Inbox until you decide.",
+    "automaticWritesOn": "File repeat merchants only",
+    "automaticWritesRepeatNote": "Everything else waits in Inbox. Applying a category remembers the choice for the same merchant next time.",
+    "comingUp": "Coming up",
+    "comingUpEmpty": "No scheduled runs coming up. Event and manual routines run when something happens or you press Run now.",
+    "comingUpSub": "Next scheduled runs, in workspace time",
+    "customRoutine": "Custom routine",
+    "defaultTag": "Default",
+    "describeToAssistant": "Describe it to the assistant",
+    "detailFootnote": "Runs while nobody is watching. Proposals wait in Inbox; nothing else changes on its own.",
+    "detailInspectorAria": "Routine details",
+    "detailPausedSub": "This routine is paused. It will not run until you switch it on.",
+    "edit": "Edit",
+    "editPolicy": "Edit policy",
+    "editRoutine": "Edit routine",
+    "emptySubtitle": "No routines yet. Start from a template or describe one to the assistant.",
+    "filteredByAgent": "Showing routines for {{name}}.",
+    "fix": "Fix",
+    "howItWorks": "How routines work",
+    "howItWorksNote": "Routines run while nobody is watching. Reports stay in notifications and run history. Proposals wait in Inbox until you decide.",
+    "inboxEmptyNote": "Nothing waiting. Proposals from routines and threads will appear here.",
+    "inboxFromRules": "Rules & reconciliation",
+    "inboxFromThread": "From a thread",
+    "lastCount": "last {{count}}",
+    "lastRun": "Last run",
+    "moreAria": "More routine actions",
+    "needsAttention": "Needs attention",
+    "neverRanShort": "Never",
+    "nextRun": "Next run",
+    "nextRunPaused": "Next run: none while paused",
+    "noRunsYet": "No runs yet. Press Run now to try this routine.",
+    "nothingWaiting": "Nothing waiting",
+    "on": "On",
+    "openAgent": "Open agent",
+    "openInbox": "Open Inbox",
+    "openRules": "Rules",
+    "openRunHistory": "Open run history",
+    "overviewInspectorAria": "Routines at a glance",
+    "overviewTemplates": "Templates",
+    "owner": {
+      "member": "Workspace member",
+      "you": "You"
+    },
+    "ownerLabel": "Owner",
+    "pauseRoutine": "Pause routine",
+    "pausedToast": "Routine paused",
+    "recentRuns": "Recent runs",
+    "remove": "Remove",
+    "removeHint": "It stops running. Its past reports go with it.",
+    "removedToast": "Routine removed",
+    "resumeRoutine": "Resume routine",
+    "resumedToast": "Routine resumed",
+    "reviewPolicies": "Review policies",
+    "routineActions": "Routine",
+    "runNow": "Run now",
+    "runSilent": "Nothing new in this run",
+    "runWorking": "Working on this run",
+    "runsOnDemand": "Runs on demand",
+    "selectedStep": "Selected step",
+    "setUpCategorize": "Set up categorization",
+    "showAll": "Show all",
+    "startFromTemplate": "Start from a template",
+    "startFromTemplateSub": "Opens a draft with the trigger and steps already filled in",
+    "startFromTemplateSubEmpty": "Pick one to open a draft with the trigger and steps filled in",
+    "started": "Started: the report shows up here when it ends",
+    "stats": {
+      "active": "Active",
+      "failed": "Failed",
+      "needsDecision": "Needs your decision",
+      "noRunsYet": "No runs yet",
+      "nonePaused": "None paused",
+      "nothingWaiting": "Nothing waiting",
+      "ofRoutines": "Of {{count}} routines",
+      "paused": "Paused",
+      "pausedCount": "Not running",
+      "reports": "Reports",
+      "reportsSilent": "{{reports}} reports, {{silent}} silent",
+      "runs": "Runs",
+      "runsThisWeek": "Runs this week",
+      "silent": "Silent",
+      "thisWeek": "This week",
+      "thisWeekNote": "Counts from each routine’s latest run in the last seven days.",
+      "waiting": "Waiting in Inbox"
+    },
+    "subtitle": "Work that runs on its own, on a schedule or when something happens in your workspace.",
+    "summaryAria": "Routines summary",
+    "thisRoutine": "This routine",
+    "triggerLabel": "Trigger",
+    "unknownAgent": "Agent",
+    "viewReport": "View report",
+    "viewRun": "View run",
+    "waitingApplyingNote": "Applying a category remembers the choice for the same merchant next time.",
+    "waitingBreakdown": "Proposals from routines, threads and rules",
+    "waitingCountNote": "{{count}} item waiting for your decision.",
+    "waitingForDecision": "waiting for your decision",
+    "waitingInInbox": "Waiting in Inbox",
+    "waitingNoneAgent": "Nothing waiting. Proposals from this routine will appear here.",
+    "waitingNoneCategorize": "Nothing waiting. New or unsure merchants will appear here.",
+    "whatItMayChange": "What it may change",
+    "working": "Working",
+    "workspaceFallback": "Workspace",
+    "askAboutThis": "Ask about this",
+    "assistantHint": "You can edit everything before it runs. The assistant proposes a routine that waits in Inbox.",
+    "backToRoutines": "Back to Routines",
+    "builder": {
+      "agentNote": "Runs while nobody is watching. Reports arrive as notifications and threads; proposals wait in Inbox.",
+      "draft": "Draft",
+      "draftNote": "This draft does nothing until you create it.",
+      "draftNoteEdit": "Changes take effect when you save.",
+      "editSubtitle": "Update how this routine runs. Changes take effect when you save.",
+      "incompleteHint": "Add a name, instructions and a valid trigger to save.",
+      "inspectorAria": "Step settings",
+      "livePreview": "Live preview",
+      "nodeHint": "Select a node to edit its settings",
+      "rulesNote": "Rules always run first. The assistant only sees what no rule matched.",
+      "subtitle": "Set up how this routine runs. You can change it any time.",
+      "timezoneNote": "Times are in the workspace timezone ({{tz}})."
+    },
+    "builderRailAria": "Routine templates",
+    "cap": {
+      "applyAllSub": "No Inbox step. Applies every answer.",
+      "aria": "What this routine does",
+      "manualSub": "Runs when you press Run now.",
+      "proposalsInbox": "Proposals wait in Inbox",
+      "proposalsInboxSub": "Nothing changes until you decide.",
+      "reportsOnlySub": "Every change waits in Inbox before it happens.",
+      "rulesFirst": "Reports and proposals only",
+      "scheduleSub": "Times are in the workspace timezone ({{tz}}).",
+      "sendsInbox": "Sends new ones to Inbox",
+      "sendsInboxSub": "New or unsure merchants wait for you."
+    },
+    "createRoutine": "Create routine",
+    "createdToast": "Routine created",
+    "describeToAssistantSub": "Tell {{name}} what to do",
+    "editTemplateHint": "Change the steps, trigger or policy below. The same builder is used for every routine.",
+    "editTitle": "Edit routine",
+    "fields": {
+      "agent": "Agent",
+      "agentLocked": "The agent cannot be changed after creation.",
+      "approval": "Approval",
+      "at": "When",
+      "day": "Day",
+      "event": "Event",
+      "every": "Every (hours)",
+      "frequency": "How often",
+      "instructions": "Instructions",
+      "instructionsPlaceholder": "Say what it should check, and when it is worth telling you.",
+      "name": "Name",
+      "nameHint": "Shown in Routines and on every run report.",
+      "namePlaceholder": "e.g. Weekly subscription audit",
+      "time": "Time",
+      "weekdays": "Weekdays",
+      "whenShouldItRun": "When should it run?"
+    },
+    "inbox": {
+      "decided": "Decided",
+      "review": "Review in Inbox",
+      "waiting": "Waiting in Inbox"
+    },
+    "newTitle": "New routine",
+    "noAgents": "No agents yet. Create one to run routines.",
+    "notRecommended": "Not recommended",
+    "notRecorded": "Not recorded",
+    "notScheduled": "Not scheduled",
+    "recommended": "Recommended",
+    "report": {
+      "askAboutRun": "Ask about this run",
+      "copyLink": "Copy link",
+      "fields": {
+        "agent": "Agent",
+        "duration": "Duration",
+        "model": "Model",
+        "routine": "Routine",
+        "started": "Started",
+        "trigger": "Trigger"
+      },
+      "inspectorAria": "Run details",
+      "linkCopied": "Link copied",
+      "noProposals": "No proposals from this run · nothing needed a decision.",
+      "noReport": "This run left no report.",
+      "noneProposals": "None · nothing needed a decision",
+      "nothingChanged": "Nothing changed by itself. Proposals wait in Inbox until you decide.",
+      "openInboxWaiting": "Open Inbox · {{count}} waiting",
+      "openRoutine": "Open routine",
+      "proposalsFromRun": "Proposals from this run",
+      "proposalsTitle": "Proposals from this run",
+      "reported": "Reported",
+      "retention": "Runs are kept for 30 days",
+      "runCrumb": "Run",
+      "runOn": "Run · {{date}}",
+      "sentToOwner": "Report sent to the routine owner",
+      "sentToYou": "Report sent to you",
+      "silentNote": "Nothing new came up in this run.",
+      "summaryAria": "Report summary",
+      "thisRun": "This run",
+      "titleFallback": "Run report",
+      "workingNote": "This run is still working. The report will appear here when it ends."
+    },
+    "retry": "Try again",
+    "saveChanges": "Save changes",
+    "savedToast": "Changes saved",
+    "triggerKinds": {
+      "event": "When something happens",
+      "eventSub": "When transactions arrive or a workspace event changes.",
+      "manual": "Manual only",
+      "manualSub": "You start it yourself when you want.",
+      "schedule": "Schedule",
+      "scheduleSub": "Daily, weekly, monthly or once."
+    },
+    "unknownRoutine": "Routine",
+    "notFound": "Routine not found.",
+    "notFoundCrumb": "Not found",
+    "emptySubtitleAgent": "No routines for {{name}} yet. Start from a template or describe one to the assistant."
   }
 }

@@ -1,6 +1,6 @@
 import { forwardArrow } from '@/lib/format'
 import { useRef, useState, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { compactParams, useUrlQuerySync } from '@/lib/url-query-state'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -32,15 +32,9 @@ import { PageHeader } from '@/components/page-header'
 import { PageRefreshButton } from '@/components/page-refresh-button'
 import { useHasModule, useWorkspace } from '@/contexts/workspace-context'
 import { RuleDialog } from '@/components/rule-dialog'
-import { CategoryFallbackRow } from '@/components/category-fallback-row'
-import { CategorySuggestionsQueue } from '@/components/category-suggestions-queue'
-import { useCategorySuggestions } from '@/hooks/use-category-suggestions'
-import { useFeatureFlags } from '@/hooks/use-feature-flags'
 import { ReconciliationRules } from '@/components/reconciliation-rules'
-import { ReconciliationQueue } from '@/components/reconciliation-queue'
 import { ReconciliationHistory } from '@/components/reconciliation-history'
 import { Segmented } from '@/components/invoice-ui'
-import { reconciliation as reconciliationApi } from '@/lib/api'
 import { findCategoryReference, getRuleCategoryName } from '@/lib/category-reference-utils'
 
 function SectionCard({ children }: { children: React.ReactNode }) {
@@ -116,7 +110,6 @@ export default function RulesPage() {
   const queryClient = useQueryClient()
   const { canWrite } = useWorkspace()
   const hasModule = useHasModule()
-  const { categoryFallbackConfigurable } = useFeatureFlags()
   const [searchParams] = useSearchParams()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [packsDialogOpen, setPacksDialogOpen] = useState(false)
@@ -378,16 +371,20 @@ export default function RulesPage() {
   // An option that is gone (its last rule deleted) no longer filters.
   const filterAction = actionFilters.some(({ value }) => value === pickedAction) ? pickedAction : ''
   const requestedTab = searchParams.get('tab')
-  const [tab, setTabState] = useState<'rules' | 'queue' | 'history'>(
-    requestedTab === 'queue' || requestedTab === 'history' ? requestedTab : 'rules',
+  const [tab, setTabState] = useState<'rules' | 'history'>(
+    requestedTab === 'history' ? 'history' : 'rules',
   )
-  const setTab = (next: 'rules' | 'queue' | 'history') => setTabState(next)
+  const [queueRequested, setQueueRequested] = useState(requestedTab === 'queue')
+  const setTab = (next: 'rules' | 'history') => {
+    setQueueRequested(false)
+    setTabState(next)
+  }
 
   // The tab and the rules list's filters live in the address, so a refresh or
   // a shared link shows the same view.
   useUrlQuerySync(
     compactParams([
-      ['tab', tab === 'rules' ? '' : tab],
+      ['tab', tab === 'rules' ? (queueRequested ? 'queue' : '') : tab],
       ['q', search],
       ['category_id', filterCategory],
       ['status', filterStatus],
@@ -395,7 +392,8 @@ export default function RulesPage() {
     ]),
     (params) => {
       const nextTab = params.get('tab')
-      setTabState(nextTab === 'queue' || nextTab === 'history' ? nextTab : 'rules')
+      setQueueRequested(nextTab === 'queue')
+      setTabState(nextTab === 'history' ? 'history' : 'rules')
       setSearch(params.get('q') ?? '')
       setFilterCategory(params.get('category_id') ?? '')
       const nextStatus = params.get('status')
@@ -456,17 +454,6 @@ export default function RulesPage() {
   // now written down where its owner can read it. So there is no
   // workspace without matching any more, and nothing left to hide.
 
-  // Fetched here rather than inside the queue so the count can sit on the
-  // tab: a queue nobody can see is not a queue.
-  const { data: pending } = useQuery({
-    queryKey: ['reconciliation-suggestions'],
-    queryFn: reconciliationApi.suggestions,
-  })
-  // Everything waiting for a person counts, whatever proposed it: a rule's
-  // match or an agent's category (ADR 0076).
-  const { suggestions: categorySuggestions } = useCategorySuggestions()
-  const waitingCount = (pending?.length ?? 0) + categorySuggestions.length
-
   return (
     <div>
       <PageHeader
@@ -487,35 +474,20 @@ export default function RulesPage() {
           testIdPrefix="automation-tab"
           options={[
             { value: 'rules', label: t('rules.tab.rules') },
-            {
-              value: 'queue' as const,
-              // The count is rendered here rather than through Segmented's
-              // own `count`, which is a muted figure beside a filter: the
-              // right weight for "Overdue 2" and the wrong one for work
-              // waiting on somebody. This is a nudge, so it looks like
-              // one; when there is nothing waiting it disappears entirely
-              // rather than announcing a zero.
-              label: (
-                <span className="inline-flex items-center gap-1.5">
-                  {t('rules.tab.queue')}
-                  {waitingCount > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-semibold tabular-nums">
-                      {waitingCount}
-                    </span>
-                  )}
-                </span>
-              ),
-            },
             { value: 'history' as const, label: t('rules.tab.history') },
           ]}
         />
       </div>
 
-      {tab === 'queue' && (
-        <>
-          <CategorySuggestionsQueue canWrite={canWrite} />
-          <ReconciliationQueue canWrite={canWrite} />
-        </>
+      {queueRequested && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+          <span className="flex-1 text-muted-foreground">
+            {t('rules.queueMoved', 'Suggestions and matches waiting for you moved to Inbox.')}
+          </span>
+          <Button asChild size="sm" variant="outline" className="h-8">
+            <Link to="/inbox?source=rules">{t('rules.openInbox', 'Open Inbox')}</Link>
+          </Button>
+        </div>
       )}
       {tab === 'history' && <ReconciliationHistory />}
 
@@ -788,9 +760,6 @@ export default function RulesPage() {
             {hasFilters ? t('rules.noFilterResults') : t('rules.empty')}
           </p>
         )}
-        {/* The rules' "else": what happens when none of them matched. */}
-        {/* Hidden on a managed instance, where the operator sets it. */}
-        {categoryFallbackConfigurable && <CategoryFallbackRow canWrite={canWrite} />}
       </SectionCard>
 
       {/* Matching rules below categorization rules, because they are the

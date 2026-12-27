@@ -5,12 +5,15 @@ registry holds (name → ToolSpec) for /mcp's `tools/list` and `tools/call`.
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mcp_server.auth import CallContext
+
+logger = logging.getLogger(__name__)
 
 
 ToolHandler = Callable[..., Awaitable[Any]]
@@ -134,4 +137,29 @@ async def call_tool(
         raise ToolAccessDenied("Your role in this workspace is read-only, so changes can't be applied.")
     await bind_workspace(session, workspace_id, None if ctx.external else ctx.user_id)
     async with use_timezone(session, workspace_id):
-        return await spec.handler(session=session, ctx=ctx, **(arguments or {}))
+        result = await spec.handler(session=session, ctx=ctx, **(arguments or {}))
+    if (
+        spec.is_proposal
+        and isinstance(result, dict)
+        and "kind" in result
+        and result.get("applied") is not True
+        and not result.get("error")
+    ):
+        from app.agents.services import proposal_service
+
+        try:
+            await proposal_service.record_tool_proposal(
+                session,
+                workspace_id=workspace_id,
+                user_id=ctx.user_id,
+                agent_id=ctx.agent_id,
+                conversation_id=ctx.conversation_id,
+                tool_name=name,
+                arguments=arguments,
+                tool_call_id=None,
+                result=result,
+            )
+        except Exception:  # noqa: BLE001 -- recording must not fail the tool result
+            logger.exception("could not record proposal for tool %s", name)
+            await session.rollback()
+    return result

@@ -2,22 +2,28 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProviders } from '@/test/utils'
-import type { AgentRoutine } from '@/lib/api'
+import type { AgentRoutine, RoutineRunSummary } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
   list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), runNow: vi.fn(), runs: vi.fn(), run: vi.fn(),
 }))
 const role = vi.hoisted(() => ({ canWrite: true }))
-const quotasMine = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/api', () => ({ agents: { routines: api }, quotas: { mine: quotasMine } }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('@/lib/api', () => ({ agents: { routines: api } }))
 vi.mock('@/contexts/workspace-context', () => ({ useWorkspace: () => role }))
 vi.mock('@/hooks/use-timezone', () => ({ useEffectiveTimezone: () => 'America/Sao_Paulo' }))
 
 import { RoutinesSection } from './routines-section'
 
+const run = (over: Partial<RoutineRunSummary> = {}): RoutineRunSummary => ({
+  id: 'run1', status: 'reported', trigger: 'schedule', report_title: 'Found a cheaper internet plan',
+  error: null, reason: null, conversation_id: 'c1', created_at: '2026-12-03T12:00:00Z',
+  started_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:01:00Z', duration_ms: 60_000, proposal_count: 0,
+  ...over,
+})
+
 const routine = (over: Partial<AgentRoutine> = {}): AgentRoutine => ({
   id: 'r1', agent_id: 'a1', name: 'Cheaper subscriptions', instructions: 'Search the web for cheaper plans.',
+  kind: 'agent', trigger: { kind: 'schedule' }, approval: 'ask',
   schedule: { frequency: 'weekly', weekdays: [0], time: '09:00' }, notify: 'new', active: true, paused_reason: null,
   next_run_at: '2026-12-07T12:00:00Z', last_run_at: null, created_by: 'u1', mine: true, can_manage: true,
   last_run: null, ...over,
@@ -32,23 +38,30 @@ describe('RoutinesSection', () => {
     role.canWrite = true
     Object.values(api).forEach((fn) => fn.mockReset())
     api.list.mockResolvedValue([routine()])
-    api.runs.mockResolvedValue([])
-    quotasMine.mockReset().mockResolvedValue({
-      enforced: true, info_url: null, above: false, effective_at: null, in_effect: false, sync_paused: false,
-      counters: [{ counter: 'max_assistant_messages_per_month', current: 18, maximum: 50, excess: 0 }],
+    api.run.mockResolvedValue({
+      id: 'run1', routine_id: 'r1', status: 'reported', trigger: 'schedule',
+      report_title: 'Found a cheaper internet plan', report: 'Plan X costs **R$ 40 less**.',
+      error: null, reason: null, conversation_id: 'c1', created_at: '2026-12-03T12:00:00Z',
+      started_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:01:00Z', duration_ms: 60_000,
+      proposal_count: 0, proposals: [],
     })
   })
 
-  it('lists each routine with its status, schedule and last run', async () => {
+  it('lists routines compactly with links to the Routines workspace', async () => {
     api.list.mockResolvedValue([
+      routine({ last_run: run() }),
       routine({
-        last_run: { id: 'run1', status: 'reported', trigger: 'schedule', report_title: 'Found a cheaper internet plan',
-          error: null, reason: null, conversation_id: 'c1', created_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:01:00Z' },
+        id: 'r2', name: 'Tax check', active: false, paused_reason: 'creator_left',
+        trigger: { kind: 'event', event: 'month_closed' }, schedule: null,
+        instructions: 'Check the tax inbox.',
+        last_run: run({ id: 'run2', status: 'silent', report_title: null, conversation_id: null }),
       }),
       routine({
-        id: 'r2', name: 'Tax check', active: false, paused_reason: 'creator_left', instructions: 'Check the tax inbox.',
-        last_run: { id: 'run4', status: 'silent', trigger: 'schedule', report_title: null, error: null,
-          reason: null, conversation_id: null, created_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:01:00Z' },
+        id: 'r3', name: 'Monthly review', trigger: { kind: 'manual' }, schedule: null,
+        last_run: run({
+          id: 'run3', status: 'failed', trigger: 'schedule', report_title: null, error: 'took too long',
+          reason: 'timeout', conversation_id: null,
+        }),
       }),
     ])
     render()
@@ -58,114 +71,36 @@ describe('RoutinesSection', () => {
     expect(row).toHaveTextContent(/Every week \(Mon\) at 09:00/)
     expect(row).toHaveTextContent('Search the web for cheaper plans.')
     expect(within(row).getByTestId('routine-last-run')).toHaveTextContent('Reported')
-    expect(within(row).getByRole('button', { name: 'Found a cheaper internet plan' })).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: /Found a cheaper internet plan/ })).toHaveAttribute(
+      'href',
+      '/routines/r1/runs/run1',
+    )
+    expect(within(row).getByRole('link', { name: 'Cheaper subscriptions' })).toHaveAttribute('href', '/routines/r1')
+
     const paused = screen.getByTestId('routine-r2')
     expect(paused).toHaveTextContent('Paused')
     expect(paused).toHaveTextContent('Paused: who set it up left the workspace')
+    expect(paused).toHaveTextContent('When a month closes')
     expect(within(paused).getByTestId('routine-last-run')).toHaveTextContent('Nothing new')
+
+    const failed = screen.getByTestId('routine-r3')
+    expect(failed).toHaveTextContent('Failed')
+    expect(failed).toHaveTextContent('Manual only')
+    expect(within(failed).getByTestId('routine-last-run')).toHaveTextContent('Took longer than 10 minutes')
+
+    expect(screen.getByRole('link', { name: 'Open in Routines' })).toHaveAttribute('href', '/routines?agent=a1')
+    expect(screen.getByRole('link', { name: 'New routine' })).toHaveAttribute('href', '/routines/new?agent=a1')
   })
 
-  it('asks about a report from its last run row', async () => {
-    api.list.mockResolvedValue([routine({
-      last_run: { id: 'run1', status: 'reported', trigger: 'schedule', report_title: 'Found a cheaper internet plan',
-        error: null, reason: null, conversation_id: 'c1', created_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:01:00Z' },
-    })])
-    const { onAsk } = render()
-    const row = await screen.findByTestId('routine-r1')
-    fireEvent.click(within(row).getByRole('button', { name: 'Ask about this' }))
-    expect(onAsk).toHaveBeenCalledWith('c1')
-  })
-
-  it('says why a run failed in words, with the detail in a hint', async () => {
-    api.list.mockResolvedValue([routine({
-      last_run: { id: 'run9', status: 'failed', trigger: 'schedule', report_title: null, error: 'took too long',
-        reason: 'timeout', conversation_id: null, created_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:10:00Z' },
-    })])
-    const { user } = render()
-    const last = within(await screen.findByTestId('routine-r1')).getByTestId('routine-last-run')
-    expect(last).toHaveTextContent('Failed')
-    const reason = within(last).getByText('Took longer than 10 minutes')
-    expect(reason).not.toHaveAttribute('title')
-    await user.hover(reason)
-    expect(await screen.findByText('took too long', {}, { timeout: 3000 })).toBeInTheDocument()
-  })
-
-  it('sets a routine up with its schedule and closes the form', async () => {
+  it('shows one quiet line with the workspace links when the agent has no routines', async () => {
     api.list.mockResolvedValue([])
-    api.create.mockImplementation(async () => {
-      api.list.mockResolvedValue([routine()])
-      return routine()
-    })
     render()
-    fireEvent.click(await screen.findByRole('button', { name: 'New routine' }))
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Cheaper subscriptions' } })
-    fireEvent.change(screen.getByLabelText('Instructions'), { target: { value: 'Search the web for cheaper plans.' } })
-    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '07:30' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.create).toHaveBeenCalledWith('a1', {
-      name: 'Cheaper subscriptions', instructions: 'Search the web for cheaper plans.',
-      schedule: { frequency: 'daily', time: '07:30' }, notify: 'new',
-    }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(await screen.findByTestId('routine-r1')).toBeInTheDocument()
+    expect(await screen.findByText(/No routines yet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open in Routines' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'New routine' })).toBeInTheDocument()
   })
 
-  it('edits a routine and turns it off from its switch', async () => {
-    api.update.mockImplementation(async () => {
-      api.list.mockResolvedValue([routine({ name: 'Cheaper phone plan', active: false })])
-      return routine()
-    })
-    render()
-    const row = await screen.findByTestId('routine-r1')
-    fireEvent.click(within(row).getByRole('switch', { name: 'Cheaper subscriptions' }))
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith('r1', { active: false }))
-    expect(await screen.findByText('Cheaper phone plan')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Cheaper phone plan' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith('r1', {
-      name: 'Cheaper phone plan', instructions: 'Search the web for cheaper plans.',
-      schedule: { frequency: 'weekly', weekdays: [0], time: '09:00' }, notify: 'new',
-    }))
-  })
-
-  it('removes a routine after confirming', async () => {
-    api.remove.mockResolvedValue(undefined)
-    render()
-    const row = await screen.findByTestId('routine-r1')
-    fireEvent.click(within(row).getByRole('button', { name: 'Remove' }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(api.remove).toHaveBeenCalledWith('r1'))
-  })
-
-  it('runs one now, and shows it running', async () => {
-    api.runNow.mockImplementation(async () => {
-      api.list.mockResolvedValue([routine({ last_run: { id: 'run2', status: 'running', trigger: 'manual', report_title: null,
-        error: null, reason: null, conversation_id: null, created_at: '2026-12-04T12:00:00Z', finished_at: null } })])
-      return { id: 'run2' }
-    })
-    render()
-    fireEvent.click(await screen.findByRole('button', { name: 'Run now' }))
-    await waitFor(() => expect(api.runNow).toHaveBeenCalledWith('r1'))
-    expect(await screen.findByText('Running')).toBeInTheDocument()
-  })
-
-  it('opens the report a notification points at, and asking continues it in the thread', async () => {
-    api.run.mockResolvedValue({ id: 'run1', routine_id: 'r1', status: 'reported', trigger: 'schedule',
-      report_title: 'Found a cheaper internet plan', report: 'Plan X costs **R$ 40 less**.', error: null, reason: null,
-      conversation_id: 'c1', created_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:01:00Z' })
-    const { onAsk } = render('/agents/a1?tab=routines&run=run1')
-    const dialog = await screen.findByTestId('routine-report')
-    expect(await within(dialog).findByText('Found a cheaper internet plan')).toBeInTheDocument()
-    expect(await within(dialog).findByText('R$ 40 less')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ask about this' }))
-    expect(onAsk).toHaveBeenCalledWith('c1')
-  })
-
-  it('says the list could not load, apart from an empty one, and retries', async () => {
+  it('says the list could not load and retries', async () => {
     api.list.mockRejectedValue(new Error('500'))
     render()
     expect(await screen.findByText("Couldn't load the routines.", {}, { timeout: 4000 })).toBeInTheDocument()
@@ -175,45 +110,21 @@ describe('RoutinesSection', () => {
     expect(await screen.findByTestId('routine-r1')).toBeInTheDocument()
   })
 
-  it('shows one quiet line with New routine kept when there are no routines', async () => {
-    api.list.mockResolvedValue([])
-    render()
-    expect(await screen.findByText(/No routines yet/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'New routine' })).toBeInTheDocument()
-  })
-
-  it('keeps an open history current after Run now', async () => {
-    api.runs.mockResolvedValue([])
-    api.runNow.mockImplementation(async () => {
-      api.runs.mockResolvedValue([{ id: 'run3', status: 'reported', trigger: 'manual', report_title: 'Done',
-        error: null, reason: null, conversation_id: 'c3', created_at: '2026-12-04T12:00:00Z', finished_at: '2026-12-04T12:01:00Z' }])
-      return { id: 'run3' }
-    })
-    render()
-    fireEvent.click(await screen.findByRole('button', { name: 'History' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Run now' }))
-    const history = await screen.findByTestId('routine-history')
-    expect(await within(history).findByRole('button', { name: 'Done' })).toBeInTheDocument()
-  })
-
-  it('opens the real usage limits from the footnote', async () => {
-    render()
-    await screen.findByTestId('routine-r1')
-    fireEvent.click(screen.getByRole('button', { name: 'View usage' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Usage limits')).toBeInTheDocument()
-    expect(await within(dialog).findByText('Assistant messages this month')).toBeInTheDocument()
-    expect(within(dialog).getByText('18 of 50')).toBeInTheDocument()
-  })
-
-  it('lets someone who cannot change it only look', async () => {
+  it('lets someone who cannot change routines only open the workspace view', async () => {
     role.canWrite = false
     api.list.mockResolvedValue([routine({ can_manage: false, mine: false })])
     render()
     await screen.findByTestId('routine-r1')
-    expect(screen.queryByRole('button', { name: 'New routine' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Run now' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'History' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open in Routines' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'New routine' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the old report deep link working and asks about it in a thread', async () => {
+    const { onAsk } = render('/agents/a1?tab=routines&run=run1')
+    const dialog = await screen.findByTestId('routine-report')
+    expect(await within(dialog).findByText('Found a cheaper internet plan')).toBeInTheDocument()
+    expect(await within(dialog).findByText('R$ 40 less')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ask about this' }))
+    await waitFor(() => expect(onAsk).toHaveBeenCalledWith('c1'))
   })
 })

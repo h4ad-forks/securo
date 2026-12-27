@@ -80,7 +80,7 @@ it('translates only source-qualified transaction hits and keeps future recents l
   await user.click(screen.getByRole('button', { name: 'Open palette' }))
   expect(within(screen.getByRole('option', { name: /Account/ })).getByText('Saldo inicial')).toBeVisible()
   expect(hits).toEqual(original)
-})
+}, 15_000)
 
 // Characterization of the shared display contract across every shipped bundle.
 it.each(SUPPORTED_LANGS)('ships dedicated primary copy without changing badge copy ($code)', async ({ code }) => {

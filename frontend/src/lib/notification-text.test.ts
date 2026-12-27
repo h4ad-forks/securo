@@ -38,7 +38,7 @@ it("tells a routine's report in the agent's words and opens it in the agent's ro
   const t = ((key: string, values?: Record<string, string>) => `${key}${values?.name ? ` ${values.name}` : ''}`) as TFunction
   const text = describeNotification(item, { t, date: (iso) => iso, money: (a) => a })
   expect(text).toEqual({ title: 'Found a cheaper plan', detail: 'notifications.routine.detail Cheaper subscriptions' })
-  expect(notificationTarget(item)).toBe('/agents/a1?tab=routines&run=run1')
+  expect(notificationTarget(item)).toBe('/routines/r1/runs/run1')
 })
 
 describe('detected recurring records (ADR 0077)', () => {

@@ -31,6 +31,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.models.agent import Agent
 from app.agents.models.routine import AgentRoutine, AgentRoutineRun
 from app.agents.services import routine_schedule
+from app.agents.services.routine_events import (
+    EVENT_TYPES,
+    enqueue_event as enqueue_event,
+    queue_event as queue_event,
+)
 from app.agents.services.routine_schedule import ScheduleError
 from app.core.app_clock import workspace_timezone
 from app.models.workspace import Workspace
@@ -50,6 +55,11 @@ TITLE_MAX = 80
 PAST_REPORTS = 2
 PAST_REPORT_CHARS = 1500
 CHANNEL = "routine"
+KINDS = ("agent", "categorize_transactions")
+TRIGGER_KINDS = ("schedule", "event", "manual")
+APPROVALS = ("ask", "repeat_merchants", "apply_all")
+#: The UI's approval labels mapped to the category fallback's mode names.
+CATEGORIZE_MODES = {"ask": "suggest", "repeat_merchants": "repeat_merchants", "apply_all": "apply"}
 
 
 def _aware(value: datetime) -> datetime:
@@ -161,6 +171,65 @@ def _notify(value: Optional[str], rule: Optional[dict[str, Any]] = None) -> str:
     return value or "new"
 
 
+def normalize_kind(kind: Optional[str]) -> str:
+    value = (kind or "agent").strip()
+    if value not in KINDS:
+        raise RoutineError(f"Kind: one of {', '.join(KINDS)}")
+    return value
+
+
+def normalize_approval(approval: Optional[str], kind: str) -> str:
+    value = (approval or "ask").strip()
+    if value not in APPROVALS:
+        raise RoutineError("Approval: ask, repeat_merchants or apply_all")
+    if kind == "agent":
+        # Chat routines only propose; they never write on their own.
+        return "ask"
+    return value
+
+
+def normalize_trigger(
+    trigger: Any, schedule: Any, *, tz: str, now: Optional[datetime] = None
+) -> tuple[str, Optional[dict[str, Any]], Optional[dict[str, Any]]]:
+    """Check how a routine runs. Returns (trigger_kind, trigger_config, schedule)."""
+    now = now or datetime.now(timezone.utc)
+    if trigger is None:
+        trigger = {"kind": "schedule"}
+    if not isinstance(trigger, dict):
+        raise RoutineError("Trigger must be a dict with a kind")
+    kind = trigger.get("kind") or "schedule"
+    if kind not in TRIGGER_KINDS:
+        raise RoutineError(f"Trigger: one of {', '.join(TRIGGER_KINDS)}")
+    if kind == "schedule":
+        if schedule is None:
+            raise RoutineError("A scheduled routine needs a schedule")
+        try:
+            rule = routine_schedule.normalize(schedule, tz=tz, now=now)
+        except ScheduleError as exc:
+            raise RoutineError(str(exc)) from exc
+        return "schedule", None, rule
+    if kind == "event":
+        event = trigger.get("event")
+        if event not in EVENT_TYPES:
+            raise RoutineError(f"Event: one of {', '.join(EVENT_TYPES)}")
+        return "event", {"event": event}, None
+    return "manual", None, None
+
+
+async def _ensure_one_builtin(
+    session: AsyncSession, workspace_id: uuid.UUID, *, besides: Optional[uuid.UUID] = None
+) -> None:
+    q = select(func.count()).select_from(AgentRoutine).where(
+        AgentRoutine.workspace_id == workspace_id,
+        AgentRoutine.kind == "categorize_transactions",
+        AgentRoutine.active.is_(True),
+    )
+    if besides is not None:
+        q = q.where(AgentRoutine.id != besides)
+    if int(await session.scalar(q) or 0) > 0:
+        raise RoutineError("This workspace already has an active built-in categorize routine")
+
+
 async def create(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -169,28 +238,41 @@ async def create(
     agent_id: uuid.UUID,
     name: str,
     instructions: str,
-    schedule: Any,
+    schedule: Any = None,
+    trigger: Any = None,
+    kind: str = "agent",
+    approval: str = "ask",
     notify: Optional[str] = None,
 ) -> AgentRoutine:
     await _check_agent(session, workspace_id, agent_id)
     await _room_for_one_more(session, agent_id)
+    kind = normalize_kind(kind)
+    approval = normalize_approval(approval, kind)
     tz = await _tz(session, workspace_id)
-    try:
-        rule = routine_schedule.normalize(schedule, tz=tz)
-    except ScheduleError as exc:
-        raise RoutineError(str(exc)) from exc
+    now = datetime.now(timezone.utc)
+    trigger_kind, trigger_config, rule = normalize_trigger(trigger, schedule, tz=tz, now=now)
+    if kind == "categorize_transactions":
+        await _ensure_one_builtin(session, workspace_id)
+    next_run_at = None
+    if trigger_kind == "schedule":
+        assert rule is not None
+        next_run_at = routine_schedule.next_run(rule, tz=tz, after=now)
+        if next_run_at is None:
+            raise RoutineError("That moment has passed")
     routine = AgentRoutine(
         workspace_id=workspace_id,
         agent_id=agent_id,
         user_id=user_id,
         name=_clean_text(name, field="name", limit=120),
         instructions=_clean_text(instructions, field="instructions", limit=INSTRUCTIONS_MAX),
+        kind=kind,
+        trigger_kind=trigger_kind,
+        trigger_config=trigger_config,
+        approval=approval,
         schedule=rule,
         notify=_notify(notify, rule),
-        next_run_at=routine_schedule.next_run(rule, tz=tz, after=datetime.now(timezone.utc)),
+        next_run_at=next_run_at,
     )
-    if routine.next_run_at is None:
-        raise RoutineError("That moment has passed")
     session.add(routine)
     await session.commit()
     await session.refresh(routine)
@@ -204,36 +286,59 @@ async def update_routine(
     name: Optional[str] = None,
     instructions: Optional[str] = None,
     schedule: Any = None,
+    trigger: Any = None,
+    kind: Optional[str] = None,
+    approval: Optional[str] = None,
     notify: Optional[str] = None,
     active: Optional[bool] = None,
 ) -> AgentRoutine:
     tz = await _tz(session, routine.workspace_id)
+    now = datetime.now(timezone.utc)
     if name is not None:
         routine.name = _clean_text(name, field="name", limit=120)
     if instructions is not None:
         routine.instructions = _clean_text(instructions, field="instructions", limit=INSTRUCTIONS_MAX)
     if notify is not None:
         routine.notify = _notify(notify)
+    if kind is not None:
+        routine.kind = normalize_kind(kind)
+    effective_kind = routine.kind or "agent"
+    if approval is not None:
+        routine.approval = normalize_approval(approval, effective_kind)
+    if effective_kind == "agent":
+        routine.approval = "ask"
     reschedule = False
-    if schedule is not None:
-        try:
-            routine.schedule = routine_schedule.normalize(schedule, tz=tz)
-        except ScheduleError as exc:
-            raise RoutineError(str(exc)) from exc
+    if trigger is not None:
+        if schedule is None and (routine.trigger_kind or "schedule") == "schedule":
+            schedule = routine.schedule
+        trigger_kind, trigger_config, rule = normalize_trigger(trigger, schedule, tz=tz, now=now)
+        routine.trigger_kind, routine.trigger_config, routine.schedule = trigger_kind, trigger_config, rule
+        reschedule = True
+    elif schedule is not None:
+        trigger_kind, trigger_config, rule = normalize_trigger(
+            {"kind": "schedule"}, schedule, tz=tz, now=now
+        )
+        routine.trigger_kind, routine.trigger_config, routine.schedule = trigger_kind, trigger_config, rule
         reschedule = True
     if active is not None and active != routine.active:
         if active:
             await _room_for_one_more(session, routine.agent_id, besides=routine.id)
+            if effective_kind == "categorize_transactions":
+                await _ensure_one_builtin(session, routine.workspace_id, besides=routine.id)
             # Switched back on: a fresh start, whatever paused it.
             routine.paused_reason, routine.failures_in_row = None, 0
-            reschedule = True
+            if (routine.trigger_kind or "schedule") == "schedule":
+                reschedule = True
         routine.active = active
+    if kind is not None and effective_kind == "categorize_transactions" and routine.active:
+        await _ensure_one_builtin(session, routine.workspace_id, besides=routine.id)
     if reschedule:
-        routine.next_run_at = routine_schedule.next_run(
-            routine.schedule, tz=tz, after=datetime.now(timezone.utc)
-        )
-        if routine.next_run_at is None and routine.schedule.get("frequency") == "once":
-            raise RoutineError("That moment has passed")
+        if (routine.trigger_kind or "schedule") == "schedule" and routine.schedule is not None:
+            routine.next_run_at = routine_schedule.next_run(routine.schedule, tz=tz, after=now)
+            if routine.next_run_at is None and routine.schedule.get("frequency") == "once":
+                raise RoutineError("That moment has passed")
+        else:
+            routine.next_run_at = None
     await session.commit()
     await session.refresh(routine)
     return routine
@@ -302,6 +407,9 @@ async def fire_due(session: AsyncSession, now: Optional[datetime] = None) -> lis
     now = now or datetime.now(timezone.utc)
     claimed: list[uuid.UUID] = []
     for routine in await due(session, now):
+        if routine.schedule is None:
+            routine.next_run_at = None
+            continue
         slot = _aware(routine.next_run_at) if routine.next_run_at else now
         tz = await _tz(session, routine.workspace_id)
         # Counted from now: what was missed while down runs once.
@@ -455,6 +563,8 @@ async def execute(session: AsyncSession, run_id: uuid.UUID) -> AgentRoutineRun:
     if agent is None:
         await _finish(session, routine, run, status="failed", error="its agent is gone", reason="agent_gone")
         return run
+    if (routine.kind or "agent") == "categorize_transactions":
+        return await _execute_categorize(session, routine, run)
     try:
         instance_llm = await uses_instance_connection(session, agent)
         await quota_service.check_assistant_message(session, routine.workspace_id, instance_llm=instance_llm)
@@ -502,6 +612,82 @@ async def execute(session: AsyncSession, run_id: uuid.UUID) -> AgentRoutineRun:
     run.report = body or answer.strip() or "(no answer)"
     await _finish(session, routine, run, status="reported")
     await _tell(session, routine, run)
+    return run
+
+
+def _categorize_report(
+    read: int, applied: int, suggested: int, unanswered: int
+) -> tuple[str, str]:
+    if read == 0:
+        return "No new transactions to categorize", "Nothing new arrived since the last run."
+    noun = "transaction" if read == 1 else "transactions"
+    title = f"Categorized {read} new {noun}"
+    body = f"Applied {applied}, sent {suggested} to Inbox, {unanswered} left uncategorized."
+    return title, body
+
+
+async def _execute_categorize(
+    session: AsyncSession, routine: AgentRoutine, run: AgentRoutineRun
+) -> AgentRoutineRun:
+    """Run the built-in categorizer with the routine's approval policy."""
+    from app.services import category_fallback_service
+
+    mode = CATEGORIZE_MODES.get(routine.approval or "ask", "suggest")
+    try:
+        result = await category_fallback_service.run(
+            session,
+            routine.workspace_id,
+            backfill=False,
+            mode_override=mode,
+            agent_id_override=routine.agent_id,
+            actor_user_id=routine.user_id,
+        )
+    except Exception as exc:  # noqa: BLE001 -- a run must end visibly whatever broke
+        await _after_rollback(session, routine, run)
+        logger.exception("categorize routine run %s failed", run.id)
+        detail = getattr(exc, "detail", None)
+        await _finish(
+            session, routine, run, status="failed",
+            error=str(detail or "the categorization could not run"), reason="agent_error",
+        )
+        return run
+
+    await session.refresh(routine)
+    await session.refresh(run)
+    counts = {
+        "read": result.read,
+        "applied": result.applied,
+        "suggested": result.suggested,
+        "unanswered": result.unanswered,
+    }
+    run.data = {**(run.data or {}), **counts, "counts": dict(counts)}
+    if result.status == "done":
+        silent = (
+            routine.notify == "new"
+            and run.trigger != "manual"
+            and (result.read == 0 or (result.applied == 0 and result.suggested == 0))
+        )
+        if silent:
+            await _finish(session, routine, run, status="silent")
+            return run
+        run.report_title, run.report = _categorize_report(
+            result.read, result.applied, result.suggested, result.unanswered
+        )
+        await _finish(session, routine, run, status="reported")
+        await _tell(session, routine, run)
+        return run
+    if result.status == "failed":
+        reason, error = "agent_error", result.error or "the agent could not answer"
+    elif result.status == "no_agent":
+        reason, error = "agent_gone", "no agent is available to categorize transactions"
+    elif result.status == "off":
+        reason, error = "unavailable", "categorization is off"
+    elif result.status == "stopped":
+        reason = "stopped" if result.error == "another run took over" else "cannot_write"
+        error = result.error or "the run stopped"
+    else:
+        reason, error = "cannot_write", result.error or "it could not run"
+    await _finish(session, routine, run, status="failed", error=error, reason=reason)
     return run
 
 

@@ -29,6 +29,24 @@ def _engine_and_maker():
     return engine, async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
+async def _builtin_workspaces(session) -> set[uuid.UUID]:
+    """Workspaces that run the built-in categorize routine instead of the sweep."""
+    from sqlalchemy import select
+
+    from app.agents.models.routine import AgentRoutine
+
+    return set(
+        (
+            await session.execute(
+                select(AgentRoutine.workspace_id).where(
+                    AgentRoutine.active.is_(True),
+                    AgentRoutine.kind == "categorize_transactions",
+                )
+            )
+        ).scalars()
+    )
+
+
 async def _workspaces() -> list[str]:
     from app.services import category_fallback_service as fallback
 
@@ -40,11 +58,17 @@ async def _workspaces() -> list[str]:
         if get_settings().managed_instance:
             # Every active workspace: one query, not one per scoped session.
             async with maker() as session:
-                out = [str(w) for w in await fallback.workspaces_with_agent(session)]
+                builtin = await _builtin_workspaces(session)
+                out = [str(w) for w in await fallback.workspaces_with_agent(session) if w not in builtin]
         else:
             for scoped in await workspace_makers(maker):
                 async with scoped() as session:
-                    out.extend(str(w) for w in await fallback.workspaces_with_agent(session))
+                    builtin = await _builtin_workspaces(session)
+                    out.extend(
+                        str(w)
+                        for w in await fallback.workspaces_with_agent(session)
+                        if w not in builtin
+                    )
     finally:
         await engine.dispose()
     return list(dict.fromkeys(out))

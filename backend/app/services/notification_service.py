@@ -59,6 +59,7 @@ GROUP_SETTLEMENT: NotificationKind = "group_settlement"
 QUOTA_EXCESS: NotificationKind = "quota_excess"
 ACCOUNT_CLOSING: NotificationKind = "account_closing"
 AGENT_ROUTINE: NotificationKind = "agent_routine"
+AGENT_PROPOSALS: NotificationKind = "agent_proposals"
 RECURRING_DETECTED: NotificationKind = "recurring_detected"
 
 #: Kinds that only inform: told once, where it happens, and done once read.
@@ -99,6 +100,8 @@ _KINDS: dict[NotificationKind, _Kind] = {
     ACCOUNT_CLOSING: _Kind(writers=False, managed=True),
     # A routine's report goes to whoever set it up (ADR 0070).
     AGENT_ROUTINE: _Kind(agents=True),
+    # Proposals waiting for a decision in the Inbox.
+    AGENT_PROPOSALS: _Kind(agents=True),
     # Recurring records created from patterns in new transactions (ADR 0077):
     # whoever can delete one that isn't really recurring.
     RECURRING_DETECTED: _Kind(ModuleId.RECURRING),
@@ -707,6 +710,41 @@ async def _check_category_suggestions(session: AsyncSession, workspace: Workspac
         )
 
 
+async def _check_agent_proposals(session: AsyncSession, workspace: Workspace) -> None:
+    """One notification for every proposal waiting in the Inbox.
+
+    Told again when a newer proposal arrives, and resolved once none is
+    pending, the same shape as the category suggestions notice.
+    """
+    if session.bind is not None and session.bind.dialect.name == "postgresql":
+        await session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtext(f"agent-proposals:{workspace.id}")))
+        )
+    count, newest = 0, None
+    if _has(workspace, AGENT_PROPOSALS):
+        from app.agents.models.proposal import AgentProposal
+
+        row = (
+            await session.execute(
+                select(func.count(AgentProposal.id), func.max(AgentProposal.created_at)).where(
+                    AgentProposal.workspace_id == workspace.id,
+                    AgentProposal.status == "pending",
+                )
+            )
+        ).one()
+        count, newest = int(row[0] or 0), row[1]
+    if newest is None:
+        await _tell(session, workspace, AGENT_PROPOSALS, [])
+    else:
+        await _tell(
+            session,
+            workspace,
+            AGENT_PROPOSALS,
+            [("all", {"count": count})],
+            newest=_aware(newest).isoformat(),
+        )
+
+
 async def category_suggestions_changed(session: AsyncSession, workspace_id: uuid.UUID) -> None:
     """Follow the agent's suggestions right after a run or a decision. Never fails the caller."""
     try:
@@ -1204,6 +1242,7 @@ _CHECKS = (
     _check_flags,
     _check_reconciliation,
     _check_category_suggestions,
+    _check_agent_proposals,
     _check_invoices,
     _check_group_events,
     _check_backups,

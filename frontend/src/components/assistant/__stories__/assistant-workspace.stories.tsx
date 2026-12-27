@@ -288,8 +288,8 @@ function baseHandlers(options: {
         options.emptyCapabilities
           ? []
           : [
-              { id: 'routine-1', agent_id: finance.id, name: 'Monthly review', instructions: 'Summarize the month.', schedule: { frequency: 'monthly', day: 1, time: '08:00' }, notify: 'new', active: true, paused_reason: null, next_run_at: null, last_run_at: null, created_by: 'user-story', mine: true, can_manage: true, last_run: null },
-              { id: 'routine-2', agent_id: finance.id, name: 'Budget watch', instructions: 'Check budgets.', schedule: { frequency: 'weekly', weekdays: [1], time: '08:00' }, notify: 'new', active: true, paused_reason: null, next_run_at: null, last_run_at: null, created_by: 'user-story', mine: true, can_manage: true, last_run: null },
+              { id: 'routine-1', agent_id: finance.id, name: 'Monthly review', instructions: 'Summarize the month.', kind: 'agent', trigger: { kind: 'schedule' }, approval: 'ask', schedule: { frequency: 'monthly', day: 1, time: '08:00' }, notify: 'new', active: true, paused_reason: null, next_run_at: null, last_run_at: null, created_by: 'user-story', mine: true, can_manage: true, last_run: null },
+              { id: 'routine-2', agent_id: finance.id, name: 'Budget watch', instructions: 'Check budgets.', kind: 'agent', trigger: { kind: 'schedule' }, approval: 'ask', schedule: { frequency: 'weekly', weekdays: [1], time: '08:00' }, notify: 'new', active: true, paused_reason: null, next_run_at: null, last_run_at: null, created_by: 'user-story', mine: true, can_manage: true, last_run: null },
             ],
       ),
     ),

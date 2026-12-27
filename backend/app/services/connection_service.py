@@ -4420,6 +4420,9 @@ async def handle_oauth_callback(
             recurring_detection_service.queue_detection(
                 workspace_id, landed_account_ids, "first_sync"
             )
+            from app.agents.services import routine_events
+
+            routine_events.queue_event(workspace_id, "transactions_arrived")
     except WorkspaceSuspendedError:
         await session.rollback()
         raise
@@ -11751,6 +11754,9 @@ async def _sync_connection(
             recurring_detection_service.queue_detection(
                 workspace_id, landed_account_ids, "first_sync" if first_sync else "sync"
             )
+            from app.agents.services import routine_events
+
+            routine_events.queue_event(workspace_id, "transactions_arrived")
         connection = await get_connection(session, connection_id, workspace_id) or connection
         return connection, merged_count, sync_outcome
 

@@ -2920,6 +2920,22 @@ export const info = {
   },
 }
 
+/** One Inbox for proposals, category suggestions and reconciliation questions. */
+export const inbox = {
+  list: async (params?: { run_id?: string; source?: string }): Promise<InboxList> => {
+    const { data } = await api.get('/inbox', { params: params ?? {} })
+    return data
+  },
+  applyProposal: async (proposalId: string): Promise<ProposalDecision> => {
+    const { data } = await api.post(`/inbox/proposals/${proposalId}/apply`)
+    return data
+  },
+  dismissProposal: async (proposalId: string): Promise<ProposalDecision> => {
+    const { data } = await api.post(`/inbox/proposals/${proposalId}/dismiss`)
+    return data
+  },
+}
+
 // What happens to a transaction no rule categorized (ADR 0076) -- only
 // reachable when info.features.category_fallback === true.
 export type CategoryFallbackMode = 'suggest' | 'apply'
@@ -3158,30 +3174,75 @@ export type RoutineSchedule =
   | { frequency: 'monthly'; day: number; time: string }
   | { frequency: 'once'; at: string }
 
+export type RoutineKind = 'agent' | 'categorize_transactions'
+export type RoutineTrigger =
+  | { kind: 'schedule' }
+  | { kind: 'event'; event: 'transactions_arrived' | 'budget_80' | 'month_closed' }
+  | { kind: 'manual' }
+export type RoutineApproval = 'ask' | 'repeat_merchants' | 'apply_all'
+
 export interface RoutineRunSummary {
   id: string
   status: 'queued' | 'running' | 'reported' | 'silent' | 'failed'
-  trigger: 'schedule' | 'manual'
+  trigger: 'schedule' | 'manual' | 'event'
   report_title: string | null
   error: string | null
   reason: 'creator_left' | 'cannot_write' | 'agent_gone' | 'timeout' | 'stopped' | 'agent_error' | null
   conversation_id: string | null
   created_at: string | null
+  started_at: string | null
   finished_at: string | null
+  duration_ms: number | null
+  proposal_count: number
+}
+
+export interface InboxItem {
+  id: string
+  type: 'proposal' | 'category_suggestion' | 'reconciliation'
+  kind: string
+  title: string
+  summary: string
+  source: string
+  source_kind: 'routine' | 'thread' | 'external' | 'rules' | 'reconciliation'
+  agent_id: string | null
+  routine_id: string | null
+  run_id: string | null
+  conversation_id: string | null
+  created_at: string | null
+  status: string
+  payload: Record<string, unknown>
+}
+
+export interface InboxList {
+  waiting: number
+  counts: Record<string, number>
+  items: InboxItem[]
+}
+
+export interface ProposalDecision {
+  id: string
+  status: string
+  applied_ref: string | null
+  applied_kind: string | null
+  payload: Record<string, unknown>
 }
 
 export interface RoutineRun extends RoutineRunSummary {
   routine_id: string
   report: string | null
+  proposals: InboxItem[]
 }
 
-/** Work an agent does on its own, on a schedule (ADR 0070). */
+/** Work an agent does on its own, on a schedule or when something happens. */
 export interface AgentRoutine {
   id: string
   agent_id: string
   name: string
   instructions: string
-  schedule: RoutineSchedule
+  kind: RoutineKind
+  trigger: RoutineTrigger
+  approval: RoutineApproval
+  schedule: RoutineSchedule | null
   notify: 'new' | 'always'
   active: boolean
   paused_reason: string | null
@@ -3196,7 +3257,10 @@ export interface AgentRoutine {
 export interface RoutinePayload {
   name: string
   instructions: string
-  schedule: RoutineSchedule
+  kind?: RoutineKind
+  trigger?: RoutineTrigger
+  approval?: RoutineApproval
+  schedule?: RoutineSchedule | null
   notify: 'new' | 'always'
 }
 

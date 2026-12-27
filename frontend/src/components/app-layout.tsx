@@ -25,7 +25,7 @@ import { useChooseLanguage } from '@/hooks/use-choose-language'
 import { OnboardingTour } from '@/components/onboarding-tour'
 import { markOnboardingDoneHere, onboardingDoneHere } from '@/lib/onboarding-done'
 import { OnboardingConversation, type OnboardingResult } from '@/components/onboarding-conversation'
-import { accounts as accountsApi, transactions as transactionsApi } from '@/lib/api'
+import { accounts as accountsApi, inbox as inboxApi, transactions as transactionsApi } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -82,7 +82,7 @@ import { AgentButton } from '@/components/agents/agent-button'
 import { useActiveRuns, useUnreadAnswers } from '@/hooks/use-active-runs'
 import type { AgentRunNow, AgentUnreadAnswer } from '@/lib/api'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
-import { Flag, Plus, Puzzle, Search, Sparkles } from 'lucide-react'
+import { CalendarClock, Flag, Inbox as InboxIcon, Plus, Puzzle, Search, Sparkles } from 'lucide-react'
 import { useAppTheme } from '@/hooks/use-app-theme'
 import { LibraryProvider } from '@/components/library-provider'
 import { useLibrary } from '@/contexts/library-context'
@@ -188,6 +188,14 @@ export function AppLayout() {
   const chatAvailable = agentsEnabled
   const activeRuns = useActiveRuns(chatAvailable)
   const unreadAnswers = useUnreadAnswers(chatAvailable)
+  // Waiting proposals and suggestions drive the Inbox badge in the sidebar.
+  const { data: inboxData } = useQuery({
+    queryKey: ['inbox'],
+    queryFn: async () => (inboxApi?.list ? inboxApi.list() : { waiting: 0, counts: {}, items: [] }),
+    enabled: chatAvailable,
+    refetchInterval: 60_000,
+  })
+  const inboxWaiting = inboxData?.waiting ?? 0
   const openRun = (run: AgentRunNow) => {
     if (run.conversation_id) {
       setChatFocus({ agentId: run.agent_id, conversationId: run.conversation_id, nonce: Date.now() })
@@ -630,6 +638,71 @@ export function AppLayout() {
                   {isMac ? '⌘' : 'Ctrl'}&nbsp;J
                 </kbd>
               </Link>
+            )}
+            {!workspaceLoading && chatAvailable && (
+              <>
+                <Link
+                  to="/routines"
+                  onClick={() => setSidebarOpen(false)}
+                  data-testid="nav-routines"
+                  aria-label={t('nav.routines', { defaultValue: 'Routines' })}
+                  className={cn(
+                    'flex items-center gap-3 text-[13px] font-medium transition-all rounded-lg px-3 py-2',
+                    location.pathname.startsWith('/routines')
+                      ? 'bg-primary/[0.08] text-primary border-s-[3px] border-primary ps-[9px]'
+                      : 'text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground',
+                    desktopSidebarCollapsed && 'lg:h-10 lg:w-10 lg:justify-center lg:border-s-0 lg:px-0 lg:ps-0',
+                  )}
+                >
+                  <CalendarClock
+                    size={17}
+                    className={cn(
+                      'shrink-0',
+                      location.pathname.startsWith('/routines') ? 'text-primary' : 'text-sidebar-muted',
+                      desktopSidebarCollapsed && 'lg:h-5 lg:w-5',
+                    )}
+                  />
+                  <span className={cn('flex-1', desktopSidebarCollapsed && 'lg:hidden')}>
+                    {t('nav.routines', { defaultValue: 'Routines' })}
+                  </span>
+                </Link>
+                <Link
+                  to="/inbox"
+                  onClick={() => setSidebarOpen(false)}
+                  data-testid="nav-inbox"
+                  aria-label={t('nav.inbox', { defaultValue: 'Inbox' })}
+                  className={cn(
+                    'flex items-center gap-3 text-[13px] font-medium transition-all rounded-lg px-3 py-2',
+                    location.pathname.startsWith('/inbox')
+                      ? 'bg-primary/[0.08] text-primary border-s-[3px] border-primary ps-[9px]'
+                      : 'text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground',
+                    desktopSidebarCollapsed && 'lg:h-10 lg:w-10 lg:justify-center lg:border-s-0 lg:px-0 lg:ps-0',
+                  )}
+                >
+                  <InboxIcon
+                    size={17}
+                    className={cn(
+                      'shrink-0',
+                      location.pathname.startsWith('/inbox') ? 'text-primary' : 'text-sidebar-muted',
+                      desktopSidebarCollapsed && 'lg:h-5 lg:w-5',
+                    )}
+                  />
+                  <span className={cn('flex-1', desktopSidebarCollapsed && 'lg:hidden')}>
+                    {t('nav.inbox', { defaultValue: 'Inbox' })}
+                  </span>
+                  {inboxWaiting > 0 && (
+                    <span
+                      data-testid="nav-inbox-count"
+                      className={cn(
+                        'inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500/15 px-1.5 text-[10px] font-semibold text-amber-700 tabular-nums dark:text-amber-300',
+                        desktopSidebarCollapsed && 'lg:absolute lg:ms-0 lg:mt-[-18px] lg:translate-x-3 lg:h-4 lg:min-w-4 lg:px-1 lg:text-[9px]',
+                      )}
+                    >
+                      {inboxWaiting > 99 ? '99+' : inboxWaiting}
+                    </span>
+                  )}
+                </Link>
+              </>
             )}
             {!workspaceLoading && finalNavItems.map((item, idx) => {
               if (item.type === 'separator') {

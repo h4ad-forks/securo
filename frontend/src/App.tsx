@@ -56,6 +56,8 @@ const PluginDetailPage = lazy(() => import('@/pages/plugin-detail'))
 const AgentDetailPage = lazy(() => import('@/pages/agent-detail'))
 const AgentProvidersPage = lazy(() => import('@/pages/agent-providers'))
 const AssistantPage = lazy(() => import('@/pages/assistant'))
+const RoutinesPage = lazy(() => import('@/pages/routines'))
+const InboxPage = lazy(() => import('@/pages/inbox'))
 const InvoicesPage = lazy(() => import('@/pages/invoices'))
 const InvoiceSchedulesPage = lazy(() => import('@/pages/invoice-schedules'))
 const InvoiceScheduleDetailPage = lazy(() => import('@/pages/invoice-schedule-detail'))
@@ -219,6 +221,34 @@ function App() {
                 <Route
                   path="/agents/:id"
                   element={<ProtectedRoute><WithAppTheme><AgentsRoute><AgentDetailPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/routines"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><RoutinesPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/routines/new"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><RoutinesPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/routines/:id"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><RoutinesPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/routines/:id/edit"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><RoutinesPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/routines/:id/runs/:runId"
+                  element={<ProtectedRoute><WithAppTheme><AgentsRoute><RoutinesPage /></AgentsRoute></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/inbox"
+                  element={<ProtectedRoute><WithAppTheme><InboxPage /></WithAppTheme></ProtectedRoute>}
+                />
+                <Route
+                  path="/inbox/:itemId"
+                  element={<ProtectedRoute><WithAppTheme><InboxPage /></WithAppTheme></ProtectedRoute>}
                 />
               </Routes>
             </Suspense>

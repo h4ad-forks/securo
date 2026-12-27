@@ -1,0 +1,98 @@
+/* React Flow skin for the routine map. Colours come from Securo's theme
+   tokens so light and dark both follow the app. */
+.routines-flow.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke-default: var(--border);
+  --xy-edge-stroke-selected-default: var(--primary);
+  --xy-connectionline-stroke-default: var(--border);
+  --xy-minimap-background-color-default: var(--card);
+  --xy-minimap-mask-background-color-default: color-mix(in oklab, var(--background) 72%, transparent);
+  --xy-minimap-mask-stroke-color-default: var(--border);
+  --xy-controls-button-background-color-default: var(--card);
+  --xy-controls-button-background-color-hover-default: var(--muted);
+  --xy-controls-button-color-default: var(--muted-foreground);
+  --xy-controls-button-color-hover-default: var(--foreground);
+  --xy-controls-button-border-color-default: var(--border);
+  --xy-controls-box-shadow-default: none;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.routines-flow .react-flow__pane {
+  cursor: grab;
+}
+
+.routines-flow .react-flow__node {
+  width: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: inherit;
+}
+
+.routines-flow .react-flow__node:focus,
+.routines-flow .react-flow__node:focus-visible {
+  outline: none;
+}
+
+.routines-flow .react-flow__handle {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  min-width: 0;
+  min-height: 0;
+}
+
+.routines-flow .react-flow__handle-top,
+.routines-flow .react-flow__handle-bottom {
+  inset-inline-start: 50%;
+}
+
+.routines-flow .react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: none;
+  background: var(--card);
+}
+
+.routines-flow .react-flow__controls-button {
+  width: 26px;
+  height: 26px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  fill: currentColor;
+}
+
+.routines-flow .react-flow__controls-button:last-child {
+  border-bottom: 0;
+}
+
+.routines-flow .react-flow__controls-button:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.routines-flow .react-flow__controls-button svg {
+  fill: currentColor;
+  max-width: 12px;
+  max-height: 12px;
+}
+
+.routines-flow .react-flow__minimap {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.routines-flow .react-flow__minimap-mask {
+  stroke-width: 6;
+}
+
+.routines-flow .react-flow__attribution {
+  display: none;
+}

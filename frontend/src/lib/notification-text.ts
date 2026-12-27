@@ -17,6 +17,7 @@ export const NOTIFICATION_ICONS: Record<AppNotificationKind, LucideIcon> = {
   quota_excess: Gauge,
   account_closing: CalendarX,
   agent_routine: CalendarClock,
+  agent_proposals: Sparkles,
   recurring_detected: Repeat,
 }
 
@@ -142,6 +143,11 @@ export function describeNotification(
     case 'agent_routine':
       // The title is the agent's own words, in the person's language (ADR 0070).
       return { title: item.data.title, detail: t('notifications.routine.detail', { name: item.data.routine }) }
+    case 'agent_proposals':
+      return {
+        title: t('notifications.proposals.title', { number: item.data.count }),
+        detail: t('notifications.proposals.detail'),
+      }
     case 'recurring_detected':
       // The assistant found them when agents are on; otherwise Securo did (ADR 0077).
       return {
@@ -169,7 +175,9 @@ export function notificationTarget(item: AppNotification): string {
       return '/transactions?flagged=overdue'
     case 'reconciliation_pending':
     case 'category_suggestions':
-      return '/rules?tab=queue'
+      return '/inbox?source=rules'
+    case 'agent_proposals':
+      return '/inbox'
     case 'invoice_overdue':
       return `/invoices/${item.data.invoice_id}`
     case 'group_expense':
@@ -186,7 +194,7 @@ export function notificationTarget(item: AppNotification): string {
       // Taking a backup to keep is what is left to do before the day.
       return '/backups'
     case 'agent_routine':
-      return `/agents/${item.data.agent_id}?tab=routines&run=${item.data.run_id}`
+      return `/routines/${item.data.routine_id}/runs/${item.data.run_id}`
     case 'recurring_detected':
       return '/recurring?source=detected'
     // A kind newer than this bundle.

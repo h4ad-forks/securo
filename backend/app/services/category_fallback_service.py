@@ -38,7 +38,7 @@ from app.models.transaction import Transaction
 
 logger = logging.getLogger(__name__)
 
-MODES = ("suggest", "apply")
+MODES = ("suggest", "apply", "repeat_merchants")
 # How many transactions go in one request to the model, and at most per run.
 BATCH_SIZE = 25
 RUN_LIMIT = 200
@@ -331,7 +331,7 @@ async def past_decisions(
             .join(Transaction, Transaction.id == CategorySuggestion.transaction_id)
             .where(
                 CategorySuggestion.workspace_id == workspace_id,
-                CategorySuggestion.status.in_(("accepted", "corrected", "rejected")),
+                CategorySuggestion.status.in_(("accepted", "corrected", "applied", "rejected")),
             )
             .order_by(CategorySuggestion.decided_at.desc().nulls_last())
             .limit(_PAST_DECISIONS_SCAN)
@@ -349,10 +349,16 @@ async def past_decisions(
     ranked: list[tuple[int, int, int, PastDecision]] = []
     for order, (description, payee, kind, status, suggested, final) in enumerate(decided):
         rejected = status == "rejected"
-        # A rejection is about the agent's category; anything else about the
+        # A rejection is about the agent's category; a correction about the
         # person's. A person's category deleted since teaches nothing, and the
-        # agent's answer it replaced must not stand in for it.
-        category_id = suggested if rejected else final
+        # agent's answer a correction replaced must not stand in for it. An
+        # accepted or applied row always carries the category that was filed.
+        if rejected:
+            category_id = suggested
+        elif status == "corrected":
+            category_id = final
+        else:
+            category_id = final or suggested
         if category_id is None:
             continue
         key = (similarity_key(description), kind)
@@ -612,8 +618,50 @@ class _Cat:
     name: str
 
 
+async def _has_repeat_decision(
+    session: AsyncSession, workspace_id: uuid.UUID, row: _Row, category_id: uuid.UUID
+) -> bool:
+    """Whether the person already filed this merchant (or similar description)
+    under this category. Applied, accepted and corrected rows all teach it."""
+    keys = {key for key in (similarity_key(row.description), similarity_key(row.payee)) if key}
+    if not keys:
+        return False
+    recent = (
+        await session.execute(
+            select(Transaction.description, Transaction.payee)
+            .join(CategorySuggestion, CategorySuggestion.transaction_id == Transaction.id)
+            .where(
+                CategorySuggestion.workspace_id == workspace_id,
+                CategorySuggestion.status.in_(("accepted", "corrected", "applied")),
+                func.coalesce(
+                    CategorySuggestion.final_category_id, CategorySuggestion.category_id
+                )
+                == category_id,
+                Transaction.workspace_id == workspace_id,
+                Transaction.type == row.type,
+            )
+            .order_by(
+                CategorySuggestion.decided_at.desc().nulls_last(),
+                CategorySuggestion.created_at.desc(),
+            )
+            .limit(_PAST_DECISIONS_SCAN)
+        )
+    ).all()
+    for description, payee in recent:
+        prior = {key for key in (similarity_key(description), similarity_key(payee)) if key}
+        if prior & keys:
+            return True
+    return False
+
+
 async def _refusal(
-    session: AsyncSession, workspace_id: uuid.UUID, answerer: _Answerer, mode: Optional[str] = None
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    answerer: _Answerer,
+    mode: Optional[str] = None,
+    *,
+    skip_settings_agent: bool = False,
+    skip_settings_mode: bool = False,
 ) -> Optional[str]:
     """Why this run must not send or write anything more, checked before each step.
 
@@ -635,7 +683,7 @@ async def _refusal(
     if _managed():
         if mode is not None and get_settings().managed_category_fallback != mode:
             return "the mode was changed"
-    else:
+    elif not skip_settings_agent or (not skip_settings_mode and mode is not None):
         current = (
             await session.execute(
                 select(CategoryFallbackSettings.agent_id, CategoryFallbackSettings.mode).where(
@@ -643,9 +691,13 @@ async def _refusal(
                 )
             )
         ).first()
-        if current is None or current.agent_id is None or current.agent_id != answerer.agent_id:
+        if not skip_settings_agent and (
+            current is None or current.agent_id is None or current.agent_id != answerer.agent_id
+        ):
             return "the agent was changed or removed"
-        if mode is not None and current.mode != mode:
+        if not skip_settings_mode and mode is not None and (
+            current is None or current.mode != mode
+        ):
             return "the mode was changed"
     return await _creator_refusal(session, workspace_id, answerer.user_id)
 
@@ -663,6 +715,9 @@ async def run(
     *,
     backfill: bool = False,
     heartbeat: Optional[Any] = None,
+    mode_override: Optional[str] = None,
+    agent_id_override: Optional[uuid.UUID] = None,
+    actor_user_id: Optional[uuid.UUID] = None,
 ) -> RunResult:
     """Read what the rules left uncategorized and write the agent's answers.
 
@@ -670,27 +725,65 @@ async def run(
     since the agent was picked. "Categorize older ones" (`backfill=True`)
     reads any. `heartbeat`, awaited before each request to the model, lets
     the caller keep its lock for as long as the run lasts.
+
+    The built-in routine passes `mode_override`, `agent_id_override` and
+    `actor_user_id`: it configures the agent and approval policy itself.
     """
     if not available():
         return RunResult(status="off")
     answerer: Optional[_Answerer]
+    skip_settings_agent = agent_id_override is not None or mode_override is not None
+    skip_settings_mode = mode_override is not None
     if _managed():
         settings, answerer = await _managed_setup(session, workspace_id)
         if settings is None:
             return RunResult(status="cannot_run", error="the workspace is suspended")
     else:
         settings = await get_settings_row(session, workspace_id)
-        if settings is None or settings.agent_id is None:
-            return RunResult(status="no_agent")
-        agent = await _agent(session, workspace_id, settings.agent_id)
-        answerer = (
-            _Answerer(user_id=agent.user_id, agent_id=agent.id, guidance=agent.system_prompt or "", agent=agent)
-            if agent is not None
-            else None
-        )
+        if agent_id_override is not None:
+            agent = await _agent(session, workspace_id, agent_id_override)
+            if agent is None:
+                return RunResult(status="no_agent")
+            if settings is None:
+                # The legacy settings column only has room for suggest/apply:
+                # the routine's own policy drives the mode through the override.
+                settings = CategoryFallbackSettings(
+                    workspace_id=workspace_id,
+                    mode="apply" if mode_override == "apply" else "suggest",
+                    enabled_at=None,
+                )
+                session.add(settings)
+                await session.commit()
+                await session.refresh(settings)
+            answerer = _Answerer(
+                user_id=actor_user_id or agent.user_id,
+                agent_id=agent.id,
+                guidance=agent.system_prompt or "",
+                agent=agent,
+            )
+        else:
+            if settings is None or settings.agent_id is None:
+                return RunResult(status="no_agent")
+            agent = await _agent(session, workspace_id, settings.agent_id)
+            answerer = (
+                _Answerer(
+                    user_id=actor_user_id or agent.user_id,
+                    agent_id=agent.id,
+                    guidance=agent.system_prompt or "",
+                    agent=agent,
+                )
+                if agent is not None
+                else None
+            )
     if answerer is None:
         return RunResult(status="no_agent")
-    refusal = await _refusal(session, workspace_id, answerer)
+    mode = mode_override or settings.mode
+    if mode not in MODES:
+        return RunResult(status="cannot_run", error="Unknown categorization mode")
+    refusal = await _refusal(
+        session, workspace_id, answerer, skip_settings_agent=skip_settings_agent,
+        skip_settings_mode=skip_settings_mode,
+    )
     if refusal:
         return RunResult(status="cannot_run", error=refusal)
 
@@ -702,7 +795,6 @@ async def run(
         for t in (await session.execute(q.order_by(Transaction.date.desc()).limit(RUN_LIMIT))).scalars()
     ]
     categories = [_Cat(c.id, c.name) for c in await _assignable_categories(session, workspace_id)]
-    mode = settings.mode
     settings.last_run_at = datetime.now(timezone.utc)
     if not await _held(session, workspace_id):
         await session.rollback()
@@ -722,7 +814,10 @@ async def run(
 
     for start in range(0, len(rows), BATCH_SIZE):
         if start:
-            refusal = await _refusal(session, workspace_id, answerer, mode)
+            refusal = await _refusal(
+                session, workspace_id, answerer, mode,
+                skip_settings_agent=skip_settings_agent, skip_settings_mode=skip_settings_mode,
+            )
             if refusal:
                 result.status, result.error = "stopped", refusal
                 break
@@ -766,7 +861,10 @@ async def run(
             logger.exception("category fallback: could not record usage")
             await session.rollback()
         # Whatever changed while the model was answering decides what is kept.
-        refusal = await _refusal(session, workspace_id, answerer, mode)
+        refusal = await _refusal(
+            session, workspace_id, answerer, mode,
+            skip_settings_agent=skip_settings_agent, skip_settings_mode=skip_settings_mode,
+        )
         if refusal:
             await session.rollback()
             result.status, result.error = "stopped", refusal
@@ -778,7 +876,13 @@ async def run(
             cat_n, confidence = parsed.get(i, (None, None))
             category = categories[cat_n - 1] if cat_n else None
             result.read += 1
-            if category is not None and mode == "apply":
+            if category is not None and (
+                mode == "apply"
+                or (
+                    mode == "repeat_merchants"
+                    and await _has_repeat_decision(session, workspace_id, row, category.id)
+                )
+            ):
                 # Written by `_apply`, with the category, or not at all.
                 to_apply.setdefault(category.id, []).append((row.id, confidence))
                 continue

@@ -44,12 +44,16 @@ class RunSummary(BaseModel):
     reason: Optional[str] = None
     conversation_id: Optional[uuid.UUID] = None
     created_at: Optional[datetime] = None
+    started_at: Optional[datetime] = None
     finished_at: Optional[datetime] = None
+    duration_ms: Optional[int] = None
+    proposal_count: int = 0
 
 
 class RunRead(RunSummary):
     routine_id: uuid.UUID
     report: Optional[str] = None
+    proposals: list[dict[str, Any]] = []
 
 
 class RoutineRead(BaseModel):
@@ -57,7 +61,10 @@ class RoutineRead(BaseModel):
     agent_id: uuid.UUID
     name: str
     instructions: str
-    schedule: dict[str, Any]
+    kind: str = "agent"
+    trigger: dict[str, Any] = {"kind": "schedule"}
+    approval: str = "ask"
+    schedule: Optional[dict[str, Any]] = None
     notify: str
     active: bool
     paused_reason: Optional[str] = None
@@ -73,37 +80,78 @@ class RoutineCreate(BaseModel):
     agent_id: uuid.UUID
     name: str = Field(min_length=1, max_length=120)
     instructions: str = Field(min_length=1, max_length=service.INSTRUCTIONS_MAX)
-    schedule: dict[str, Any]
+    kind: str = "agent"
+    trigger: Optional[dict[str, Any]] = None
+    approval: str = "ask"
+    schedule: Optional[dict[str, Any]] = None
     notify: Optional[str] = None
 
 
 class RoutineUpdate(BaseModel):
     name: Optional[str] = Field(default=None, max_length=120)
     instructions: Optional[str] = Field(default=None, max_length=service.INSTRUCTIONS_MAX)
+    kind: Optional[str] = None
+    trigger: Optional[dict[str, Any]] = None
+    approval: Optional[str] = None
     schedule: Optional[dict[str, Any]] = None
     notify: Optional[str] = None
     active: Optional[bool] = None
 
 
-def _summary(run: AgentRoutineRun) -> RunSummary:
+def _duration_ms(run: AgentRoutineRun) -> Optional[int]:
+    if run.started_at is None or run.finished_at is None:
+        return None
+    start = service._aware(run.started_at)
+    end = service._aware(run.finished_at)
+    return max(0, int((end - start).total_seconds() * 1000))
+
+
+def _summary(run: AgentRoutineRun, proposal_count: int = 0) -> RunSummary:
     return RunSummary(
         id=run.id, status=run.status, trigger=run.trigger, report_title=run.report_title, error=run.error,
         reason=(run.data or {}).get("reason") if run.status == "failed" else None,
-        conversation_id=run.conversation_id, created_at=run.created_at, finished_at=run.finished_at,
+        conversation_id=run.conversation_id, created_at=run.created_at, started_at=run.started_at,
+        finished_at=run.finished_at, duration_ms=_duration_ms(run), proposal_count=proposal_count,
     )
+
+
+async def _run_proposals(
+    session: AsyncSession, workspace_id: uuid.UUID, run_id: uuid.UUID
+) -> list[dict[str, Any]]:
+    """Proposals a run left waiting, when the proposal store is available."""
+    from app.agents.services import proposal_service
+
+    helper = getattr(proposal_service, "inbox_items_for_run", None)
+    if helper is None:
+        return []
+    return list(await helper(session, workspace_id=workspace_id, run_id=run_id))
+
+
+def _trigger(routine: AgentRoutine) -> dict[str, Any]:
+    kind = routine.trigger_kind or "schedule"
+    if kind == "event":
+        return {"kind": "event", "event": (routine.trigger_config or {}).get("event")}
+    return {"kind": kind}
 
 
 def _can_manage(ctx: WorkspaceContext, routine: AgentRoutine) -> bool:
     return ctx.can_write and (routine.user_id == ctx.user_id or ctx.is_owner)
 
 
-def _read(ctx: WorkspaceContext, routine: AgentRoutine, last: Optional[AgentRoutineRun]) -> RoutineRead:
+def _read(
+    ctx: WorkspaceContext,
+    routine: AgentRoutine,
+    last: Optional[AgentRoutineRun],
+    proposal_count: int = 0,
+) -> RoutineRead:
     return RoutineRead(
         id=routine.id, agent_id=routine.agent_id, name=routine.name, instructions=routine.instructions,
+        kind=routine.kind or "agent", trigger=_trigger(routine), approval=routine.approval or "ask",
         schedule=routine.schedule, notify=routine.notify, active=routine.active,
         paused_reason=routine.paused_reason, next_run_at=routine.next_run_at, last_run_at=routine.last_run_at,
         created_by=routine.user_id, mine=routine.user_id == ctx.user_id,
-        can_manage=_can_manage(ctx, routine), last_run=_summary(last) if last else None,
+        can_manage=_can_manage(ctx, routine),
+        last_run=_summary(last, proposal_count) if last else None,
     )
 
 
@@ -139,7 +187,10 @@ async def list_routines(
 ) -> list[RoutineRead]:
     routines = await service.list_routines(session, ctx.workspace.id, agent_id)
     last = await service.last_runs(session, [r.id for r in routines])
-    return [_read(ctx, r, last.get(r.id)) for r in routines]
+    counts: dict[uuid.UUID, int] = {}
+    for routine_id, run in last.items():
+        counts[routine_id] = len(await _run_proposals(session, ctx.workspace.id, run.id))
+    return [_read(ctx, r, last.get(r.id), counts.get(r.id, 0)) for r in routines]
 
 
 @router.post(
@@ -154,7 +205,8 @@ async def create_routine(
     try:
         routine = await service.create(
             session, ctx.workspace.id, ctx.user_id, agent_id=body.agent_id, name=body.name,
-            instructions=body.instructions, schedule=body.schedule, notify=body.notify,
+            instructions=body.instructions, kind=body.kind, trigger=body.trigger,
+            approval=body.approval, schedule=body.schedule, notify=body.notify,
         )
     except service.RoutineError as exc:
         raise _refused(exc) from exc
@@ -170,7 +222,11 @@ async def get_run(
     run = await service.get_run(session, ctx.workspace.id, run_id)
     if run is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
-    return RunRead(**_summary(run).model_dump(), routine_id=run.routine_id, report=run.report)
+    proposals = await _run_proposals(session, ctx.workspace.id, run.id)
+    summary = _summary(run, proposal_count=len(proposals))
+    return RunRead(
+        **summary.model_dump(), routine_id=run.routine_id, report=run.report, proposals=proposals
+    )
 
 
 @router.patch("/{routine_id}", response_model=RoutineRead, dependencies=[Depends(refuse_on_managed_instance)])
@@ -182,7 +238,7 @@ async def update_routine(
 ) -> RoutineRead:
     routine = await _managed(session, ctx, routine_id)
     changes = body.model_dump(exclude_unset=True)
-    if any(k in changes for k in ("instructions", "schedule")):
+    if any(k in changes for k in ("instructions", "schedule", "trigger", "kind", "approval")):
         # Whoever decides what it does, and when, is who it acts as.
         routine.user_id = ctx.user_id
     try:
@@ -190,7 +246,10 @@ async def update_routine(
     except service.RoutineError as exc:
         raise _refused(exc) from exc
     last = (await service.last_runs(session, [routine.id])).get(routine.id)
-    return _read(ctx, routine, last)
+    count = 0
+    if last is not None:
+        count = len(await _run_proposals(session, ctx.workspace.id, last.id))
+    return _read(ctx, routine, last, count)
 
 
 @router.delete("/{routine_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -226,4 +285,9 @@ async def list_runs(
     routine = await service.get(session, ctx.workspace.id, routine_id)
     if routine is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Routine not found")
-    return [_summary(r) for r in await service.runs_of(session, routine)]
+    runs = await service.runs_of(session, routine)
+    out: list[RunSummary] = []
+    for run in runs:
+        proposals = await _run_proposals(session, ctx.workspace.id, run.id)
+        out.append(_summary(run, proposal_count=len(proposals)))
+    return out

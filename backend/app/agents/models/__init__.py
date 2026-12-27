@@ -4,6 +4,7 @@ from app.agents.models.conversation import AgentProposalResolution, Conversation
 from app.agents.models.knowledge import KnowledgeDoc, KnowledgeChunk
 from app.agents.models.mcp_server import AgentMcpServer
 from app.agents.models.memory import AgentMemory
+from app.agents.models.proposal import AgentProposal
 from app.agents.models.routine import AgentRoutine, AgentRoutineRun
 from app.agents.models.usage import LlmUsage
 
@@ -28,4 +29,5 @@ __all__ = [
     "AgentRoutine",
     "AgentRoutineRun",
     "AgentMemory",
+    "AgentProposal",
 ]

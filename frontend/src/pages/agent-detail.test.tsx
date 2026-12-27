@@ -96,6 +96,7 @@ const tool = (name: string, enabled = true): AgentToolHandle => ({
 
 const routine = (over: Partial<AgentRoutine> = {}): AgentRoutine => ({
   id: 'r1', agent_id: 'a1', name: 'Monthly review', instructions: 'Summarize the month.',
+  kind: 'agent', trigger: { kind: 'schedule' }, approval: 'ask',
   schedule: { frequency: 'monthly', day: 1, time: '09:00' }, notify: 'new', active: true, paused_reason: null,
   next_run_at: '2026-12-07T12:00:00Z', last_run_at: null, created_by: 'u1', mine: true, can_manage: true,
   last_run: null, ...over,
@@ -299,13 +300,15 @@ describe('Agent studio navigation and tabs', () => {
       last_run: {
         id: 'run1', status: 'reported', trigger: 'schedule', report_title: 'Monthly report',
         error: null, reason: null, conversation_id: 'c1',
-        created_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:01:00Z',
+        created_at: '2026-12-03T12:00:00Z', started_at: '2026-12-03T12:00:00Z',
+        finished_at: '2026-12-03T12:01:00Z', duration_ms: 60000, proposal_count: 0,
       },
     })])
     api.routines.run.mockResolvedValue({
       id: 'run1', routine_id: 'r1', status: 'reported', trigger: 'schedule', report_title: 'Monthly report',
       report: 'You saved **R$ 40** this month.', error: null, reason: null, conversation_id: 'c1',
-      created_at: '2026-12-03T12:00:00Z', finished_at: '2026-12-03T12:01:00Z',
+      created_at: '2026-12-03T12:00:00Z', started_at: '2026-12-03T12:00:00Z',
+      finished_at: '2026-12-03T12:01:00Z', duration_ms: 60000, proposal_count: 0, proposals: [],
     })
     const { user } = renderAt('/agents/a1?tab=routines&run=run1')
     const dialog = await screen.findByTestId('routine-report')

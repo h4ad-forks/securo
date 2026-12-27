@@ -106,6 +106,12 @@ if feature_flag("AGENTS_ENABLED"):
         "task": "app.agents.tasks.routines.fire_due_routines",
         "schedule": 60,
     }
+    # Event routines (budget crossed 80%, month closed): checked hourly,
+    # once per period per routine.
+    celery_app.conf.beat_schedule["check-agent-routine-events"] = {
+        "task": "app.agents.tasks.routines.check_event_triggers",
+        "schedule": 60 * 60,
+    }
     # Category fallback (ADR 0076): workspaces that picked an agent for what
     # the rules leave uncategorized. Each workspace runs in its own task, which
     # calls the model only when a new transaction is waiting.

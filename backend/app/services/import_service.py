@@ -2900,6 +2900,9 @@ async def import_transactions(
         recurring_detection_service.queue_detection(
             workspace_id, [account_id], "import", import_log_id
         )
+        from app.agents.services import routine_events
+
+        routine_events.queue_event(workspace_id, "transactions_arrived")
     return imported, skipped, excluded_count, import_log_id
 
 # Excel error tokens (#DIV/0!, #N/A, #VALUE!, #REF!, #NAME?, #NUM!, #NULL!, etc.)

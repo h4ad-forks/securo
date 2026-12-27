@@ -18,6 +18,7 @@ NotificationKind = Literal[
     "quota_excess",
     "account_closing",
     "agent_routine",
+    "agent_proposals",
     "recurring_detected",
 ]
 

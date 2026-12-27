@@ -1495,26 +1495,43 @@ async def propose_cancel_recurring_transaction(
     name="propose_create_routine",
     description=_PROPOSAL_PREFACE
     + (
-        "Build a preview for a routine: work YOU (this agent) will do on your own, on a "
-        "schedule, with no one watching, then report to the user (ADR 0070). Use it when "
-        "the user asks for something recurring ('every Monday check my budgets', 'each "
-        "morning look for uncategorized transactions', 'once a week search the web for "
-        "cheaper alternatives to my subscriptions'). `instructions` run later, alone: "
-        "write them so they make sense without this chat, say what to check, with what "
-        "goal, and when it is worth telling the user. `schedule` is structured, in the "
-        "workspace's timezone: {frequency: 'hourly', every: N} (1 to 24 hours), "
+        "Build a preview for a routine: work YOU (this agent) will do on your own, with no "
+        "one watching, then report to the user (ADR 0070). Use it when the user asks for "
+        "something recurring or event-driven ('every Monday check my budgets', 'when "
+        "transactions arrive categorize them', 'once a week search the web for cheaper "
+        "alternatives to my subscriptions'). `instructions` run later, alone: write them so "
+        "they make sense without this chat, say what to check, with what goal, and when it "
+        "is worth telling the user. `trigger` says why it runs: {kind: 'schedule'} (default, "
+        "with `schedule`), {kind: 'event', event: 'transactions_arrived'|'budget_80'|"
+        "'month_closed'} or {kind: 'manual'}. `schedule` is structured, in the workspace's "
+        "timezone: {frequency: 'hourly', every: N} (1 to 24 hours), "
         "{frequency: 'daily', time: 'HH:MM'}, {frequency: 'weekly', weekdays: ['mon'..'sun'] "
         "(e.g. ['fri'] for Fridays, ['mon','tue','wed','thu','fri'] for weekdays), time: 'HH:MM'}, "
         "{frequency: 'monthly', day: 1..31, time: 'HH:MM'} "
         "or {frequency: 'once', at: 'YYYY-MM-DDTHH:MM'}. Ask the user when the time is "
-        "unclear. `notify`: 'new' (report only when there is news; the default) or 'always' "
-        "(every run reports: reminders, summaries). A one-off defaults to 'always'."
+        "unclear. `kind`: 'agent' (default) or 'categorize_transactions' (the built-in "
+        "categorizer; `approval` is 'ask', 'repeat_merchants' or 'apply_all'). `notify`: "
+        "'new' (report only when there is news; the default) or 'always' (every run "
+        "reports: reminders, summaries). A one-off defaults to 'always'."
     ),
     parameters={
         "type": "object",
         "properties": {
             "name": {"type": "string", "minLength": 1, "maxLength": 120},
             "instructions": {"type": "string", "minLength": 1, "maxLength": 4000},
+            "kind": {"type": "string", "enum": ["agent", "categorize_transactions"]},
+            "trigger": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": ["schedule", "event", "manual"]},
+                    "event": {
+                        "type": "string",
+                        "enum": ["transactions_arrived", "budget_80", "month_closed"],
+                    },
+                },
+                "required": ["kind"],
+            },
+            "approval": {"type": "string", "enum": ["ask", "repeat_merchants", "apply_all"]},
             "schedule": {
                 "type": "object",
                 "properties": {
@@ -1533,7 +1550,7 @@ async def propose_cancel_recurring_transaction(
             "notify": {"type": "string", "enum": ["new", "always"]},
             "apply": _APPLY_FIELD,
         },
-        "required": ["name", "instructions", "schedule"],
+        "required": ["name", "instructions"],
         "additionalProperties": False,
     },
     is_proposal=True,
@@ -1545,7 +1562,10 @@ async def propose_create_routine(
     ctx: CallContext,
     name: str,
     instructions: str,
-    schedule: dict[str, Any],
+    schedule: dict[str, Any] | None = None,
+    trigger: dict[str, Any] | None = None,
+    kind: str = "agent",
+    approval: str = "ask",
     notify: str | None = None,
     apply: bool = False,
 ) -> dict[str, Any]:
@@ -1561,20 +1581,32 @@ async def propose_create_routine(
     ).key
     now = datetime.now(timezone.utc)
     try:
-        rule = routine_schedule.normalize(schedule, tz=tz_name, now=now)
-    except routine_schedule.ScheduleError as exc:
+        kind = routine_service.normalize_kind(kind)
+        approval = routine_service.normalize_approval(approval, kind)
+        trigger_kind, trigger_config, rule = routine_service.normalize_trigger(
+            trigger, schedule, tz=tz_name, now=now
+        )
+    except routine_service.RoutineError as exc:
         # Said back so the model can fix the fields, with the time it is.
         local = now.astimezone(workspace_timezone(tz_name)).strftime("%Y-%m-%d %H:%M")
         return {"error": f"{exc}. It is now {local} in {tz_name}."}
-    first = routine_schedule.next_run(rule, tz=tz_name, after=now)
+    first = routine_schedule.next_run(rule, tz=tz_name, after=now) if rule else None
+    shown_trigger = (
+        {"kind": "event", "event": trigger_config["event"]}
+        if trigger_kind == "event" and trigger_config
+        else {"kind": trigger_kind}
+    )
     preview = {
         "kind": "create_routine",
         "proposed": {
             "agent_id": str(ctx.agent_id) if ctx.agent_id else None,
             "name": name.strip(),
             "instructions": instructions.strip(),
+            "kind": kind,
+            "trigger": shown_trigger,
+            "approval": approval,
             "schedule": rule,
-            "notify": notify or ("always" if rule.get("frequency") == "once" else "new"),
+            "notify": notify or ("always" if rule and rule.get("frequency") == "once" else "new"),
             "timezone": tz_name,
             "first_run": first.isoformat() if first else None,
         },
@@ -1591,7 +1623,7 @@ async def propose_create_routine(
         try:
             routine = await routine_service.create(
                 session, ws_id, ctx.user_id, agent_id=ctx.agent_id, name=name, instructions=instructions,
-                schedule=rule, notify=notify,
+                kind=kind, trigger=shown_trigger, approval=approval, schedule=rule, notify=notify,
             )
         except routine_service.RoutineError as exc:
             return {**preview, "error": str(exc)}
@@ -1613,8 +1645,19 @@ async def _routine_target(session: AsyncSession, ctx: CallContext, routine_id: s
 
 
 def _routine_shown(routine: Any) -> dict[str, Any]:
+    trigger_kind = getattr(routine, "trigger_kind", None) or "schedule"
+    if trigger_kind == "event":
+        trigger: dict[str, Any] = {
+            "kind": "event",
+            "event": (getattr(routine, "trigger_config", None) or {}).get("event"),
+        }
+    else:
+        trigger = {"kind": trigger_kind}
     return {
         "id": str(routine.id), "name": routine.name, "instructions": routine.instructions,
+        "kind": getattr(routine, "kind", None) or "agent",
+        "trigger": trigger,
+        "approval": getattr(routine, "approval", None) or "ask",
         "schedule": routine.schedule, "notify": routine.notify, "active": routine.active,
     }
 
@@ -1624,9 +1667,10 @@ def _routine_shown(routine: Any) -> dict[str, Any]:
     description=_PROPOSAL_PREFACE
     + (
         "Build a preview for changing a routine (ADR 0070): pause it (active=false), switch it back "
-        "on, rename it, rewrite its instructions, change when it runs or when it reports. Find its "
-        "id with list_routines first. `schedule` takes the same shape as in propose_create_routine; "
-        "pass only what changes."
+        "on, rename it, rewrite its instructions, change when it runs, how it is triggered, its "
+        "approval policy or when it reports. Find its id with list_routines first. `schedule` takes "
+        "the same shape as in propose_create_routine; `trigger` is {kind: 'schedule'|'event'|"
+        "'manual', event: ...}; pass only what changes."
     ),
     parameters={
         "type": "object",
@@ -1634,6 +1678,19 @@ def _routine_shown(routine: Any) -> dict[str, Any]:
             "routine_id": {"type": "string", "format": "uuid"},
             "name": {"type": "string", "minLength": 1, "maxLength": 120},
             "instructions": {"type": "string", "minLength": 1, "maxLength": 4000},
+            "kind": {"type": "string", "enum": ["agent", "categorize_transactions"]},
+            "trigger": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": ["schedule", "event", "manual"]},
+                    "event": {
+                        "type": "string",
+                        "enum": ["transactions_arrived", "budget_80", "month_closed"],
+                    },
+                },
+                "required": ["kind"],
+            },
+            "approval": {"type": "string", "enum": ["ask", "repeat_merchants", "apply_all"]},
             "schedule": {"type": "object"},
             "notify": {"type": "string", "enum": ["new", "always"]},
             "active": {"type": "boolean"},
@@ -1652,6 +1709,9 @@ async def propose_update_routine(
     routine_id: str,
     name: str | None = None,
     instructions: str | None = None,
+    kind: str | None = None,
+    trigger: dict[str, Any] | None = None,
+    approval: str | None = None,
     schedule: dict[str, Any] | None = None,
     notify: str | None = None,
     active: bool | None = None,
@@ -1659,7 +1719,7 @@ async def propose_update_routine(
 ) -> dict[str, Any]:
     from datetime import datetime, timezone
 
-    from app.agents.services import routine_schedule, routine_service
+    from app.agents.services import routine_service
     from app.core.app_clock import workspace_timezone
     from app.models.workspace import Workspace
 
@@ -1675,16 +1735,39 @@ async def propose_update_routine(
         changes["notify"] = notify
     if active is not None:
         changes["active"] = active
-    if schedule is not None:
-        tz_name = workspace_timezone(
-            await session.scalar(select(Workspace.timezone).where(Workspace.id == ws_id))
-        ).key
-        now = datetime.now(timezone.utc)
-        try:
-            changes["schedule"] = routine_schedule.normalize(schedule, tz=tz_name, now=now)
-        except routine_schedule.ScheduleError as exc:
-            local = now.astimezone(workspace_timezone(tz_name)).strftime("%Y-%m-%d %H:%M")
-            return {"error": f"{exc}. It is now {local} in {tz_name}."}
+    effective_kind = routine.kind or "agent"
+    tz_name = workspace_timezone(
+        await session.scalar(select(Workspace.timezone).where(Workspace.id == ws_id))
+    ).key
+    now = datetime.now(timezone.utc)
+    try:
+        if kind is not None:
+            effective_kind = routine_service.normalize_kind(kind)
+            changes["kind"] = effective_kind
+        if approval is not None:
+            changes["approval"] = routine_service.normalize_approval(approval, effective_kind)
+        if trigger is not None:
+            base_schedule = schedule
+            if base_schedule is None and (routine.trigger_kind or "schedule") == "schedule":
+                base_schedule = routine.schedule
+            trigger_kind, trigger_config, rule = routine_service.normalize_trigger(
+                trigger, base_schedule, tz=tz_name, now=now
+            )
+            changes["trigger"] = (
+                {"kind": "event", "event": trigger_config["event"]}
+                if trigger_kind == "event" and trigger_config
+                else {"kind": trigger_kind}
+            )
+            if trigger_kind == "schedule" and rule is not None:
+                changes["schedule"] = rule
+        elif schedule is not None:
+            _, _, rule = routine_service.normalize_trigger(
+                {"kind": "schedule"}, schedule, tz=tz_name, now=now
+            )
+            changes["schedule"] = rule
+    except routine_service.RoutineError as exc:
+        local = now.astimezone(workspace_timezone(tz_name)).strftime("%Y-%m-%d %H:%M")
+        return {"error": f"{exc}. It is now {local} in {tz_name}."}
     if not changes:
         return {"error": "nothing to change"}
     preview = {
@@ -1696,7 +1779,7 @@ async def propose_update_routine(
     if _can_apply(ctx, apply):
         if routine.user_id != ctx.user_id and ctx.role not in ("owner", "manager"):
             return {**preview, "error": "only who set it up, or the owner, changes it"}
-        if "instructions" in changes or "schedule" in changes:
+        if any(key in changes for key in ("instructions", "schedule", "trigger", "kind", "approval")):
             routine.user_id = ctx.user_id
         try:
             await routine_service.update_routine(session, routine, **changes)

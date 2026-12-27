@@ -216,7 +216,7 @@ it('writes and links the kinds that count', async () => {
   expect(await screen.findByText('$1,000.00, due on 11/20/2026.')).toBeInTheDocument()
   for (const [text, path] of [
     ['Overdue reminders: 3', '/transactions?flagged=overdue'],
-    ['Matches to review: 2', '/rules?tab=queue'],
+    ['Matches to review: 2', '/inbox?source=rules'],
     ['Acme: invoice overdue', '/invoices/inv'],
   ]) {
     await user.click(screen.getByText(text))

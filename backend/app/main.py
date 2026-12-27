@@ -25,6 +25,7 @@ from app.api.password_reset import router as password_reset_router
 from app.api.passkeys import router as passkeys_router
 from app.api.forecast import router as forecast_router
 from app.api.import_transactions import router as import_router
+from app.api.inbox import router as inbox_router
 from app.api.onboarding import router as onboarding_router
 from app.api.info import router as info_router
 from app.api.recurring_transactions import router as recurring_router
@@ -427,6 +428,7 @@ app.include_router(backups_router)
 app.include_router(attachments_router)
 app.include_router(fiscal_router)
 app.include_router(notifications_router)
+app.include_router(inbox_router)
 app.include_router(payees_router)
 app.include_router(invoices_router)
 app.include_router(invoice_attachments_router)

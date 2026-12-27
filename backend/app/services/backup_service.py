@@ -379,6 +379,7 @@ EXCLUDED_WORKSPACE_TABLES: dict[str, str] = {
     "agents": "AI agent setup of the optional agents module, tied to its provider",
     "agent_conversations": "chat history with AI agents",
     "agent_proposal_resolutions": "proposal decisions of the optional agents module, tied to its conversations",
+    "agent_proposals": "pending proposals of the optional agents module, tied to its conversations and routines",
     "account_connection_links": "bank-connection feed links; bank connections are not backed up",
     "bank_connections": "provider secrets and bank sessions",
     "workspace_provider_credentials": "provider secrets an instance admin sets for the workspace",
