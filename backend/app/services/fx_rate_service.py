@@ -6,9 +6,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import NamedTuple, Optional
+from typing import Any, NamedTuple, Optional, cast
 
 from sqlalchemy import select, desc, func
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -21,6 +22,7 @@ from app.models.account import Account
 from app.models.fx_rate import FxRate
 from app.models.transaction import Transaction
 from app.models.user import User
+from app.providers.fx_history import BcbPtaxProvider, FxHistoryError
 from app.providers.openexchangerates import (
     FxProviderNotConfigured,
     FxProviderQuotaExceeded,
@@ -60,6 +62,12 @@ _held_rates: dict[date, tuple[dict[str, Decimal], str, datetime]] = {}
 
 _stored_only: ContextVar[bool] = ContextVar("fx_stored_rates_only", default=False)
 _caller_commits: ContextVar[bool] = ContextVar("fx_caller_commits", default=False)
+# A conversion that reads rates while a person waits must not reach a second
+# provider when the configured one is missing: it stays on the stored rate, as
+# #1678 decided, so editing a transaction never spends a BCB request.
+_ptax_fallback_suppressed: ContextVar[bool] = ContextVar(
+    "fx_ptax_fallback_suppressed", default=False
+)
 
 
 def _now() -> datetime:
@@ -196,9 +204,29 @@ def rates_in_callers_transaction() -> Generator[None]:
         _caller_commits.reset(token)
 
 
+@contextmanager
+def without_ptax_fallback() -> Generator[None]:
+    """Skip the free PTAX fallback for the sync inside the block.
+
+    The scheduled task, the manual refresh and the restamp let ``sync_rates``
+    fill a gap from BCB PTAX. A conversion on the request path does not: it
+    reads what is stored and reports the rate as stale, which is what #1678
+    chose and what keeps a transaction edit off the network.
+    """
+    token = _ptax_fallback_suppressed.set(True)
+    try:
+        yield
+    finally:
+        _ptax_fallback_suppressed.reset(token)
+
+
 def _code(currency: str) -> str:
     """A currency code as rates are stored: no spaces, upper case (#1474)."""
     return currency.strip().upper()
+
+#: How far back the free fallback reaches when it fills a gap. A week is enough
+#: to cover a provider outage, and BCB answers the whole window in one request.
+PTAX_FALLBACK_DAYS = 7
 
 
 async def sync_rates(
@@ -209,6 +237,11 @@ async def sync_rates(
     Only saves rates for currencies in `supported_currencies`.
     Idempotent — existing rates for the same date are updated.
     Returns the number of rates synced.
+
+    When the configured provider is missing or refuses the request, USD/BRL
+    falls back to BCB PTAX, which is official, free and needs no key. Without
+    that, an instance with no Open Exchange Rates plan stores nothing at all and
+    every date after the last row silently borrows it.
     """
     provider = OpenExchangeRatesProvider(await resolve_settings(session))
     requested_target = target_date or app_today()
@@ -218,15 +251,25 @@ async def sync_rates(
     target = min(requested_target, app_today())
     supported = {_code(c) for c in get_settings().supported_currencies.split(",") if c.strip()}
 
+    try:
+        if _caller_commits.get():
+            rates, source = await _held_or_fetched(provider, target)
+        else:
+            rates = await _fetch(provider, target)
+            source = provider.name
+    except ValueError:
+        if _ptax_fallback_suppressed.get():
+            raise
+        logger.info("FX provider unavailable, falling back to PTAX for %s", target)
+        return await _sync_from_ptax(session, target, supported)
+
     if _caller_commits.get():
-        rates, source = await _held_or_fetched(provider, target)
         # The caller's commit stores the rates; a failed upsert only undoes
         # its savepoint, not the caller's rows.
         async with session.begin_nested():
             count = await _upsert_rates(session, rates, target, supported, source)
     else:
-        rates = await _fetch(provider, target)
-        count = await _upsert_rates(session, rates, target, supported, provider.name)
+        count = await _upsert_rates(session, rates, target, supported, source)
         await session.commit()
     logger.info("Synced %d FX rates for %s", count, target)
     return count
@@ -329,6 +372,53 @@ async def fetch_rates(session: AsyncSession, target_date: date) -> dict[str, Dec
     return await _fetch(provider, min(target_date, app_today()))
 
 
+async def _sync_from_ptax(
+    session: AsyncSession, target: date, supported: set[str]
+) -> int:
+    """Fill USD/BRL rows from BCB PTAX over a short window ending at ``target``.
+
+    PTAX prices one rate per business day, so this writes one row per
+    publication date instead of copying the latest value onto ``target``. A day
+    the central bank has not priced stays absent on purpose: the reader fills
+    forward and reports the rate as stale, which is honest, where a row stamped
+    with an older rate would not be. Rows that already exist are kept.
+    """
+    if "BRL" not in supported:
+        return 0
+
+    provider = BcbPtaxProvider()
+    start = target - timedelta(days=PTAX_FALLBACK_DAYS)
+    try:
+        history = await provider.fetch_currency_history("BRL", start, target)
+    except FxHistoryError:
+        logger.warning("PTAX fallback failed for %s..%s", start, target, exc_info=True)
+        return 0
+    if not history:
+        return 0
+
+    count = 0
+    for day, rate in sorted(history.items()):
+        stmt = (
+            pg_insert(FxRate)
+            .values(
+                base_currency="USD",
+                quote_currency="BRL",
+                date=day,
+                rate=rate,
+                source=provider.name,
+            )
+            .on_conflict_do_nothing()
+        )
+        result = await session.execute(stmt)
+        # `execute` is typed as returning `Result`, which has no `rowcount`.
+        # This insert runs through the cursor, so the count is there.
+        count += cast(CursorResult[Any], result).rowcount or 0
+
+    await session.commit()
+    logger.info("PTAX fallback stored %d FX rates up to %s", count, target)
+    return count
+
+
 async def _resolve_rate(
     session: AsyncSession,
     from_currency: str,
@@ -372,7 +462,8 @@ async def _resolve_rate(
         and await _may_fetch(session, target, (from_currency, to_currency))
     ):
         try:
-            synced = await sync_rates(session, target)
+            with without_ptax_fallback():
+                synced = await sync_rates(session, target)
             _failed_dates.pop(target, None)
             if synced > 0:
                 logger.info("On-demand sync fetched %d rates for %s", synced, target)

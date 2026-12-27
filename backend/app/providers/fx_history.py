@@ -77,6 +77,11 @@ class BcbPtaxProvider(FxHistoryProvider):
             else:
                 async with httpx.AsyncClient(timeout=60) as client:
                     response = await client.get(self.BRL_SERIES_URL, params=params)
+            if response.status_code == 304:
+                # BCB answers 304 with an empty body for a range whose last day
+                # has no published rate yet, which is every range ending today
+                # before PTAX goes out. It means "nothing new", not a failure.
+                return {}
             response.raise_for_status()
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:

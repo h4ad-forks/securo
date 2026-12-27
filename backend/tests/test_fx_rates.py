@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.account import Account
@@ -46,6 +47,10 @@ def _with_real_provider_unconfigured():
         )
     )
     return stack
+async def _forget_rates(session: AsyncSession, on: list[date]) -> None:
+    """Drop the rows a fallback test committed: the test database is shared."""
+    await session.execute(delete(FxRate).where(FxRate.date.in_(on)))
+    await session.commit()
 
 
 async def _insert_rate(
@@ -1151,6 +1156,117 @@ class TestSyncRates:
         with _with_real_provider_unconfigured():
             with pytest.raises(FxProviderNotConfigured):
                 await fetch_rates(AsyncMock(), date.today())
+    async def test_sync_rates_falls_back_to_ptax(self, session: AsyncSession):
+        """No provider key, no problem: BRL has an official free source.
+
+        The fallback writes one row per published business day, not the latest
+        value copied onto today, so a day PTAX has not priced stays absent.
+        """
+        from app.core.app_clock import app_today
+        from app.services.fx_rate_service import sync_rates
+
+        today = app_today()
+        history = {
+            today - timedelta(days=4): Decimal("5.50"),
+            today - timedelta(days=3): Decimal("5.55"),
+        }
+
+        class FakePtax:
+            name = "bcb-ptax"
+
+            async def fetch_currency_history(self, currency, start, end):
+                assert currency == "BRL"
+                return history
+
+        mock_provider = MagicMock()
+        mock_provider.name = "test_provider"
+        mock_provider.fetch_latest = AsyncMock(side_effect=ValueError("not configured"))
+
+        with patch(
+            "app.services.fx_rate_service.OpenExchangeRatesProvider",
+            return_value=mock_provider,
+        ), patch("app.services.fx_rate_service.BcbPtaxProvider", return_value=FakePtax()):
+            count = await sync_rates(session, today)
+
+        assert count == 2
+        rows = (
+            await session.execute(
+                select(FxRate).where(
+                    FxRate.quote_currency == "BRL", FxRate.date.in_(history)
+                )
+            )
+        ).scalars().all()
+        assert {row.date: row.rate for row in rows} == history
+        assert {row.source for row in rows} == {"bcb-ptax"}
+        assert today not in {row.date for row in rows}
+        await _forget_rates(session, list(history))
+
+    @pytest.mark.asyncio
+    async def test_ptax_fallback_keeps_a_row_the_live_sync_wrote(
+        self, session: AsyncSession
+    ):
+        from app.core.app_clock import app_today
+        from app.services.fx_rate_service import sync_rates
+
+        today = app_today()
+        # Dates no other test touches: the test database is shared and
+        # committed rows survive between tests.
+        kept_day = today - timedelta(days=40)
+        new_day = today - timedelta(days=41)
+        await _insert_rate(session, "BRL", Decimal("5.10"), kept_day)
+
+        class FakePtax:
+            name = "bcb-ptax"
+
+            async def fetch_currency_history(self, currency, start, end):
+                return {kept_day: Decimal("5.50"), new_day: Decimal("5.55")}
+
+        mock_provider = MagicMock()
+        mock_provider.name = "test_provider"
+        mock_provider.fetch_latest = AsyncMock(side_effect=ValueError("not configured"))
+
+        with patch(
+            "app.services.fx_rate_service.OpenExchangeRatesProvider",
+            return_value=mock_provider,
+        ), patch("app.services.fx_rate_service.BcbPtaxProvider", return_value=FakePtax()):
+            count = await sync_rates(session, today)
+
+        assert count == 1
+        kept = (
+            await session.execute(select(FxRate).where(FxRate.date == kept_day))
+        ).scalars().all()
+        assert [(row.rate, row.source) for row in kept] == [(Decimal("5.10"), "test")]
+        added = (
+            await session.execute(select(FxRate).where(FxRate.date == new_day))
+        ).scalars().all()
+        assert [(row.rate, row.source) for row in added] == [
+            (Decimal("5.55"), "bcb-ptax")
+        ]
+        await _forget_rates(session, [kept_day, new_day])
+
+    @pytest.mark.asyncio
+    async def test_ptax_fallback_skips_a_currency_it_cannot_price(self):
+        """PTAX only publishes USD/BRL, so without BRL there is nothing to do."""
+        from app.core.app_clock import app_today
+        from app.core.config import get_settings
+        from app.services.fx_rate_service import sync_rates
+
+        mock_provider = MagicMock()
+        mock_provider.name = "test_provider"
+        mock_provider.fetch_latest = AsyncMock(side_effect=ValueError("not configured"))
+        ptax = MagicMock()
+        ptax.fetch_currency_history = AsyncMock()
+        mock_session = AsyncMock()
+
+        with patch(
+            "app.services.fx_rate_service.OpenExchangeRatesProvider",
+            return_value=mock_provider,
+        ), patch("app.services.fx_rate_service.BcbPtaxProvider", return_value=ptax), \
+             patch.object(get_settings(), "supported_currencies", "USD,EUR"):
+            count = await sync_rates(mock_session, app_today())
+
+        assert count == 0
+        ptax.fetch_currency_history.assert_not_awaited()
 
 
 # ═══════════════════════════════════════════════════════════════════════════
