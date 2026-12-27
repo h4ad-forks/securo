@@ -182,17 +182,10 @@ export function AppLayout() {
     refresh: refreshWorkspaces,
     canWrite,
   } = useWorkspace()
-  // The chat is offered only to members who can write. Sending a message
-  // reaches a tool set that persists — `propose_create_transaction` and its
-  // siblings — so the backend refuses it for a read-only role. Showing the
-  // panel anyway would put a raw `403: {"detail":"Read-only role"}` in front
-  // of the user, which is what happened before this guard.
-  //
-  // This costs a viewer the ability to *ask* questions, which is a real use
-  // case. Restoring it means making the agent's tools role-aware so a
-  // read-only session only exposes the reading ones; then this becomes
-  // `agentsEnabled` again.
-  const chatAvailable = agentsEnabled && canWrite
+  // Viewers can ask questions too: the backend gives their chat a read-only
+  // tool set, while the UI hides the write controls (proposals, memory undo,
+  // thread rename and delete, title generation).
+  const chatAvailable = agentsEnabled
   const activeRuns = useActiveRuns(chatAvailable)
   const unreadAnswers = useUnreadAnswers(chatAvailable)
   const openRun = (run: AgentRunNow) => {

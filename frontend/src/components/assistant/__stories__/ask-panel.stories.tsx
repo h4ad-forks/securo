@@ -200,8 +200,10 @@ function diningMessages(): AgentMessage[] {
     message({
       role: 'assistant',
       content:
-        'You spent **R$ 842,30** on dining out in November across 14 purchases. That is **R$ 128,40 more** than October.\n\n- **Café Lumen** was the biggest payee at **R$ 312,40** across 9 visits.\n- **Restaurante Vila** came to **R$ 218,00**.',
+        "You spent **R$ 842,30** on dining out in November across 14 purchases. That is **R$ 128,40 more** than October, an 18% increase driven mostly by the last week of the month.\n\n```securo-stats\n{\"items\":[{\"label\":\"November total\",\"value\":\"R$ 842,30\",\"note\":\"14 purchases\"},{\"label\":\"Versus October\",\"value\":\"+ R$ 128,40\",\"note\":\"↑ 18% higher\",\"tone\":\"up\"},{\"label\":\"Biggest payee\",\"value\":\"Café Lumen\",\"note\":\"R$ 312,40 · 9 visits\"}]}\n```\n\n```securo-bars\n{\"title\":\"Where it went\",\"aria_label\":\"Dining out spending by payee in November\",\"currency\":\"BRL\",\"data\":[{\"name\":\"Café Lumen\",\"value\":312.4},{\"name\":\"Restaurante Vila\",\"value\":218},{\"name\":\"Padaria Aurora\",\"value\":146},{\"name\":\"Mercado Horizonte\",\"value\":92.5},{\"name\":\"Other\",\"value\":73.4}]}\n```\n\n```securo-source\nFrom 14 transactions in Dining · 1–30 Nov 2026\n```",
       created_at: at(12),
+      input_tokens: 1842,
+      output_tokens: 286,
     }),
   ]
 }

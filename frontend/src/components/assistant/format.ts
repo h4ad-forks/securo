@@ -135,8 +135,13 @@ export function agentProviderLabel(
   return agent.provider || null
 }
 
-/** Whole seconds a finished assistant turn took, from the question to its last message. */
+/** Whole seconds a finished assistant turn took, from the persisted turn
+ *  timing when the server stored it, else from the question to its last message. */
 export function turnDurationSeconds(question: AgentMessage | undefined, messages: AgentMessage[]): number | null {
+  const persisted = question?.turn_duration_ms
+  if (typeof persisted === 'number' && Number.isFinite(persisted)) {
+    return Math.max(0, Math.round(persisted / 1000))
+  }
   if (messages.length === 0) return null
   const first = question?.created_at ?? messages[0].created_at
   const last = messages[messages.length - 1].created_at

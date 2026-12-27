@@ -118,6 +118,22 @@ describe('ContextCard', () => {
     expect(screen.getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/agents/agent-finance?tab=profile')
   })
 
+  it('shows the persisted page context label, or None when the thread has none', () => {
+    const labelled = renderCard({ pageContextLabel: 'Transactions · Dec 2026' })
+    expect(screen.getByTestId('context-page-context')).toHaveTextContent('Transactions · Dec 2026')
+    labelled.unmount()
+
+    renderCard({ pageContextLabel: null })
+    expect(screen.getByTestId('context-page-context')).toHaveTextContent('None')
+  })
+
+  it('adds a quiet read-only note for a viewer', () => {
+    renderCard({ readOnly: true })
+    expect(screen.getByTestId('context-read-only')).toHaveTextContent(
+      'Read only: the assistant can answer questions but cannot change your data.',
+    )
+  })
+
   it('shows current work while a run is going', () => {
     const activeRun: AgentRunNow = {
       run_id: 'run-1',

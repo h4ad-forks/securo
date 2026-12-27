@@ -16,6 +16,7 @@ vi.mock('@/components/agents/proposal-card', () => ({
     showRaw,
     onResolved,
     onAskAgain,
+    readOnly,
   }: {
     toolCallId: string
     data: { kind?: string }
@@ -23,12 +24,14 @@ vi.mock('@/components/agents/proposal-card', () => ({
     showRaw?: boolean
     onResolved?: (status: 'applied' | 'dismissed', ref?: string) => void
     onAskAgain?: (prompt: string) => void
+    readOnly?: boolean
   }) => (
     <div
       data-testid="proposal-card"
       data-tool-call-id={toolCallId}
       data-conversation={conversationId ?? ''}
       data-show-raw={String(showRaw)}
+      data-read-only={String(readOnly)}
     >
       <span>{data.kind}</span>
       <button type="button" onClick={() => onResolved?.('applied', 'ref-1')}>
@@ -115,6 +118,7 @@ function setupHistory(overrides: Partial<Parameters<typeof ThreadTimeline>[0]> =
     agent,
     conversationId: 'conv-1',
     history: [],
+    locale: 'en-US',
     ...overrides,
   }
   return { ...renderWithProviders(<ThreadTimeline {...props} />), props }
@@ -208,6 +212,197 @@ describe('ThreadTimeline', () => {
     expect(onResolved).toHaveBeenCalledWith('applied', 'ref-1')
     fireEvent.click(within(card).getByRole('button', { name: 'ask again' }))
     expect(onAskAgain).toHaveBeenCalledWith('Ask for a different amount')
+  })
+
+  it('passes readOnly through to proposal cards', () => {
+    seq = 0
+    setupHistory({
+      readOnly: true,
+      history: [
+        message({ role: 'user', content: 'Set a dining budget.', created_at: t0 }),
+        message({
+          role: 'assistant',
+          content: 'I can set that up.',
+          created_at: t0,
+          tool_calls: [{ id: 'call-budget', name: 'securo__propose_create_budget', arguments: {} }],
+        }),
+        message({
+          role: 'tool',
+          created_at: at(7),
+          tool_result: {
+            tool_call_id: 'call-budget',
+            name: 'securo__propose_create_budget',
+            ok: true,
+            data: { kind: 'create_budget', proposed: { category_name: 'Dining', amount: 900, currency: 'BRL' } },
+          },
+        }),
+      ],
+    })
+    expect(screen.getByTestId('proposal-card')).toHaveAttribute('data-read-only', 'true')
+  })
+
+  it('uses the persisted turn duration even when timestamps are equal', () => {
+    const history = historyWithWork().map((item) => ({ ...item, created_at: t0 }))
+    history[0] = { ...history[0], turn_duration_ms: 45_000 }
+    setupHistory({ history })
+    expect(screen.getByRole('button', { name: 'Worked for 45s, 3 steps' })).toBeInTheDocument()
+  })
+
+  it('reopens a persisted stopped turn with its fold, partial prose and quiet body', () => {
+    seq = 0
+    setupHistory({
+      history: [
+        message({
+          role: 'user',
+          content: 'Where did my money go?',
+          created_at: t0,
+          turn_duration_ms: 12_300,
+          turn_stopped: true,
+        }),
+        message({
+          role: 'assistant',
+          content: 'Here is what I found so far.',
+          created_at: t0,
+          tool_calls: [{ id: 'call-1', name: 'securo__list_transactions', arguments: {} }],
+        }),
+        message({
+          role: 'tool',
+          created_at: t0,
+          tool_result: { tool_call_id: 'call-1', name: 'securo__list_transactions', ok: true, data: {} },
+        }),
+      ],
+    })
+    expect(screen.getByText('Stopped after 0:12')).toBeInTheDocument()
+    expect(screen.getByText('Here is what I found so far.')).toBeInTheDocument()
+    expect(screen.getByText(/Stopped before the summary was ready/)).toBeInTheDocument()
+    expect(screen.queryByText(/Worked for/)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('copy-answer')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('stopped-turn')).toHaveLength(1)
+  })
+
+  it('renders a persisted stopped turn with no assistant text as stopped, not empty completed work', () => {
+    seq = 0
+    setupHistory({
+      history: [
+        message({
+          role: 'user',
+          content: 'Where did my money go?',
+          created_at: t0,
+          turn_duration_ms: 12_000,
+          turn_stopped: true,
+        }),
+      ],
+    })
+    expect(screen.getByText('Stopped after 0:12')).toBeInTheDocument()
+    expect(screen.getByText(/Stopped before the summary was ready/)).toBeInTheDocument()
+    expect(screen.queryByTestId('assistant-turn')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Worked/)).not.toBeInTheDocument()
+  })
+
+  it('falls back to timestamps when persisted turn fields are null', () => {
+    const history = historyWithWork()
+    history[0] = { ...history[0], turn_duration_ms: null, turn_stopped: null }
+    setupHistory({ history })
+    expect(screen.getByText('Worked for 12s')).toBeInTheDocument()
+    expect(screen.queryByTestId('stopped-turn')).not.toBeInTheDocument()
+  })
+
+  it('shows localized token usage for a completed turn with its styled hint', async () => {
+    seq = 0
+    const { user } = setupHistory({
+      history: [
+        message({ role: 'user', content: 'How much did I spend?', created_at: t0 }),
+        message({
+          role: 'assistant',
+          content: 'You spent **R$ 842,30**.',
+          created_at: t0,
+          input_tokens: 1234,
+          output_tokens: 312,
+        }),
+      ],
+    })
+    const usage = screen.getByTestId('turn-token-usage')
+    expect(usage).toHaveTextContent('1,234 in · 312 out')
+    await user.hover(usage)
+    expect(
+      await screen.findByText('Tokens used by this answer: 1,234 input and 312 output.'),
+    ).toBeInTheDocument()
+  })
+
+  it('sums token counts across the assistant messages of one turn', () => {
+    seq = 0
+    setupHistory({
+      history: [
+        message({ role: 'user', content: 'Compare the months.', created_at: t0 }),
+        message({
+          role: 'assistant',
+          content: 'Checking October.',
+          created_at: t0,
+          input_tokens: 1000,
+          output_tokens: 100,
+        }),
+        message({
+          role: 'assistant',
+          content: 'Here is the comparison.',
+          created_at: at(5),
+          input_tokens: 500,
+          output_tokens: 250,
+        }),
+      ],
+    })
+    expect(screen.getByTestId('turn-token-usage')).toHaveTextContent('1,500 in · 350 out')
+  })
+
+  it('shows the token side that exists when only one count is present', async () => {
+    seq = 0
+    const inputOnly = setupHistory({
+      history: [
+        message({ role: 'user', content: 'Only input?', created_at: t0 }),
+        message({ role: 'assistant', content: 'Answer.', created_at: t0, input_tokens: 1200 }),
+      ],
+    })
+    const usage = screen.getByTestId('turn-token-usage')
+    expect(usage).toHaveTextContent('1,200 in')
+    await inputOnly.user.hover(usage)
+    expect(
+      await screen.findByText('Tokens used by this answer: 1,200 input.'),
+    ).toBeInTheDocument()
+    inputOnly.unmount()
+
+    seq = 0
+    setupHistory({
+      history: [
+        message({ role: 'user', content: 'Only output?', created_at: t0 }),
+        message({ role: 'assistant', content: 'Answer.', created_at: t0, output_tokens: 300 }),
+      ],
+    })
+    expect(screen.getByTestId('turn-token-usage')).toHaveTextContent('300 out')
+  })
+
+  it('hides the token hint when the turn has no token counts', () => {
+    setupHistory({ history: historyWithWork() })
+    expect(screen.queryByTestId('turn-token-usage')).not.toBeInTheDocument()
+  })
+
+  it('keeps the token hint beside Copy answer in the turn actions row', () => {
+    seq = 0
+    setupHistory({
+      history: [
+        message({ role: 'user', content: 'How much did I spend?', created_at: t0 }),
+        message({
+          role: 'assistant',
+          content: 'You spent **R$ 842,30**.',
+          created_at: t0,
+          input_tokens: 1234,
+          output_tokens: 312,
+        }),
+      ],
+    })
+    const actions = screen.getByTestId('turn-actions')
+    expect(actions).toHaveClass('flex', 'items-center')
+    const copy = within(actions).getByTestId('copy-answer')
+    const usage = within(actions).getByTestId('turn-token-usage')
+    expect(copy.compareDocumentPosition(usage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows live work with elapsed time, done and current steps, Stop and the answer skeleton', () => {

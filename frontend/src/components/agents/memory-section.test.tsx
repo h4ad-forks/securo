@@ -187,6 +187,20 @@ describe('MemoryReceipt', () => {
     expect(screen.getByTestId('memory-receipt')).toHaveTextContent(/Memory is full/)
   })
 
+  it('keeps the receipt but hides Undo for a reader', () => {
+    renderWithProviders(
+      <MemoryReceipt
+        agentId="a1"
+        readOnly
+        changes={[{ op: 'add', scope: 'person', id: 'n1', content: 'Paid on the 5th' }]}
+      />,
+    )
+    const receipt = screen.getByTestId('memory-receipt')
+    expect(receipt).toHaveTextContent('Remembered: Paid on the 5th')
+    expect(within(receipt).queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(memory.remove).not.toHaveBeenCalled()
+  })
+
   it('treats an entry already gone as undone', async () => {
     memory.remove.mockRejectedValue({ response: { status: 404 } })
     renderWithProviders(

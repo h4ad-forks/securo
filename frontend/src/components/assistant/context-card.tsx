@@ -179,9 +179,11 @@ export interface ContextCardProps {
   providerLabel?: string | null
   modelLabel?: string | null
   startedAt?: string | null
-  lastAnswer?: { seconds: number | null; steps: number } | null
+  lastAnswer?: { seconds: number | null; steps: number; stopped?: boolean } | null
   status?: { tone: StatusTone; label: string } | null
   activeRun?: AgentRunNow | null
+  pageContextLabel?: string | null
+  readOnly?: boolean
   activeStepLabel?: string | null
   activeStepsDone?: number
   activeStepsTotal?: number
@@ -215,6 +217,8 @@ export function ContextCard({
   lastAnswer,
   status,
   activeRun,
+  pageContextLabel,
+  readOnly = false,
   activeStepLabel,
   activeStepsDone = 0,
   activeStepsTotal = 0,
@@ -309,6 +313,16 @@ export function ContextCard({
           right={<ChevronRight className="size-3.5" aria-hidden="true" />}
           testId="context-agent-settings"
         />
+        {readOnly ? (
+          <p
+            className="px-1.5 pt-1 text-[11.5px] leading-snug text-muted-foreground"
+            data-testid="context-read-only"
+          >
+            {t('agents.workspace.readOnly.note', {
+              defaultValue: 'Read only: the assistant can answer questions but cannot change your data.',
+            })}
+          </p>
+        ) : null}
       </ContextSection>
 
       {pendingProposal ? (
@@ -566,7 +580,12 @@ export function ContextCard({
                 <ContextRow
                   icon={<Layers />}
                   label={t('agents.workspace.context.pageContext', { defaultValue: 'Page context' })}
-                  right={t('agents.workspace.context.none', { defaultValue: 'None' })}
+                  right={
+                    pageContextLabel?.trim()
+                      ? pageContextLabel.trim()
+                      : t('agents.workspace.context.none', { defaultValue: 'None' })
+                  }
+                  testId="context-page-context"
                 />
               </>
             )}

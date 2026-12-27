@@ -1393,6 +1393,61 @@ describe('ProposalCard lifecycle', () => {
     expect(screen.queryByText(/reject/i)).not.toBeInTheDocument()
   })
 
+  it('shows a pending proposal to a reader with a view-only note and no decisions', async () => {
+    listProposals.mockResolvedValue([])
+    renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" readOnly />,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Create budget' })).toBeInTheDocument()
+    expect(screen.getByText('Waiting for you')).toBeInTheDocument()
+    expect(screen.getByText(/Dining: .*900\.00.*December 2026/)).toBeInTheDocument()
+    expect(screen.getByTestId('proposal-read-only')).toHaveTextContent(
+      'View only. Ask an editor to apply or dismiss this proposal.',
+    )
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+    expect(markAppliedProposal).not.toHaveBeenCalled()
+    expect(dismissProposal).not.toHaveBeenCalled()
+  })
+
+  it('shows applied and dismissed rows compact for a reader', async () => {
+    listProposals.mockResolvedValue([
+      {
+        tool_call_id: 'call-budget',
+        status: 'applied',
+        created_ref: 'budget-1',
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      },
+    ])
+    const applied = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" readOnly />,
+    )
+    expect(await applied.findByText(appliedText())).toBeInTheDocument()
+    expect(screen.getByText('Budget created')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+    applied.unmount()
+
+    listProposals.mockResolvedValue([
+      {
+        tool_call_id: 'call-budget',
+        status: 'dismissed',
+        created_ref: null,
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      },
+    ])
+    renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" readOnly />,
+    )
+    expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+    expect(screen.getByText(t('agents.proposal.dismissedDetail', { defaultValue: 'No changes made' }))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+  })
+
   it('does not show the pending decisions while the server resolution is still loading', async () => {
     let resolveList!: (items: never[]) => void
     listProposals.mockImplementation(

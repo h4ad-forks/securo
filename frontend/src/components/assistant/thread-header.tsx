@@ -58,6 +58,7 @@ export function ThreadHeader({
   onToggleContext,
   onRename,
   onDelete,
+  readOnly = false,
 }: {
   agent: Agent | null
   title: string
@@ -70,6 +71,7 @@ export function ThreadHeader({
   onToggleContext: () => void
   onRename?: () => void
   onDelete?: () => void
+  readOnly?: boolean
 }) {
   const { t } = useTranslation()
   const agentName = agent ? agentLabel(agent, t) : ''
@@ -105,6 +107,11 @@ export function ThreadHeader({
         </b>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
+        {readOnly ? (
+          <StatusChip tone="neutral" dot className="me-1" data-testid="read-only-chip">
+            {t('agents.workspace.readOnly.badge', { defaultValue: 'Read only' })}
+          </StatusChip>
+        ) : null}
         {status ? (
           <StatusChip
             tone={status.tone}

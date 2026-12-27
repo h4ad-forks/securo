@@ -58,6 +58,8 @@ interface Props {
   onResolved?: (status: 'applied' | 'dismissed', createdRef?: string) => void
   /** When given, a dismissed proposal offers a quiet follow-up prompt. */
   onAskAgain?: (prompt: string) => void
+  /** A viewer sees the proposal and its state without the write controls. */
+  readOnly?: boolean
 }
 
 type ResolutionStatus = 'applied' | 'dismissed'
@@ -384,6 +386,7 @@ export function ProposalCard({
   showRaw = true,
   onResolved,
   onAskAgain,
+  readOnly = false,
 }: Props) {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
@@ -805,52 +808,63 @@ export function ProposalCard({
         )}
 
         {!isStale && (
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
-            {kind === 'create_budget' && (
-              <span className="me-auto text-[11.5px] text-muted-foreground">
-                {t('agents.proposal.createBudget.note', {
-                  defaultValue: 'You can edit or remove it later in Budgets.',
-                })}
-              </span>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => dismiss.mutate()}
-              disabled={apply.isPending || dismiss.isPending}
-              aria-busy={dismiss.isPending || undefined}
+          readOnly ? (
+            <p
+              className="px-1 pt-0.5 text-[11.5px] leading-snug text-muted-foreground"
+              data-testid="proposal-read-only"
             >
-              {dismiss.isPending ? (
-                <>
+              {t('agents.proposal.readOnlyNotice', {
+                defaultValue: 'View only. Ask an editor to apply or dismiss this proposal.',
+              })}
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+              {kind === 'create_budget' && (
+                <span className="me-auto text-[11.5px] text-muted-foreground">
+                  {t('agents.proposal.createBudget.note', {
+                    defaultValue: 'You can edit or remove it later in Budgets.',
+                  })}
+                </span>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => dismiss.mutate()}
+                disabled={apply.isPending || dismiss.isPending}
+                aria-busy={dismiss.isPending || undefined}
+              >
+                {dismiss.isPending ? (
+                  <>
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                      aria-hidden
+                    />
+                    {t('agents.proposal.dismissing', { defaultValue: 'Dismissing…' })}
+                  </>
+                ) : (
+                  t('agents.proposal.dismiss', { defaultValue: 'Dismiss' })
+                )}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => apply.mutate()}
+                disabled={apply.isPending || dismiss.isPending}
+                aria-busy={apply.isPending || undefined}
+              >
+                {apply.isPending ? (
                   <Loader2
                     className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                     aria-hidden
                   />
-                  {t('agents.proposal.dismissing', { defaultValue: 'Dismissing…' })}
-                </>
-              ) : (
-                t('agents.proposal.dismiss', { defaultValue: 'Dismiss' })
-              )}
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => apply.mutate()}
-              disabled={apply.isPending || dismiss.isPending}
-              aria-busy={apply.isPending || undefined}
-            >
-              {apply.isPending ? (
-                <Loader2
-                  className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
-                  aria-hidden
-                />
-              ) : (
-                <Check className="h-3.5 w-3.5" aria-hidden />
-              )}
-              {apply.isPending
-                ? t('agents.proposal.applying', { defaultValue: 'Applying…' })
-                : t('agents.proposal.applyChange', { defaultValue: 'Apply change' })}
-            </Button>
-          </div>
+                ) : (
+                  <Check className="h-3.5 w-3.5" aria-hidden />
+                )}
+                {apply.isPending
+                  ? t('agents.proposal.applying', { defaultValue: 'Applying…' })
+                  : t('agents.proposal.applyChange', { defaultValue: 'Apply change' })}
+              </Button>
+            </div>
+          )
         )}
       </div>
 

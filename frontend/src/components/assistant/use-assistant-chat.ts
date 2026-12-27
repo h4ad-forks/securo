@@ -65,6 +65,8 @@ export interface UseAssistantChatOptions {
   onConversationMissing?: (id: string) => void
   getPageContext?: () => Record<string, unknown> | null
   onOpenPage?: (url: string) => void
+  /** A viewer can send and stop runs, but the server keeps title generation write-only. */
+  readOnly?: boolean
 }
 
 /**
@@ -80,6 +82,7 @@ export function useAssistantChat({
   onConversationMissing,
   getPageContext,
   onOpenPage,
+  readOnly = false,
 }: UseAssistantChatOptions) {
   const { t } = useTranslation()
   const qc = useQueryClient()
@@ -368,7 +371,7 @@ export function useAssistantChat({
       setDraft(null)
       if (turn.error && !turn.cancelled) setLastError(turn.error)
     }
-    if (!turn.error && !turn.cancelled && startedFresh && turn.convId) {
+    if (!readOnly && !turn.error && !turn.cancelled && startedFresh && turn.convId) {
       agents.conversations
         .generateTitle(turn.convId)
         .then(() => qc.invalidateQueries({ queryKey: ['agent-conversations'] }))

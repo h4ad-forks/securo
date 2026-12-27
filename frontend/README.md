@@ -34,6 +34,8 @@ The agent and assistant stories are under `src/components/assistant/__stories__/
   sheet.
 - `src/components/agents/management/__stories__/management-pages.stories.tsx` covers the Agents
   directory, Agent studio tabs (Profile, Knowledge & memory, Tools, Routines) and AI providers.
+- `src/components/agents/__stories__/answer-blocks.stories.tsx` covers the inline answer figures:
+  stat row, ranked bars, source line and a full spending answer rendered through Markdown.
 - `src/components/agents/__stories__/agent-button.stories.tsx` covers idle, working and unread
   states of the top-bar button.
 
@@ -45,7 +47,8 @@ belongs to MSW; refresh it with `npx msw init .storybook/public --save` after up
 
 - `src/pages/` route-level screens, lazy loaded in `src/App.tsx`.
 - `src/components/` shared and feature components, `src/components/ui/` is the shadcn-style kit.
-- `src/components/agents/` agent proposals, knowledge, memory, tools, routines and attachments.
+- `src/components/agents/` agent proposals, knowledge, memory, tools, routines, attachments and
+  the inline answer blocks (`answer-blocks.tsx`, rendered from fenced blocks in Markdown).
 - `src/components/agents/management/` management page shell, primitives and profile panel.
 - `src/components/agents/providers/` AI provider card, provider row and voice input section.
 - `src/components/assistant/` Assistant workspace, docked Ask panel, thread rail, timeline,

@@ -34,6 +34,8 @@ import { getEffectivePageChatContext } from '@/lib/page-chat-context'
 import { OpenPageContext } from '@/lib/agent-navigation'
 import { AttachmentPreviews } from '@/components/agents/attachment-previews'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
+import { useDisplayLocale } from '@/hooks/use-display-locale'
+import { useWorkspace } from '@/contexts/workspace-context'
 import { ACTIVE_RUNS_KEY, useActiveRuns } from '@/hooks/use-active-runs'
 import { MY_QUOTAS_KEY } from '@/hooks/use-quota'
 import {
@@ -46,6 +48,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { AgentMark } from '@/components/assistant/agent-mark'
+import { StatusChip } from '@/components/assistant/status-chip'
 import { AssistantComposer } from '@/components/assistant/composer'
 import { ThreadTimeline } from '@/components/assistant/thread-timeline'
 import { useAssistantChat } from '@/components/assistant/use-assistant-chat'
@@ -340,6 +343,7 @@ interface AskChatProps {
   onConversationCreated: (id: string) => void
   onConversationMissing: (id: string) => void
   showRaw: boolean
+  readOnly: boolean
 }
 
 function AskChat({
@@ -355,10 +359,12 @@ function AskChat({
   onConversationCreated,
   onConversationMissing,
   showRaw,
+  readOnly,
 }: AskChatProps) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const displayLocale = useDisplayLocale()
   const scrollRef = useRef<HTMLDivElement>(null)
   const isAtBottomRef = useRef(true)
 
@@ -373,6 +379,7 @@ function AskChat({
     onConversationMissing,
     getPageContext: () => getEffectivePageChatContext(),
     onOpenPage: openPage,
+    readOnly,
   })
 
   const activeRuns = useActiveRuns(true)
@@ -537,6 +544,8 @@ function AskChat({
                 onResolved={reportResolved}
                 onAskAgain={askAgain}
                 showRaw={showRaw}
+                readOnly={readOnly}
+                locale={displayLocale}
               />
             )}
           </div>
@@ -597,6 +606,8 @@ export function AskPanel({
   const location = useLocation()
   const contentRef = useRef<HTMLDivElement>(null)
   const { managedInstance } = useFeatureFlags()
+  const { canWrite } = useWorkspace()
+  const readOnly = !canWrite
 
   const [view, setView] = useState<'chat' | 'history'>('chat')
   // Bumped on every new-thread click, agent switch and thread pick so the
@@ -922,6 +933,12 @@ export function AskPanel({
               </span>
             )}
 
+            {readOnly ? (
+              <StatusChip tone="neutral" dot data-testid="ask-read-only">
+                {t('agents.workspace.readOnly.badge', { defaultValue: 'Read only' })}
+              </StatusChip>
+            ) : null}
+
             <span className="flex-1" />
 
             {activeAgent ? (
@@ -1057,6 +1074,7 @@ export function AskPanel({
                 if (id === conversationId) setConversationForActive(null)
               }}
               showRaw={!managedInstance}
+              readOnly={readOnly}
             />
           ) : null}
         </DialogPrimitive.Content>

@@ -23,7 +23,17 @@ function Tags({ change }: { change: MemoryChange }) {
   )
 }
 
-export function MemoryReceipt({ agentId, changes, full = false }: { agentId: string; changes: MemoryChange[]; full?: boolean }) {
+export function MemoryReceipt({
+  agentId,
+  changes,
+  full = false,
+  readOnly = false,
+}: {
+  agentId: string
+  changes: MemoryChange[]
+  full?: boolean
+  readOnly?: boolean
+}) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [undone, setUndone] = useState(false)
@@ -75,7 +85,7 @@ export function MemoryReceipt({ agentId, changes, full = false }: { agentId: str
       </div>
       {undone ? (
         <span className="shrink-0">{t('agents.memory.undone')}</span>
-      ) : (
+      ) : readOnly ? null : (
         <Button size="sm" variant="ghost" className="h-6 shrink-0 gap-1 px-1.5 text-xs" disabled={undo.isPending} onClick={() => undo.mutate()}>
           <Undo2 className="h-3 w-3" /> {t('agents.memory.undo')}
         </Button>

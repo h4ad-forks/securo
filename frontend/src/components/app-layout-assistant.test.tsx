@@ -94,12 +94,11 @@ it('opens the chat with the assistant when the agents page is asked for', async 
   expect(screen.queryByText('agents page')).not.toBeInTheDocument()
 })
 
-it('lands home without the chat for someone who cannot use it', async () => {
+it('opens the chat with the assistant for a viewer too', async () => {
   state.canWrite = false
   renderFromAgentsPage()
 
-  expect(await screen.findByRole('heading', { name: 'Dashboard content' })).toBeInTheDocument()
-  expect(screen.queryByText('assistant chat')).not.toBeInTheDocument()
+  expect(await screen.findByText('assistant chat')).toBeInTheDocument()
   expect(screen.queryByText('agents page')).not.toBeInTheDocument()
 })
 
@@ -113,10 +112,11 @@ it('shows the Assistant workspace item in the main sidebar when the chat is avai
   expect(link).toHaveAttribute('aria-label', 'Assistant')
 })
 
-it('leaves the Assistant workspace item out for someone who cannot write', async () => {
+it('shows the Assistant workspace item in the main sidebar for a viewer too', async () => {
   state.canWrite = false
   renderDashboard()
 
-  expect(await screen.findByRole('heading', { name: 'Dashboard content' })).toBeInTheDocument()
-  expect(screen.queryByTestId('nav-assistant')).not.toBeInTheDocument()
+  const link = await screen.findByTestId('nav-assistant')
+  expect(link).toHaveAttribute('href', '/assistant')
+  expect(link).toHaveAttribute('aria-label', 'Assistant')
 })

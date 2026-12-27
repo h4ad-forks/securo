@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Copy, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -110,7 +110,7 @@ function UserTurn({
   )
 }
 
-function CopyAnswer({ text }: { text: string }) {
+function CopyAnswerButton({ text }: { text: string }) {
   const { t } = useTranslation()
   const label = t('agents.workspace.timeline.copy', { defaultValue: 'Copy answer' })
   const copy = async () => {
@@ -122,19 +122,150 @@ function CopyAnswer({ text }: { text: string }) {
     }
   }
   return (
-    <div className="flex items-center gap-0.5 pt-0.5 opacity-70 transition-opacity focus-within:opacity-100 hover:opacity-100">
-      <Hint label={label}>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          aria-label={label}
-          data-testid="copy-answer"
-          className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Copy className="size-3.5" aria-hidden="true" />
-        </button>
-      </Hint>
+    <Hint label={label}>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        aria-label={label}
+        data-testid="copy-answer"
+        className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Copy className="size-3.5" aria-hidden="true" />
+      </button>
+    </Hint>
+  )
+}
+
+interface TokenUsage {
+  input: number | null
+  output: number | null
+}
+
+function turnTokenUsage(messages: AgentMessage[]): TokenUsage | null {
+  let input: number | null = null
+  let output: number | null = null
+  for (const message of messages) {
+    if (message.role !== 'assistant') continue
+    if (typeof message.input_tokens === 'number' && Number.isFinite(message.input_tokens)) {
+      input = (input ?? 0) + message.input_tokens
+    }
+    if (typeof message.output_tokens === 'number' && Number.isFinite(message.output_tokens)) {
+      output = (output ?? 0) + message.output_tokens
+    }
+  }
+  return input != null || output != null ? { input, output } : null
+}
+
+function formatTokenCount(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale).format(value)
+  } catch {
+    return new Intl.NumberFormat().format(value)
+  }
+}
+
+function TurnTokenUsage({ usage, locale }: { usage: TokenUsage; locale: string }) {
+  const { t } = useTranslation()
+  const input = usage.input != null ? formatTokenCount(usage.input, locale) : null
+  const output = usage.output != null ? formatTokenCount(usage.output, locale) : null
+  const compact =
+    input && output
+      ? t('agents.workspace.timeline.tokens.compactBoth', {
+          input,
+          output,
+          defaultValue: '{{input}} in · {{output}} out',
+        })
+      : input
+        ? t('agents.workspace.timeline.tokens.compactInput', {
+            input,
+            defaultValue: '{{input}} in',
+          })
+        : t('agents.workspace.timeline.tokens.compactOutput', {
+            output: output ?? '',
+            defaultValue: '{{output}} out',
+          })
+  const hint =
+    input && output
+      ? t('agents.workspace.timeline.tokens.usage', {
+          input,
+          output,
+          defaultValue: 'Tokens used by this answer: {{input}} input and {{output}} output.',
+        })
+      : input
+        ? t('agents.workspace.timeline.tokens.usageInput', {
+            input,
+            defaultValue: 'Tokens used by this answer: {{input}} input.',
+          })
+        : t('agents.workspace.timeline.tokens.usageOutput', {
+            output: output ?? '',
+            defaultValue: 'Tokens used by this answer: {{output}} output.',
+          })
+  return (
+    <Hint label={hint}>
+      <span
+        tabIndex={0}
+        data-testid="turn-token-usage"
+        className="inline-flex h-8 items-center rounded-sm px-1 text-[11.5px] tabular-nums text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {compact}
+      </span>
+    </Hint>
+  )
+}
+
+function TurnActions({
+  text,
+  tokenUsage,
+  locale,
+}: {
+  text: string
+  tokenUsage: TokenUsage | null
+  locale: string
+}) {
+  if (!text && !tokenUsage) return null
+  return (
+    <div
+      className="flex flex-wrap items-center gap-1 pt-0.5 opacity-70 transition-opacity focus-within:opacity-100 hover:opacity-100"
+      data-testid="turn-actions"
+    >
+      {text ? <CopyAnswerButton text={text} /> : null}
+      {tokenUsage ? <TurnTokenUsage usage={tokenUsage} locale={locale} /> : null}
     </div>
+  )
+}
+
+function StoppedTurnArticle({
+  seconds,
+  steps,
+  children,
+}: {
+  seconds: number | null
+  steps: WorkStepData[]
+  children?: ReactNode
+}) {
+  const { t } = useTranslation()
+  const title =
+    seconds != null
+      ? t('agents.workspace.timeline.work.stoppedAfter', {
+          time: formatClock(seconds),
+          defaultValue: 'Stopped after {{time}}',
+        })
+      : t('agents.workspace.status.stopped', { defaultValue: 'Stopped' })
+  return (
+    <article className="flex min-w-0 flex-col gap-3" data-testid="stopped-turn">
+      <WorkFold
+        title={title}
+        countLabel={steps.length > 0 ? stepCountLabel(steps.length, t) : undefined}
+        steps={steps}
+      />
+      {children}
+      <p className="assistant-prose text-[14px] leading-[1.65] text-muted-foreground">
+        {t('agents.workspace.timeline.stoppedBody', {
+          defaultValue:
+            'Stopped before the summary was ready. Nothing was changed. Ask again whenever you want to pick it up.',
+        })}
+      </p>
+    </article>
   )
 }
 
@@ -156,6 +287,9 @@ export interface ThreadTimelineProps {
   onResolved?: () => void
   onAskAgain?: (prompt?: string) => void
   showRaw?: boolean
+  readOnly?: boolean
+  /** Display locale for localized numbers, such as token usage. */
+  locale?: string
 }
 
 /**
@@ -181,8 +315,11 @@ export function ThreadTimeline({
   onResolved,
   onAskAgain,
   showRaw = false,
+  readOnly = false,
+  locale,
 }: ThreadTimelineProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const numberLocale = locale ?? i18n.resolvedLanguage ?? i18n.language
   const [fallbackStartedAt] = useState(() => Date.now())
   const results = useMemo(() => resultsById(history), [history])
   const toolMeta = useMemo(() => buildToolMeta(history), [history])
@@ -251,6 +388,7 @@ export function ThreadTimeline({
                   showRaw={showRaw}
                   onResolved={onResolved}
                   onAskAgain={onAskAgain}
+                  readOnly={readOnly}
                 />
               </div>
             )
@@ -265,6 +403,7 @@ export function ThreadTimeline({
                 agentId={agent.id}
                 changes={tool.result!.data.changes}
                 full={tool.result!.data.full}
+                readOnly={readOnly}
               />
             )
           }
@@ -320,18 +459,40 @@ export function ThreadTimeline({
       }))
     : []
 
+  const persistedStoppedAtEnd = (() => {
+    const last = entries[entries.length - 1]
+    if (!last) return false
+    if (last.turn.kind === 'user') return last.turn.message.turn_stopped === true
+    return last.question?.turn_stopped === true
+  })()
+
   return (
     <div className="flex flex-col gap-7" data-testid="thread-timeline">
       {entries.map(({ turn, question }, index) => {
         if (turn.kind === 'user') {
+          const next = entries[index + 1]
+          const hasAssistantTurn =
+            next?.turn.kind === 'assistant' && next.question?.id === turn.message.id
+          if (turn.message.turn_stopped === true && !hasAssistantTurn) {
+            return (
+              <Fragment key={turn.message.id}>
+                <UserTurn message={turn.message} />
+                <StoppedTurnArticle
+                  seconds={turnDurationSeconds(turn.message, [])}
+                  steps={[]}
+                />
+              </Fragment>
+            )
+          }
           return <UserTurn key={turn.message.id} message={turn.message} />
         }
         const rounds = roundsFromMessages(turn.messages, results)
         const shown = coalesceRounds(rounds)
         const allTools = rounds.flatMap((round) => round.tools)
         const questionMessage = question
+        const stoppedTurn = questionMessage?.turn_stopped === true
         const durationSeconds = turnDurationSeconds(questionMessage, turn.messages)
-        const steps: WorkStepData[] = allTools.map((tool, toolIndex) => {
+        const baseSteps: WorkStepData[] = allTools.map((tool, toolIndex) => {
           const meta = toolMeta.get(tool.key)
           const duration = meta?.resultAt && meta?.calledAt
             ? secondsBetween(meta.calledAt, meta.resultAt)
@@ -343,8 +504,27 @@ export function ThreadTimeline({
             duration: duration != null ? formatWorkedDuration(duration) : undefined,
           }
         })
+        const steps = stoppedTurn && baseSteps.length > 0
+          ? baseSteps.map((step, stepIndex) =>
+              stepIndex === baseSteps.length - 1 ? { ...step, state: 'stopped' as const } : step,
+            )
+          : baseSteps
         const lastText = [...turn.messages].reverse().find((message) => message.content?.trim())?.content?.trim() ?? ''
+        const tokenUsage = stoppedTurn ? null : turnTokenUsage(turn.messages)
         const firstMessageId = turn.messages[0]?.id ?? `assistant-${index}`
+        const turnContent = shown.map((round) => (
+          <div key={round.key} className="flex min-w-0 flex-col gap-3">
+            {round.text ? renderProse(round.text, false) : null}
+            {renderCards(round, false)}
+          </div>
+        ))
+        if (stoppedTurn) {
+          return (
+            <StoppedTurnArticle key={firstMessageId} seconds={durationSeconds} steps={steps}>
+              {turnContent}
+            </StoppedTurnArticle>
+          )
+        }
         return (
           <article key={firstMessageId} className="flex min-w-0 flex-col gap-3" data-testid="assistant-turn">
             {steps.length > 0 ? (
@@ -361,13 +541,8 @@ export function ThreadTimeline({
                 steps={steps}
               />
             ) : null}
-            {shown.map((round) => (
-              <div key={round.key} className="flex min-w-0 flex-col gap-3">
-                {round.text ? renderProse(round.text, false) : null}
-                {renderCards(round, false)}
-              </div>
-            ))}
-            {lastText ? <CopyAnswer text={lastText} /> : null}
+            {turnContent}
+            <TurnActions text={lastText} tokenUsage={tokenUsage} locale={numberLocale} />
           </article>
         )
       })}
@@ -422,22 +597,8 @@ export function ThreadTimeline({
         </article>
       ) : null}
 
-      {stopped && !draft && !streaming ? (
-        <article className="flex min-w-0 flex-col gap-3" data-testid="stopped-turn">
-          <WorkFold
-            title={t('agents.workspace.timeline.work.stoppedAfter', {
-              time: formatClock(stopped.seconds),
-              defaultValue: 'Stopped after {{time}}',
-            })}
-            countLabel={stoppedSteps.length > 0 ? stepCountLabel(stoppedSteps.length, t) : undefined}
-            steps={stoppedSteps}
-          />
-          <p className="assistant-prose text-[14px] leading-[1.65] text-muted-foreground">
-            {t('agents.workspace.timeline.stoppedBody', {
-              defaultValue: 'Stopped before the summary was ready. Nothing was changed. Ask again whenever you want to pick it up.',
-            })}
-          </p>
-        </article>
+      {stopped && !draft && !streaming && !persistedStoppedAtEnd ? (
+        <StoppedTurnArticle seconds={stopped.seconds} steps={stoppedSteps} />
       ) : null}
     </div>
   )

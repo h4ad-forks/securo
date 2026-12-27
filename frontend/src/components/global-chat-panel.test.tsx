@@ -32,11 +32,12 @@ const api = vi.hoisted(() => ({
 }))
 
 const flags = vi.hoisted(() => ({ managedInstance: false }))
+const workspaceState = vi.hoisted(() => ({ canWrite: true }))
 
 vi.mock('@/hooks/use-feature-flags', () => ({
   useFeatureFlags: () => ({ isLoading: false, agentsEnabled: true, managedInstance: flags.managedInstance }),
 }))
-vi.mock('@/contexts/workspace-context', () => ({ useWorkspace: () => ({ canWrite: true }) }))
+vi.mock('@/contexts/workspace-context', () => ({ useWorkspace: () => ({ canWrite: workspaceState.canWrite }) }))
 vi.mock('@/hooks/use-display-locale', () => ({ useDateLocale: () => 'en-GB', useDisplayLocale: () => 'en-GB' }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -182,6 +183,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   flags.managedInstance = false
+  workspaceState.canWrite = true
   seq = 0
   api.list.mockResolvedValue([financeAgent])
   api.getDefault.mockResolvedValue(financeAgent)
@@ -206,6 +208,7 @@ beforeEach(() => {
 
 afterEach(() => {
   flags.managedInstance = false
+  workspaceState.canWrite = true
 })
 
 describe('Ask panel (GlobalChatPanel)', () => {
@@ -715,6 +718,62 @@ describe('Ask panel (GlobalChatPanel)', () => {
     await waitFor(() => expect(input).toHaveFocus())
     await user.keyboard('{Escape}')
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it('lets a viewer send and stream in the panel without generating a title', async () => {
+    workspaceState.canWrite = false
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ agentId: financeAgent.id }))
+    api.messages.mockResolvedValue([])
+    let finish: (() => void) | null = null
+    api.streamChat.mockImplementation(({ onEvent }: { onEvent: (ev: AgentStreamEvent) => void }) => {
+      onEvent({ kind: 'conversation', conversation_id: 'conv-viewer' })
+      onEvent({ kind: 'run', run_id: 'run-viewer' })
+      onEvent({ kind: 'text_delta', text: 'A read-only answer.' })
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          onEvent({ kind: 'done', finish_reason: 'stop' })
+          resolve()
+        }
+      })
+    })
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+
+    expect(await screen.findByTestId('ask-read-only')).toHaveTextContent('Read only')
+    const input = await screen.findByRole('textbox', { name: messageLabel })
+    await user.type(input, 'How much did I spend?{Enter}')
+    expect(await screen.findByText(/A read-only answer\./)).toBeInTheDocument()
+    expect(stored().conversationByAgent?.[financeAgent.id]).toBe('conv-viewer')
+
+    await act(async () => {
+      finish?.()
+    })
+    await waitFor(() => expect(screen.queryByTestId('work-live')).not.toBeInTheDocument())
+    expect(api.generateTitle).not.toHaveBeenCalled()
+    expect(api.proposalsMarkApplied).not.toHaveBeenCalled()
+    expect(api.proposalsDismiss).not.toHaveBeenCalled()
+  })
+
+  it('lets a viewer stop a run and keeps history, new and expand available', async () => {
+    workspaceState.canWrite = false
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ agentId: financeAgent.id }))
+    let emit: (ev: AgentStreamEvent) => void = () => {}
+    api.streamChat.mockImplementation(({ onEvent }: { onEvent: (ev: AgentStreamEvent) => void }) => {
+      emit = onEvent
+      return new Promise<void>(() => {})
+    })
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+    const input = await screen.findByRole('textbox', { name: messageLabel })
+    await user.type(input, 'Stop this answer{Enter}')
+
+    for (const label of [historyLabel, newThreadLabel, expandLabel]) {
+      expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+    }
+    const stop = await screen.findByRole('button', { name: stopLabel })
+    expect(stop).toBeDisabled()
+    act(() => emit({ kind: 'run', run_id: 'run-viewer' }))
+    await waitFor(() => expect(stop).toBeEnabled())
+    await user.click(stop)
+    expect(api.cancelRun).toHaveBeenCalledWith('run-viewer')
   })
 
   it('closes from the close button and skips the slide animation when instant', async () => {

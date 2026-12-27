@@ -4162,7 +4162,8 @@
         "update_routine": "Routine updated",
         "delete_routine": "Routine removed",
         "run_routine": "Routine started"
-      }
+      },
+      "readOnlyNotice": "View only. Ask an editor to apply or dismiss this proposal."
     },
     "conversation": {
       "rename": "重命名",
@@ -4853,7 +4854,9 @@
       },
       "readOnly": {
         "body": "Ask the assistant is available to members who can edit this workspace.",
-        "title": "View-only access"
+        "title": "View-only access",
+        "badge": "Read only",
+        "note": "Read only: the assistant can answer questions but cannot change your data."
       },
       "retry": "Try again",
       "status": {
@@ -4894,6 +4897,14 @@
           "worked": "Worked",
           "workedFor": "Worked for {{time}}",
           "workingFor": "Working for {{time}}"
+        },
+        "tokens": {
+          "compactBoth": "{{input}} in · {{output}} out",
+          "compactInput": "{{input}} in",
+          "compactOutput": "{{output}} out",
+          "usage": "Tokens used by this answer: {{input}} input and {{output}} output.",
+          "usageInput": "Tokens used by this answer: {{input}} input.",
+          "usageOutput": "Tokens used by this answer: {{output}} output."
         }
       }
     }

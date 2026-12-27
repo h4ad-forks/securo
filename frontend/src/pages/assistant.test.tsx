@@ -88,18 +88,21 @@ vi.mock('@/components/agents/proposal-card', () => ({
     conversationId,
     onResolved,
     onAskAgain,
+    readOnly,
   }: {
     toolCallId: string
     data: { kind?: string }
     conversationId?: string
     onResolved?: (status: 'applied' | 'dismissed', ref?: string) => void
     onAskAgain?: (prompt: string) => void
+    readOnly?: boolean
   }) => (
     <div
       data-testid="proposal-card"
       data-tool-call-id={toolCallId}
       data-conversation={conversationId ?? ''}
       data-kind={data.kind ?? ''}
+      data-read-only={String(readOnly)}
     >
       <button type="button" onClick={() => onResolved?.('applied')}>
         stub-apply
@@ -642,5 +645,143 @@ describe('Assistant workspace page', () => {
     expect(screen.getByTestId('stopped-turn')).toHaveTextContent('Stopped before the summary was ready')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByTestId('thread-status-chip')).toHaveTextContent('Stopped')
+  })
+
+  it('lets a viewer chat with a quiet read-only notice and skips title generation', async () => {
+    workspaceState.canWrite = false
+    let finish: (() => void) | null = null
+    api.agents.conversations.get.mockImplementation((id: string) =>
+      id === 'conv-viewer'
+        ? Promise.resolve(conversation({ id: 'conv-viewer', title: null }))
+        : Promise.reject(Object.assign(new Error('not found'), { response: { status: 404 } })),
+    )
+    api.agents.conversations.messages.mockResolvedValue([])
+    stream.streamChat.mockImplementation(({ onEvent }: { onEvent: (ev: AgentStreamEvent) => void }) => {
+      onEvent({ kind: 'conversation', conversation_id: 'conv-viewer' })
+      onEvent({ kind: 'run', run_id: 'run-viewer' })
+      onEvent({ kind: 'text_delta', text: 'A read-only answer.' })
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          onEvent({ kind: 'done', finish_reason: 'stop' })
+          resolve()
+        }
+      })
+    })
+    const { user } = renderAssistant('/assistant')
+
+    expect(await screen.findByRole('heading', { name: 'What should we look into?' })).toBeInTheDocument()
+    expect(screen.getByTestId('read-only-chip')).toHaveTextContent('Read only')
+    expect(screen.queryByTestId('read-only-state')).not.toBeInTheDocument()
+    const textarea = screen.getByRole('textbox', { name: 'Message Finance assistant' })
+    await user.type(textarea, 'How much did I spend?')
+    await user.click(screen.getByRole('button', { name: 'Send message' }))
+
+    expect(await screen.findByText(/A read-only answer\./)).toBeInTheDocument()
+    await act(async () => {
+      finish?.()
+    })
+    await waitFor(() => expect(screen.queryByTestId('work-live')).not.toBeInTheDocument())
+    expect(screen.getByTestId('thread-title')).toHaveTextContent('New thread')
+    expect(api.agents.conversations.generateTitle).not.toHaveBeenCalled()
+    expect(stream.streamChat).toHaveBeenCalledWith(
+      expect.objectContaining({ agentId: 'agent-finance', content: 'How much did I spend?' }),
+    )
+  })
+
+  it('lets a viewer stop a run', async () => {
+    workspaceState.canWrite = false
+    let emit: (ev: AgentStreamEvent) => void = () => {}
+    stream.streamChat.mockImplementation(({ onEvent }: { onEvent: (ev: AgentStreamEvent) => void }) => {
+      emit = onEvent
+      return new Promise<void>(() => {})
+    })
+    const { user } = renderAssistant('/assistant')
+    await screen.findByRole('heading', { name: 'What should we look into?' })
+    const textarea = screen.getByRole('textbox', { name: 'Message Finance assistant' })
+    fireEvent.change(textarea, { target: { value: 'Stop this answer' } })
+    await user.click(screen.getByRole('button', { name: 'Send message' }))
+
+    const stop = await screen.findByRole('button', { name: 'Stop the answer' })
+    expect(stop).toBeDisabled()
+    act(() => emit({ kind: 'run', run_id: 'run-viewer' }))
+    await waitFor(() => expect(stop).toBeEnabled())
+    await user.click(stop)
+    await waitFor(() => expect(api.agents.runs.cancel).toHaveBeenCalledWith('run-viewer'))
+  })
+
+  it('shows a viewer the historical proposal read-only and hides thread write actions', async () => {
+    workspaceState.canWrite = false
+    const dining = conversation()
+    api.agents.conversations.list.mockResolvedValue([dining])
+    api.agents.conversations.get.mockResolvedValue(dining)
+    api.agents.conversations.messages.mockResolvedValue(proposalMessages())
+    api.agents.proposals.pending.mockResolvedValue([
+      { conversation_id: 'conv-1', tool_call_id: 'call-budget', agent_id: finance.id },
+    ])
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    expect(await screen.findByTestId('proposal-card')).toHaveAttribute('data-read-only', 'true')
+    expect(screen.getByTestId('read-only-chip')).toHaveTextContent('Read only')
+    expect(screen.getByTestId('context-read-only')).toHaveTextContent(/Read only/)
+    expect(screen.queryByTestId('read-only-state')).not.toBeInTheDocument()
+
+    await user.click(await screen.findByTestId('thread-more'))
+    expect(await screen.findByRole('menuitem', { name: 'Agent settings' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Rename thread' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Delete thread' })).not.toBeInTheDocument()
+  })
+
+  it('shows the persisted page context label in the context card', async () => {
+    api.agents.conversations.get.mockResolvedValue(
+      conversation({ page_context_label: 'Transactions · Dec 2026' }),
+    )
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    expect(await screen.findByTestId('context-page-context')).toHaveTextContent(
+      'Transactions · Dec 2026',
+    )
+  })
+
+  it('uses the persisted turn duration for the header and context last answer', async () => {
+    const t0 = isoAgo(120_000)
+    api.agents.conversations.get.mockResolvedValue(conversation())
+    api.agents.conversations.messages.mockResolvedValue([
+      message({
+        role: 'user',
+        content: 'How much did I spend on dining out?',
+        created_at: t0,
+        turn_duration_ms: 45_000,
+      }),
+      message({ role: 'assistant', content: 'You spent **R$ 842,30**.', created_at: t0 }),
+    ])
+    renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    expect(await screen.findByTestId('thread-status-chip')).toHaveTextContent('Answered in 45s')
+    const card = screen.getByTestId('assistant-context-card')
+    expect(within(card).getByText('45s')).toBeInTheDocument()
+  })
+
+  it('shows a reopened stopped thread as stopped in the header, context and timeline', async () => {
+    const t0 = isoAgo(120_000)
+    api.agents.conversations.get.mockResolvedValue(conversation())
+    api.agents.conversations.messages.mockResolvedValue([
+      message({
+        role: 'user',
+        content: 'Where did my money go?',
+        created_at: t0,
+        turn_duration_ms: 12_000,
+        turn_stopped: true,
+      }),
+      message({ role: 'assistant', content: 'Partial answer.', created_at: t0 }),
+    ])
+    renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    expect(await screen.findByTestId('thread-status-chip')).toHaveTextContent('Stopped')
+    const card = screen.getByTestId('assistant-context-card')
+    expect(card).toHaveTextContent('Stopped')
+    expect(within(card).getByTestId('context-work-stopped')).toBeInTheDocument()
+    expect(screen.getByText('Stopped after 0:12')).toBeInTheDocument()
+    expect(screen.getByText('Partial answer.')).toBeInTheDocument()
   })
 })

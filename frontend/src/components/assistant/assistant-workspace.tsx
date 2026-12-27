@@ -45,6 +45,7 @@ import {
   formatClock,
   formatWorkedDuration,
   isNotFound,
+  turnDurationSeconds,
 } from '@/components/assistant/format'
 import {
   latestProposalState,
@@ -85,7 +86,9 @@ function ComposerContextChips({ workspaceName, currency }: { workspaceName?: str
   )
 }
 
-function lastAnswerFacts(history: AgentMessage[]): { seconds: number | null; steps: number } | null {
+function lastAnswerFacts(
+  history: AgentMessage[],
+): { seconds: number | null; steps: number; stopped: boolean } | null {
   let lastUserIndex = -1
   for (let i = history.length - 1; i >= 0; i--) {
     if (history[i].role === 'user') {
@@ -95,15 +98,15 @@ function lastAnswerFacts(history: AgentMessage[]): { seconds: number | null; ste
   }
   const after = lastUserIndex >= 0 ? history.slice(lastUserIndex + 1) : history
   const assistant = after.filter((message) => message.role === 'assistant')
-  if (assistant.length === 0) return null
   const question = lastUserIndex >= 0 ? history[lastUserIndex] : undefined
-  const start = question?.created_at ?? assistant[0].created_at
-  const end = assistant[assistant.length - 1].created_at
-  const a = new Date(start).getTime()
-  const b = new Date(end).getTime()
-  const seconds = Number.isNaN(a) || Number.isNaN(b) ? null : Math.max(0, Math.round((b - a) / 1000))
+  const stopped = question?.turn_stopped === true
+  if (assistant.length === 0) {
+    if (!stopped) return null
+    return { seconds: turnDurationSeconds(question, []), steps: 0, stopped }
+  }
+  const seconds = turnDurationSeconds(question, assistant)
   const steps = assistant.reduce((total, message) => total + (message.tool_calls?.length ?? 0), 0)
-  return { seconds, steps }
+  return { seconds, steps, stopped }
 }
 
 function currentDraftStep(
@@ -275,6 +278,7 @@ export function AssistantWorkspace({
     },
     onConversationMissing: (id) => reportMissingThread(id),
     onOpenPage: openPage,
+    readOnly: !canWrite,
   })
 
   const knowledgeQuery = useQuery({
@@ -372,6 +376,7 @@ export function AssistantWorkspace({
     : null
 
   const lastAnswer = useMemo(() => lastAnswerFacts(chat.history), [chat.history])
+  const stoppedState = !!chat.stopped || !!lastAnswer?.stopped
 
   const workingLabel = t('agents.workspace.status.working', {
     time: formatClock(elapsedSeconds),
@@ -385,7 +390,7 @@ export function AssistantWorkspace({
           label: t('agents.workspace.status.waiting', { defaultValue: 'Waiting for you' }),
           icon: 'clock',
         }
-      : chat.stopped
+      : stoppedState
         ? { tone: 'neutral', label: t('agents.workspace.status.stopped', { defaultValue: 'Stopped' }), icon: 'stop' }
         : proposalState.state === 'applied'
           ? { tone: 'ok', label: t('agents.workspace.status.applied', { defaultValue: 'Applied' }), icon: 'check' }
@@ -407,7 +412,7 @@ export function AssistantWorkspace({
 
   const contextStatus = activeStreaming
     ? { tone: 'run' as const, label: workingLabel }
-    : chat.stopped
+    : stoppedState
       ? { tone: 'neutral' as const, label: t('agents.workspace.status.stopped', { defaultValue: 'Stopped' }) }
       : null
 
@@ -642,15 +647,16 @@ export function AssistantWorkspace({
               onCopyLink={threadId ? () => void copyLink() : undefined}
               contextOpen={contextPressed}
               onToggleContext={toggleContext}
+              readOnly={!canWrite}
               onRename={
-                threadId && activeConversation
+                canWrite && threadId && activeConversation
                   ? () => {
                       setRenameDraft(activeConversation.title ?? '')
                       setRenameOpen(true)
                     }
                   : undefined
               }
-              onDelete={threadId && activeConversation ? () => setDeleteOpen(true) : undefined}
+              onDelete={canWrite && threadId && activeConversation ? () => setDeleteOpen(true) : undefined}
             />
 
             {!activeAgent ? (
@@ -670,20 +676,6 @@ export function AssistantWorkspace({
                   <Link to="/agents">
                     {t('agents.workspace.noAgents.action', { defaultValue: 'Go to Agents' })}
                   </Link>
-                </Button>
-              </div>
-            ) : !canWrite ? (
-              <div className="flex flex-1 flex-col items-center justify-center px-6 text-center" data-testid="read-only-state">
-                <h1 className="text-lg font-semibold text-foreground">
-                  {t('agents.workspace.readOnly.title', { defaultValue: 'View-only access' })}
-                </h1>
-                <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                  {t('agents.workspace.readOnly.body', {
-                    defaultValue: 'Ask the assistant is available to members who can edit this workspace.',
-                  })}
-                </p>
-                <Button asChild variant="outline" className="mt-4">
-                  <Link to="/">{t('agents.workspace.rail.back', { defaultValue: 'Back to Securo' })}</Link>
                 </Button>
               </div>
             ) : isDraftView ? (
@@ -760,6 +752,8 @@ export function AssistantWorkspace({
                       onResolved={reportResolved}
                       onAskAgain={askAgain}
                       showRaw={!managedInstance}
+                      readOnly={!canWrite}
+                      locale={displayLocale}
                     />
                   </div>
                 </div>
@@ -828,11 +822,13 @@ export function AssistantWorkspace({
                   startedAt={activeConversation?.created_at}
                   lastAnswer={lastAnswer}
                   status={contextStatus}
+                  pageContextLabel={activeConversation?.page_context_label ?? null}
+                  readOnly={!canWrite}
                   activeRun={activeRun}
                   activeStepLabel={draftStep.label}
                   activeStepsDone={draftStep.done}
                   activeStepsTotal={draftStep.total}
-                  stopped={!!chat.stopped && !activeStreaming}
+                  stopped={stoppedState && !activeStreaming}
                   pendingProposal={pendingProposalInfo}
                   latestResolution={resolutionInfo}
                   knowledgeCount={knowledgeCount}
@@ -849,6 +845,8 @@ export function AssistantWorkspace({
           ) : null}
         </div>
 
+        {canWrite ? (
+          <>
         <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
@@ -922,6 +920,8 @@ export function AssistantWorkspace({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+          </>
+        ) : null}
       </OpenPageContext.Provider>
     </AttachmentPreviews.Provider>
   )

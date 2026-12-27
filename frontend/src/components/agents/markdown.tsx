@@ -3,26 +3,42 @@ import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/utils'
 import { Component, isValidElement, memo, type ReactNode } from 'react'
 import { AgentChart, type ChartSpec } from '@/components/agents/agent-chart'
+import { renderFencedAnswerBlock } from '@/components/agents/answer-blocks'
 import { ChatLink } from '@/components/agents/app-link'
 
 type NodeProps = { children?: ReactNode }
 
 
-/** The chart a fenced `securo-chart` block draws, or null for any other block. */
-function chartIn(children: ReactNode): ReactNode | null {
-  if (!isValidElement<{ className?: string; children?: ReactNode }>(children)) return null
-  if (children.props.className !== 'language-securo-chart') return null
+/**
+ * Render a special fence in place of its code block. `undefined` keeps the
+ * regular code block (unknown language, invalid JSON or invalid shape); null
+ * renders nothing (an empty `securo-source` line).
+ */
+function fencedBlockIn(children: ReactNode): ReactNode | undefined {
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(children)) return undefined
+  const className = children.props.className
+  if (typeof className !== 'string' || !className.startsWith('language-')) return undefined
+  const language = className.slice('language-'.length)
   const raw = String(children.props.children ?? '').trim()
-  try {
-    const spec = JSON.parse(raw) as ChartSpec
-    return (
-      <ChartErrorBoundary raw={raw}>
-        <AgentChart spec={spec} />
-      </ChartErrorBoundary>
-    )
-  } catch {
-    return null
+
+  if (language === 'securo-chart') {
+    try {
+      const spec = JSON.parse(raw) as ChartSpec
+      return (
+        <BlockErrorBoundary raw={raw}>
+          <AgentChart spec={spec} />
+        </BlockErrorBoundary>
+      )
+    } catch {
+      return undefined
+    }
   }
+
+  const outcome = renderFencedAnswerBlock(language, raw)
+  if (!outcome) return undefined
+  if (outcome.kind === 'fallback') return undefined
+  if (outcome.kind === 'empty') return null
+  return <BlockErrorBoundary raw={raw}>{outcome.node}</BlockErrorBoundary>
 }
 
 interface Props {
@@ -67,15 +83,24 @@ function _Markdown({ children, className }: Props) {
           a: ChatLink,
           hr: () => <hr className="my-3 border-border" />,
           table: ({ children }: NodeProps) => (
-            <div className="my-2 overflow-x-auto">
-              <table className="border-collapse text-xs">{children}</table>
+            <div className="my-3.5 overflow-x-auto">
+              <table className="w-full border-collapse text-[13px]">{children}</table>
             </div>
           ),
-          thead: ({ children }: NodeProps) => <thead className="bg-muted/60">{children}</thead>,
-          th: ({ children }: NodeProps) => (
-            <th className="border border-border px-2 py-1 text-start font-semibold">{children}</th>
+          thead: ({ children }: NodeProps) => <thead>{children}</thead>,
+          tbody: ({ children }: NodeProps) => (
+            <tbody className="[&>tr:last-child>td]:border-b-0">{children}</tbody>
           ),
-          td: ({ children }: NodeProps) => <td className="border border-border px-2 py-1 align-top">{children}</td>,
+          th: ({ children }: NodeProps) => (
+            <th className="whitespace-nowrap border-b border-border px-2 py-1.5 text-start text-[11.5px] font-medium text-muted-foreground last:text-end last:tabular-nums">
+              {children}
+            </th>
+          ),
+          td: ({ children }: NodeProps) => (
+            <td className="whitespace-nowrap border-b border-border px-2 py-2 align-top text-muted-foreground last:text-end last:tabular-nums [&_strong]:font-medium [&_strong]:text-foreground">
+              {children}
+            </td>
+          ),
           code: ({ className, children, ...props }: NodeProps & { className?: string }) => {
             const isFenced = typeof className === 'string' && className.startsWith('language-')
             if (isFenced) {
@@ -94,17 +119,21 @@ function _Markdown({ children, className }: Props) {
               </code>
             )
           },
-          // A `securo-chart` fence is drawn as a chart, in place of the code
-          // block rather than inside it: in the <pre> it took the block's
-          // frame, padding, monospace font and whitespace on top of its own.
-          // A body that isn't JSON stays a code block, so the user still sees
-          // what the model emitted.
-          pre: ({ children }: NodeProps) =>
-            chartIn(children) ?? (
+          // A `securo-chart`, `securo-stats`, `securo-bars` or `securo-source`
+          // fence is drawn in place of the code block rather than inside it:
+          // in the <pre> it took the block's frame, padding, monospace font
+          // and whitespace on top of its own. A body that isn't valid JSON or
+          // does not have the right shape stays a code block, so the user
+          // still sees what the model emitted.
+          pre: ({ children }: NodeProps) => {
+            const block = fencedBlockIn(children)
+            if (block !== undefined) return block
+            return (
               <pre className="my-2 overflow-x-auto rounded-md border bg-background/60 p-3 text-xs leading-snug">
                 {children}
               </pre>
-            ),
+            )
+          },
           input: ({ checked, type }: { checked?: boolean; type?: string }) => {
             // GFM task lists.
             if (type === 'checkbox') {
@@ -137,23 +166,24 @@ export const Markdown = memo(_Markdown, (prev, next) =>
 )
 
 
-interface ChartBoundaryProps {
+interface BlockBoundaryProps {
   children: ReactNode
   raw: string
 }
 
-interface ChartBoundaryState {
+interface BlockBoundaryState {
   hasError: boolean
 }
 
 /** Recharts can throw inside its layout effects (e.g. legend dispatcher
  *  hitting "Maximum update depth exceeded" in tight panel widths). A
- *  thrown error in a chart should NOT take the whole chat down — degrade
- *  to a code block so the user still sees the JSON the model produced. */
-class ChartErrorBoundary extends Component<ChartBoundaryProps, ChartBoundaryState> {
-  state: ChartBoundaryState = { hasError: false }
+ *  thrown error in a chart or answer block should NOT take the whole chat
+ *  down: degrade to a code block so the user still sees the JSON the
+ *  model produced. */
+class BlockErrorBoundary extends Component<BlockBoundaryProps, BlockBoundaryState> {
+  state: BlockBoundaryState = { hasError: false }
 
-  static getDerivedStateFromError(): ChartBoundaryState {
+  static getDerivedStateFromError(): BlockBoundaryState {
     return { hasError: true }
   }
 
