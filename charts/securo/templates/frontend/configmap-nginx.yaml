@@ -45,6 +45,30 @@ data:
             proxy_set_header X-Forwarded-Proto $scheme;
         }
 
+        # The agent chat and regenerate streams can go quiet while the model reasons
+        # or a tool runs. The backend sends a keepalive every 15s, so this timeout
+        # is only a backstop: at nginx's default 60s a late keepalive would cut the
+        # answer and the browser would report a network error.
+        # Mirrors frontend/default.conf.template.
+        location ~ ^/api/agents/(?:[^/]+/chat|conversations/[^/]+/regenerate)$ {
+            resolver ${NGINX_RESOLVER} valid=5s;
+            set $upstream ${BACKEND_URL};
+            proxy_pass $upstream;
+            proxy_read_timeout 300s;
+
+            proxy_set_header Host ${PROXY_HOST};
+
+            proxy_ssl_server_name on;
+            proxy_ssl_verify ${PROXY_SSL_VERIFY};
+            proxy_ssl_verify_depth 2;
+            proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+            proxy_ssl_name $proxy_host;
+
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
         # Connecting a bank imports its whole history in this one request,
         # which can outlast nginx's default 60s read timeout (issue #1148).
         # Mirrors frontend/default.conf.template.
