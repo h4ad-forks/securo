@@ -27,7 +27,7 @@ from typing import Any, AsyncIterator, Literal, Optional, cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.config import get_agent_settings
-from app.agents.mcp.client import MCPRegistry
+from app.agents.mcp.client import BUILTIN_SERVER_NAME, MCPRegistry, ToolHandle
 from app.agents.models.agent import Agent
 from app.agents.providers.base import (
     ChatChunk,
@@ -169,6 +169,20 @@ VISION_REQUIRED = (
 )
 
 
+_READ_ONLY_GUARDRAIL = (
+    "\n## Read-only session\n"
+    "This person's role in the workspace is read-only. You have only the tools "
+    "that read data, and no propose_* tools or memory writes. You cannot create, "
+    "change or delete anything, and must not promise or pretend that you did. "
+    "If the person asks for a change, say that someone who can edit the "
+    "workspace has to make it.\n"
+)
+
+
+def _runtime_guardrail(read_only: bool) -> str:
+    return _RUNTIME_GUARDRAIL + (_READ_ONLY_GUARDRAIL if read_only else "")
+
+
 _RUNTIME_GUARDRAIL = (
     "## Runtime rules (always apply, regardless of the agent's own prompt)\n"
     "\n"
@@ -229,6 +243,34 @@ _RUNTIME_GUARDRAIL = (
     "Add a one-sentence summary above the chart; do NOT also list every "
     "data point in prose — let the chart speak. Only render charts when "
     "you have at least 2 data points to show.\n"
+    "\n"
+    "5b. Inline answer figures: when a numeric answer is clearer as "
+    "typographic figures inside the prose, use these fenced blocks with "
+    "exact values from your tools. Never invent or round a number that "
+    "the tools did not return.\n"
+    "\n"
+    "   - Headline figures (2 to 3 short items, such as a total, a "
+    "comparison and the biggest payee or category): "
+    '```securo-stats\n{"items":[{"label":"November total",'
+    '"value":"R$ 842,30","note":"14 purchases"},'
+    '{"label":"Versus October","value":"+ R$ 128,40",'
+    '"note":"18% higher","tone":"up"}]}\n```\n'
+    "     `tone` is `neutral`, `up` or `down`; values are formatted "
+    "strings, not numbers.\n"
+    "   - Parts of an amount (by category, payee, month and so on, up to "
+    "8 rows): "
+    '```securo-bars\n{"title":"Where it went",'
+    '"aria_label":"Dining out spending by payee in November",'
+    '"currency":"BRL","data":[{"name":"Café Lumen","value":312.4},'
+    '{"name":"Restaurante Vila","value":218}]}\n```\n'
+    "     Values are numbers in `currency`; the UI sorts them largest "
+    "first and draws the bars. Do not repeat every bar in prose.\n"
+    "   - Source line (one short line, after numbers that came from tools "
+    "or knowledge): a plain-text fence, not JSON, such as "
+    '```securo-source\nFrom 14 transactions in Dining · 1–30 Nov 2026'
+    "\n```\n"
+    "     Name only the real source and date range you used; omit it when "
+    "there is no data source.\n"
     "\n"
     "6. Knowledge base: if `search_knowledge_base` is available, the user "
     "has uploaded reference documents to this agent. Treat the KB as the "
@@ -335,7 +377,7 @@ async def _account_language(session: AsyncSession, user_id: uuid.UUID) -> Option
     return language if isinstance(language, str) and language.strip() else None
 
 
-def _build_agent_identity_primer(agent: Agent) -> str:
+def _build_agent_identity_primer(agent: Agent, read_only: bool = False) -> str:
     """Baseline persona injected BEFORE the user's system_prompt.
 
     Tells the model two things it had no way to know before:
@@ -358,12 +400,21 @@ def _build_agent_identity_primer(agent: Agent) -> str:
     ]
     if description:
         lines.append(f"\nYour stated role / specialty: {description}")
+    if read_only:
+        tools_rule = (
+            "- You have tools that read the user's data. This session is read-only: "
+            "you have no `propose_*` tools and cannot draft or apply any change.\n"
+        )
+    else:
+        tools_rule = (
+            "- You have tools that read the user's data and `propose_*` tools "
+            "that draft changes for the user to approve; those never apply "
+            "by themselves.\n"
+        )
     lines.append(
         "\nGround rules:\n"
         "- Answer in the user's language, as the last of these instructions names it.\n"
-        "- You have tools that read the user's data and `propose_*` tools "
-        "that draft changes for the user to approve — those never apply "
-        "by themselves.\n"
+        + tools_rule +
         "- Be concise, direct, and willing to make calls. Don't pad with "
         "warnings or boilerplate."
     )
@@ -388,6 +439,27 @@ def _classify_error(exc: Exception) -> tuple[str, str]:
     return ("unknown", detail)
 
 
+def _read_only_tool_allowed(handle: ToolHandle) -> bool:
+    """Whether a discovered tool may be offered in a read-only session (ADR 0104).
+
+    Only the built-in Securo server's reading tools qualify. Proposals,
+    memory writes, and every tool from an external or unknown MCP server
+    are left out; an external server has no declared read-only contract, so
+    excluding it is the safe default.
+    """
+    if handle.server != BUILTIN_SERVER_NAME:
+        return False
+    if handle.is_proposal or handle.name.startswith("propose_"):
+        return False
+    if handle.name == memory_tool.TOOL_NAME or "memory" in handle.name.lower():
+        return False
+    if any(tag in {"propose", "write", "memory"} for tag in handle.tags):
+        return False
+    if handle.tags and "read" not in handle.tags:
+        return False
+    return True
+
+
 class AgentExecutor:
     def __init__(self, *, mcp: Optional[MCPRegistry] = None):
         self.mcp = mcp or MCPRegistry()
@@ -407,6 +479,90 @@ class AgentExecutor:
         instance_llm: bool = False,
         attachments: Optional[PreparedAttachments] = None,
         extra_system: Optional[str] = None,
+        read_only: bool = False,
+    ) -> AsyncIterator[ExecutorEvent]:
+        """Run one chat turn, recording its duration and stop marker on the
+        user message that opened it (ADR 0104).
+
+        The timing is written before the `done` event is yielded, and also
+        when the stream is cancelled or closed early, so a stopped thread
+        reopens with its marker.
+        """
+        turn_started = time.monotonic()
+        state: dict[str, Any] = {}
+        finalized = False
+
+        async def finalize(stopped: bool) -> None:
+            nonlocal finalized
+            if finalized or state.get("user_message_id") is None:
+                return
+            finalized = True
+            message_id = state["user_message_id"]
+            duration_ms = conversation_service.elapsed_ms(turn_started)
+
+            async def write() -> None:
+                await conversation_service.record_turn_timing(
+                    session, message_id, duration_ms=duration_ms, stopped=stopped,
+                )
+
+            write_task = asyncio.ensure_future(write())
+            try:
+                await asyncio.shield(write_task)
+            except asyncio.CancelledError:
+                # The run was stopped while saving: let the write finish so
+                # the stopped marker survives, then propagate the cancel.
+                try:
+                    await write_task
+                except Exception:  # noqa: BLE001
+                    logger.exception("could not persist turn timing for message %s", message_id)
+                raise
+            except Exception:  # noqa: BLE001 -- timing must never break a chat
+                logger.exception("could not persist turn timing for message %s", message_id)
+
+        inner = self._run_turn(
+            session=session,
+            agent=agent,
+            user_id=user_id,
+            workspace_id=workspace_id,
+            conversation_id=conversation_id,
+            user_message=user_message,
+            channel=channel,
+            page_context=page_context,
+            instance_llm=instance_llm,
+            attachments=attachments,
+            extra_system=extra_system,
+            read_only=read_only,
+            turn_state=state,
+        )
+        try:
+            async for event in inner:
+                if event.type == "done":
+                    await finalize(event.finish_reason != "stop")
+                yield event
+        except BaseException:
+            await finalize(True)
+            raise
+        finally:
+            aclose = getattr(inner, "aclose", None)
+            if aclose is not None:
+                await aclose()
+
+    async def _run_turn(
+        self,
+        *,
+        session: AsyncSession,
+        agent: Agent,
+        user_id: uuid.UUID,
+        workspace_id: Optional[uuid.UUID] = None,
+        conversation_id: uuid.UUID,
+        user_message: str,
+        channel: str = "web",
+        page_context: Optional[dict[str, Any]] = None,
+        instance_llm: bool = False,
+        attachments: Optional[PreparedAttachments] = None,
+        extra_system: Optional[str] = None,
+        read_only: bool = False,
+        turn_state: Optional[dict[str, Any]] = None,
     ) -> AsyncIterator[ExecutorEvent]:
         # 1. Persist the user message first so it survives crashes. It counts
         #    toward the monthly assistant limit only once the instance's own
@@ -416,6 +572,8 @@ class AgentExecutor:
             session, conversation_id=conversation_id, role="user", content=user_message,
             attachments=attached.meta if attached else None,
         )
+        if turn_state is not None:
+            turn_state["user_message_id"] = user_msg.id
         await conversation_service.update_title_if_empty(
             session, conversation_id,
             user_message.strip() or (", ".join(m["name"] for m in attached.meta) if attached else ""),
@@ -441,11 +599,11 @@ class AgentExecutor:
         # regardless of agent settings or per-agent system prompt. Locks
         # in the propose-vs-action framing and the no-silent-substitution
         # rule. Agents can build on top of these but can't undo them.
-        messages.append(ChatMessage(role="system", content=_RUNTIME_GUARDRAIL))
+        messages.append(ChatMessage(role="system", content=_runtime_guardrail(read_only)))
         # Agent identity — name + description + Securo framing. Ensures
         # the model knows what product it lives in and what role it was
         # configured for, even when the user leaves system_prompt blank.
-        messages.append(ChatMessage(role="system", content=_build_agent_identity_primer(agent)))
+        messages.append(ChatMessage(role="system", content=_build_agent_identity_primer(agent, read_only=read_only)))
         # User-defined system prompt extends/overrides the identity
         # primer. Goes BEFORE the data primers so it shapes the persona,
         # not just the per-turn answer.
@@ -469,7 +627,7 @@ class AgentExecutor:
                 user = await session.get(User, user_id)
                 if user is not None:
                     primer = await context_service.build_context_primer(
-                        session, user, workspace_id=agent.workspace_id
+                        session, user, workspace_id=agent.workspace_id, read_only=read_only,
                     )
                     if primer:
                         messages.append(ChatMessage(role="system", content=primer))
@@ -509,7 +667,9 @@ class AgentExecutor:
             try:
                 messages.append(ChatMessage(
                     role="system",
-                    content=await memory_tool.primer(session, agent, user_id, workspace_id),
+                    content=await memory_tool.primer(
+                        session, agent, user_id, workspace_id, read_only=read_only,
+                    ),
                 ))
             except Exception:  # noqa: BLE001 -- a chat without memory beats no chat
                 logger.exception("memory primer failed; continuing without it")
@@ -564,8 +724,11 @@ class AgentExecutor:
             logger.exception("MCP discovery failed; running without tools")
             handles = []
         discovered = self.mcp.complete_pairs(handles)
-        if discovered is not None:
+        if discovered is not None and not read_only:
+            # A read-only session never writes AgentTool rows (ADR 0003, ADR 0104).
             await agent_service.initialize_tools(session, agent, discovered)
+        if read_only:
+            handles = [h for h in handles if _read_only_tool_allowed(h)]
         if agent.tools_initialized:
             allowed = await agent_service.allowed_tool_pairs(session, agent.id)
         else:
@@ -576,8 +739,12 @@ class AgentExecutor:
         tool_defs = self.mcp.to_provider_tools(handles, allowed=allowed)
         callable_names = {t.name for t in tool_defs}
         # What the person says is learned alongside the answer (ADR 0071); a
-        # routine's run reads memory but learns nothing, no one is there.
-        can_learn = agent.memory_enabled and workspace_id is not None and channel != "routine"
+        # routine's run reads memory but learns nothing, no one is there. A
+        # read-only session also skips learning, so it writes no memory.
+        can_learn = (
+            agent.memory_enabled and workspace_id is not None
+            and channel != "routine" and not read_only
+        )
         if can_navigate:
             tool_defs.append(app_map.definition())
 
@@ -774,6 +941,7 @@ class AgentExecutor:
                         user_id=user_id, workspace_id=workspace_id,
                         conversation_id=conversation_id, agent_id=agent.id,
                         can_navigate=can_navigate,
+                        read_only=read_only,
                     )
                     for c in assembled_calls
                 ])
@@ -928,6 +1096,7 @@ async def _safe_call_tool(
     conversation_id: uuid.UUID,
     agent_id: Optional[uuid.UUID] = None,
     can_navigate: bool = False,
+    read_only: bool = False,
 ) -> dict[str, Any]:
     started = time.time()
     # Only where the tool was offered: a routine run that "calls" it from an
@@ -936,6 +1105,13 @@ async def _safe_call_tool(
         # Built here from the page map: no server, nothing to allow per agent.
         return app_map.call(call.arguments if isinstance(call.arguments, dict) else {})
     if call.name == memory_tool.TOOL_NAME:
+        if read_only:
+            return {
+                "ok": False,
+                "data": None,
+                "text": "Memory can't be changed in a read-only session.",
+                "elapsed_ms": 0,
+            }
         # Learning rounds in the history (ADR 0071) teach a model to "call"
         # remember too. Memory is saved from the person's words already:
         # answer that, and let the chat show nothing for it.

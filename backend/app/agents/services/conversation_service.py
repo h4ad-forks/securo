@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 import uuid
 from datetime import datetime
 from typing import Any, Optional
@@ -8,6 +9,8 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models.conversation import Conversation, Message
+
+PAGE_CONTEXT_LABEL_MAX_CHARS = 120
 
 
 def _like_pattern(term: str) -> str:
@@ -55,6 +58,26 @@ async def get_conversation(
     )).scalar_one_or_none()
 
 
+def page_context_label(page_context: Optional[dict[str, Any]]) -> Optional[str]:
+    """A short human label from a chat's page context blob (ADR 0104).
+
+    Reads `label`, `title`, `page` and then `path`, taking the first
+    non-empty string, collapsing its whitespace and capping it at the
+    column's width. Anything else (a missing key, a number, blank text)
+    is skipped so a new context can replace the stored label.
+    """
+    if not isinstance(page_context, dict):
+        return None
+    for key in ("label", "title", "page", "path"):
+        value = page_context.get(key)
+        if not isinstance(value, str):
+            continue
+        label = " ".join(value.split())
+        if label:
+            return label[:PAGE_CONTEXT_LABEL_MAX_CHARS]
+    return None
+
+
 async def create_conversation(
     session: AsyncSession,
     *,
@@ -63,6 +86,7 @@ async def create_conversation(
     agent_id: uuid.UUID,
     channel: str = "web",
     title: Optional[str] = None,
+    page_context_label: Optional[str] = None,
 ) -> Conversation:
     conv = Conversation(
         workspace_id=workspace_id,
@@ -70,8 +94,28 @@ async def create_conversation(
         agent_id=agent_id,
         channel=channel,
         title=title,
+        page_context_label=page_context_label,
     )
     session.add(conv)
+    await session.commit()
+    await session.refresh(conv)
+    return conv
+
+
+async def update_page_context_label(
+    session: AsyncSession,
+    conversation_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    label: Optional[str],
+) -> Optional[Conversation]:
+    """Store a non-empty page context label on the conversation. An empty or
+    missing label keeps whatever was stored before (ADR 0104)."""
+    conv = await get_conversation(session, conversation_id, workspace_id)
+    if conv is None:
+        return None
+    if not label or conv.page_context_label == label:
+        return conv
+    conv.page_context_label = label
     await session.commit()
     await session.refresh(conv)
     return conv
@@ -149,6 +193,38 @@ async def append_message(
     await session.commit()
     await session.refresh(msg)
     return msg
+
+
+async def record_turn_timing(
+    session: AsyncSession,
+    message_id: uuid.UUID,
+    *,
+    duration_ms: int,
+    stopped: bool,
+) -> None:
+    """Record a chat turn's duration and stop marker on its user message.
+
+    Uses the caller's session and commits, so closing a stopped run still
+    leaves the marker behind for the next history read (ADR 0104). A failed
+    or interrupted transaction is rolled back once and the update retried.
+    """
+    values = {
+        "turn_duration_ms": max(0, int(duration_ms)),
+        "turn_stopped": bool(stopped),
+    }
+    statement = update(Message).where(Message.id == message_id).values(**values)
+    try:
+        await session.execute(statement)
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        await session.execute(statement)
+        await session.commit()
+
+
+def elapsed_ms(started_monotonic: float, now_monotonic: Optional[float] = None) -> int:
+    elapsed = (time.monotonic() if now_monotonic is None else now_monotonic) - started_monotonic
+    return max(0, int(elapsed * 1000))
 
 
 async def update_title_if_empty(

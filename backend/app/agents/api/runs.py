@@ -16,7 +16,7 @@ from starlette.responses import StreamingResponse
 from app.agents.runtime import runs
 from app.agents.services import conversation_service
 from app.core.database import get_async_session
-from app.core.workspace_context import WorkspaceContext, current_workspace, current_writable_workspace
+from app.core.workspace_context import WorkspaceContext, current_workspace
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
@@ -93,9 +93,13 @@ async def follow_run(
 @router.post("/runs/{run_id}/cancel", status_code=202)
 async def cancel_run(
     run_id: uuid.UUID,
-    ctx: WorkspaceContext = Depends(current_writable_workspace),
+    ctx: WorkspaceContext = Depends(current_workspace),
 ):
     info = await _run_in_workspace(run_id, ctx)
+    # A viewer may stop their own run (ADR 0104); a writer may stop any in
+    # the workspace. Stopping someone else's run is refused.
+    if not ctx.can_write and info.get("user_id") != str(ctx.user_id):
+        raise HTTPException(status_code=403, detail="You can only stop your own runs")
     if info.get("status") in runs.ACTIVE:
         await runs.request_cancel(str(run_id))
     return {"run_id": str(run_id), "status": info.get("status")}

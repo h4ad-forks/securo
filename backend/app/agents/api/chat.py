@@ -22,7 +22,7 @@ from app.agents.schemas.conversation import SendMessageRequest
 from app.agents.services import agent_service, chat_attachments, conversation_service, managed_assistant
 from app.core.database import get_async_session
 from app.core.rate_limit import agents_chat_rate_limit
-from app.core.workspace_context import WorkspaceContext, current_writable_workspace
+from app.core.workspace_context import WorkspaceContext, current_workspace
 from app.services import quota_service
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -43,24 +43,24 @@ async def chat(
     agent_id: uuid.UUID,
     body: SendMessageRequest,
     request: Request,
-    # Write-gated for what the agent can do on the caller's behalf, not for
-    # the conversation row it persists. The tool set reachable from here
-    # includes `propose_create_transaction` and its siblings, which write —
-    # so a read-only member chatting could create financial data the HTTP
-    # API would have refused them.
-    #
-    # This deliberately also blocks a viewer from *asking* questions, which
-    # is a real use case (a read-only accountant reading the books). The way
-    # to restore it is to make the tools role-aware so a viewer's session
-    # only exposes the reading ones — not to drop this gate, which would
-    # bring the write path back with it.
-    ctx: WorkspaceContext = Depends(current_writable_workspace),
+    # A viewer may ask the assistant questions too (ADR 0104). Their session
+    # is read-only: tools are filtered to the built-in reading ones, and
+    # memory learning is skipped, so the write path stays out of reach.
+    ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
     agent = await agent_service.get_agent(session, agent_id, ctx.workspace.id)
     if agent is None:
         raise HTTPException(status_code=404, detail="agent not found")
     managed_assistant.refuse_other_agents_on_managed_instance(agent)
+
+    # A viewer, a suspended workspace or a closing account gets the
+    # read-only tool set; writers keep the full set.
+    try:
+        ctx.require_write()
+        read_only = False
+    except HTTPException:
+        read_only = True
 
     # Files are checked before anything is written or streamed, so a refused
     # one answers with a status and leaves no half-sent message (ADR 0067).
@@ -76,6 +76,7 @@ async def chat(
     instance_llm = await uses_instance_connection(session, agent)
     await quota_service.check_assistant_message(session, ctx.workspace.id, instance_llm=instance_llm)
 
+    page_context_label = conversation_service.page_context_label(body.page_context)
     conv = None
     if body.conversation_id:
         conv = await conversation_service.get_conversation(session, body.conversation_id, ctx.workspace.id)
@@ -93,7 +94,14 @@ async def chat(
             user_id=ctx.user_id,
             agent_id=agent_id,
             channel=body.channel,
+            page_context_label=page_context_label,
         )
+    elif page_context_label:
+        updated = await conversation_service.update_page_context_label(
+            session, conv.id, ctx.workspace.id, page_context_label,
+        )
+        if updated is not None:
+            conv = updated
 
     # Read before anything else can expire it.
     conv_id = conv.id
@@ -120,6 +128,7 @@ async def chat(
                 attachments=attachments,
                 # The request's row-security scope, carried to the run's session.
                 bind_user_id=None if getattr(request.state, "access_token", None) else ctx.user_id,
+                read_only=read_only,
             ),
         )
     except runs.RunAlreadyGoing as exc:

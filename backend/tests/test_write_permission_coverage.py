@@ -112,6 +112,12 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     # the requester's own credential — scoped by `user.id`, never by
     # workspace — so it belongs to the same family as passkeys rather than
     # to workspace data.
+    # A viewer chats with only the built-in reading tools and no memory
+    # writes; a writer keeps the full tool set (ADR 0104).
+    ("POST", "/api/agents/{agent_id}/chat"): "read-only tool set for viewers; writes nothing directly",
+    # Stopping a run is allowed for the person who started it, viewer or
+    # writer; someone else's run needs write access (ADR 0104).
+    ("POST", "/api/agents/runs/{run_id}/cancel"): "the run's own user may stop it; others need write access",
     ("POST", "/api/agents/connections"): "the requester's own LLM credentials",
     ("PATCH", "/api/agents/connections/{conn_id}"): "the requester's own LLM credentials",
     ("DELETE", "/api/agents/connections/{conn_id}"): "the requester's own LLM credentials",

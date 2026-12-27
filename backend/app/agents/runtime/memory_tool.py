@@ -31,8 +31,22 @@ GUIDANCE = (
     "claim you can't remember; the person sees what was saved and can undo it."
 )
 
+READ_ONLY_GUIDANCE = (
+    "Memory: below is what you remember about the person and in general, from earlier "
+    "conversations. Use it when relevant, without reciting it. This session is read-only, so "
+    "you cannot save, change or forget memory now; if the person asks you to remember or "
+    "forget something, say that someone who can edit the workspace has to make the change."
+)
 
-async def primer(session: AsyncSession, agent: Agent, user_id: uuid.UUID, workspace_id: uuid.UUID) -> str:
+
+async def primer(
+    session: AsyncSession,
+    agent: Agent,
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    *,
+    read_only: bool = False,
+) -> str:
     """The memory system message: guidance plus every entry this person may read."""
     from app.agents.services.context_service import _user_label
     from app.models.user import User
@@ -40,7 +54,8 @@ async def primer(session: AsyncSession, agent: Agent, user_id: uuid.UUID, worksp
     rows = await memory_service.entries(session, workspace_id, agent.id, user_id)
     user = await session.get(User, user_id)
     person = _user_label(user) if user is not None else "the person"
-    return GUIDANCE + "\n\n" + memory_service.render(rows, person.replace('"', "'"))
+    guidance = READ_ONLY_GUIDANCE if read_only else GUIDANCE
+    return guidance + "\n\n" + memory_service.render(rows, person.replace('"', "'"))
 
 
 async def write_refusal(session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID) -> Optional[str]:

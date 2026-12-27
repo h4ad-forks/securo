@@ -332,6 +332,18 @@ async def _quietly(op: Any) -> None:
         logger.warning("could not record the end of a run")
 
 
+async def _close_stream(stream: Any) -> None:
+    """Close the executor's generator so its turn timing is saved even when
+    the run was stopped between events (ADR 0104)."""
+    aclose = getattr(stream, "aclose", None)
+    if aclose is None:
+        return
+    try:
+        await aclose()
+    except Exception:  # noqa: BLE001 -- a closing error must not hide the run's end
+        logger.warning("could not close the run's executor stream", exc_info=True)
+
+
 async def _execute(
     run_id: str,
     conversation_id: uuid.UUID,
@@ -339,12 +351,13 @@ async def _execute(
     mine: Optional[str] = None,
 ) -> None:
     status = "done"
+    stream = execute()
 
     async def pump() -> None:
         ended = False
         doing = "thinking"
         r = await _redis()
-        async for event in execute():
+        async for event in stream:
             await publish(run_id, event_payload(event))
             ended = ended or event.type == "done"
             now_doing = activity_of(event)
@@ -359,9 +372,22 @@ async def _execute(
     worker = asyncio.create_task(pump())
     why: dict[str, str] = {}
     beat = asyncio.create_task(_heartbeat(run_id, worker, why))
+
+    async def stop_worker_and_close_stream() -> None:
+        if not worker.done():
+            worker.cancel()
+            try:
+                await worker
+            except BaseException:  # noqa: BLE001 -- cancelled or failed is fine here
+                pass
+        await _close_stream(stream)
+
     try:
         await worker
     except asyncio.CancelledError:
+        # Close the executor first so the stopped turn marker is committed
+        # before followers see the final event and reopen the thread.
+        await stop_worker_and_close_stream()
         if why.get("reason") == "stop":
             status = "cancelled"
             await _quietly(publish(run_id, {"type": "error", "error_code": "cancelled", "error_message": RUN_CANCELLED}))
@@ -377,10 +403,12 @@ async def _execute(
     except Exception:  # noqa: BLE001 -- the run must end visibly whatever broke
         status = "failed"
         logger.exception("agent run %s failed in conversation %s", run_id, conversation_id)
+        await stop_worker_and_close_stream()
         await publish(run_id, {"type": "error", "error_code": "unknown", "error_message": CHAT_FAILED})
         await publish(run_id, {"type": "done", "finish_reason": "error"})
     finally:
         beat.cancel()
+        await stop_worker_and_close_stream()
         await _quietly(_finish(run_id, conversation_id, status, mine))
 
 
@@ -452,6 +480,7 @@ def chat_executor(
     instance_llm: bool,
     attachments: Any,
     bind_user_id: Optional[uuid.UUID] = None,
+    read_only: bool = False,
 ) -> Callable[[], AsyncIterator[ExecutorEvent]]:
     """What a chat message runs: the executor in a session of its own.
 
@@ -471,7 +500,7 @@ def chat_executor(
                 yield ExecutorEvent(type="error", error_code="not_found", error_message="agent not found")
                 yield ExecutorEvent(type="done", finish_reason="error")
                 return
-            async for event in AgentExecutor().run(
+            stream = AgentExecutor().run(
                 session=session,
                 agent=agent,
                 user_id=user_id,
@@ -482,7 +511,14 @@ def chat_executor(
                 page_context=page_context,
                 instance_llm=instance_llm,
                 attachments=attachments,
-            ):
-                yield event
+                read_only=read_only,
+            )
+            try:
+                async for event in stream:
+                    yield event
+            finally:
+                aclose = getattr(stream, "aclose", None)
+                if aclose is not None:
+                    await aclose()
 
     return execute

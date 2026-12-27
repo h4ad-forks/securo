@@ -47,6 +47,7 @@ async def build_context_primer(
     *,
     workspace_id: uuid.UUID | None = None,
     max_accounts: int = 10,
+    read_only: bool = False,
 ) -> str:
     """Returns a short Markdown block describing who the user is and
     what their accounts look like in the active workspace. Empty string
@@ -113,6 +114,15 @@ async def build_context_primer(
         "tools instead."
     )
     lines.append("")
+    if read_only:
+        lines.append("Tool-use rules:")
+        lines.append(
+            "- This session is read-only: you only have tools that read data. "
+            "There are no `propose_*` tools and you cannot create or change "
+            "anything. If the user asks for a change, say that someone who "
+            "can edit the workspace has to make it."
+        )
+        return "\n".join(lines).strip()
     lines.append("Tool-use rules:")
     lines.append(
         "- `propose_*` tools NEVER execute the action; they return a preview "

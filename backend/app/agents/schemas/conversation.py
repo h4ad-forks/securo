@@ -21,6 +21,8 @@ class MessageRead(BaseModel):
     attachments: Optional[list[Any]] = None
     input_tokens: Optional[int]
     output_tokens: Optional[int]
+    turn_duration_ms: Optional[int] = None
+    turn_stopped: Optional[bool] = None
     created_at: datetime
 
 
@@ -31,6 +33,7 @@ class ConversationRead(BaseModel):
     agent_id: uuid.UUID
     channel: str
     title: Optional[str]
+    page_context_label: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

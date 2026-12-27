@@ -38,6 +38,9 @@ class Conversation(Base):
     # channel-agnostic; this column lets us segment conversations later.
     channel: Mapped[str] = mapped_column(String(40), default="web")
     title: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    # Where the person was in the app when the thread's last page context
+    # arrived: a short label shown in the chat list (ADR 0104).
+    page_context_label: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     # The last message (its ordinal) the person who started it saw in the
     # chat: an answer after it is unread (ADR 0068). A position, not a time,
     # so two messages written in the same instant are still told apart.
@@ -77,6 +80,10 @@ class Message(Base):
 
     input_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     output_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # A chat turn's wall time and whether it ended stopped (ADR 0104). Set on
+    # the user message that opened the turn; older messages stay unknown.
+    turn_duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    turn_stopped: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     # A person's message that the instance's own LLM connection answered:
     # what the monthly assistant limit counts on a managed instance (ADR 0053).
     instance_llm: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

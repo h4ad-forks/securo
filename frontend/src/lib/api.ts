@@ -3240,6 +3240,8 @@ export interface AgentConversation {
   agent_id: string
   channel: string
   title: string | null
+  /** The page the thread started from or last sent on, when it had one. */
+  page_context_label?: string | null
   created_at: string
   updated_at: string
 }
@@ -3275,6 +3277,10 @@ export interface AgentMessage {
   attachments?: Array<{ name: string; kind: 'image' | 'pdf'; size: number }> | null
   input_tokens: number | null
   output_tokens: number | null
+  /** Persisted turn timing on the user message that opened the turn. */
+  turn_duration_ms?: number | null
+  /** True when the person stopped the turn before it finished. */
+  turn_stopped?: boolean | null
   created_at: string
 }
 

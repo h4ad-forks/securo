@@ -31,6 +31,9 @@ class ToolHandle:
     description: str
     parameters: dict[str, Any]
     is_proposal: bool = False
+    # Built-in tool tags ("read", "propose", ...). Empty for most external
+    # servers, which only expose is_proposal.
+    tags: tuple[str, ...] = ()
 
 
 @dataclass
@@ -483,12 +486,15 @@ class MCPClient:
                 continue
             meta = t.get("_meta") if isinstance(t.get("_meta"), dict) else {}
             extras = meta.get(_SECURO_TOOL_META_KEY) or t.get("_securo") or {}
+            raw_tags = extras.get("tags") if isinstance(extras, dict) else None
+            tags = tuple(str(tag) for tag in raw_tags) if isinstance(raw_tags, list) else ()
             out.append(ToolHandle(
                 server=self.name,
                 name=name,
                 description=t.get("description") or "",
                 parameters=t.get("inputSchema") or {"type": "object", "properties": {}},
                 is_proposal=bool(extras.get("is_proposal", False)),
+                tags=tags,
             ))
         return out
 
