@@ -3195,8 +3195,28 @@ export interface LlmConnection {
   extra: Record<string, unknown>
   is_default: boolean
   has_api_key: boolean
+  /** Result of the last explicit test; null until the connection is tested. */
+  last_test_ok: boolean | null
+  last_test_detail: string | null
+  last_tested_at: string | null
   created_at: string
   updated_at: string
+}
+
+/** A proposal's persisted resolution in a conversation. Absence means pending. */
+export interface ConversationProposalResolution {
+  tool_call_id: string
+  status: 'applied' | 'dismissed'
+  created_ref: string | null
+  resolved_at: string
+  resolved_by: string | null
+}
+
+/** A proposal that has not been applied or dismissed yet. */
+export interface PendingProposal {
+  conversation_id: string
+  tool_call_id: string
+  agent_id: string
 }
 
 export interface LlmConnectionPayload {
@@ -3519,8 +3539,11 @@ export const agents = {
     markRead: async (id: string, through: string): Promise<void> => {
       await api.post(`/agents/conversations/${id}/read`, { through })
     },
-    list: async (agentId?: string, limit = 50): Promise<AgentConversation[]> => {
-      const { data } = await api.get('/agents/conversations', { params: { agent_id: agentId, limit } })
+    list: async (agentId?: string, limit = 50, query?: string): Promise<AgentConversation[]> => {
+      const params: Record<string, string | number> = { limit }
+      if (agentId) params.agent_id = agentId
+      if (query?.trim()) params.query = query.trim()
+      const { data } = await api.get('/agents/conversations', { params })
       return data
     },
     get: async (id: string): Promise<AgentConversation> => {
@@ -3541,6 +3564,34 @@ export const agents = {
     },
     remove: async (id: string): Promise<void> => {
       await api.delete(`/agents/conversations/${id}`)
+    },
+  },
+  // Proposal decisions are stored by the server, not only in this browser.
+  proposals: {
+    list: async (conversationId: string): Promise<ConversationProposalResolution[]> => {
+      const { data } = await api.get(`/agents/conversations/${conversationId}/proposals`)
+      return data.items
+    },
+    pending: async (): Promise<PendingProposal[]> => {
+      const { data } = await api.get('/agents/proposals/pending')
+      return data.items
+    },
+    dismiss: async (conversationId: string, toolCallId: string): Promise<ConversationProposalResolution> => {
+      const { data } = await api.post(
+        `/agents/conversations/${conversationId}/proposals/${encodeURIComponent(toolCallId)}/dismiss`,
+      )
+      return data
+    },
+    markApplied: async (
+      conversationId: string,
+      toolCallId: string,
+      createdRef?: string | null,
+    ): Promise<ConversationProposalResolution> => {
+      const { data } = await api.post(
+        `/agents/conversations/${conversationId}/proposals/${encodeURIComponent(toolCallId)}/applied`,
+        { created_ref: createdRef ?? null },
+      )
+      return data
     },
   },
   // Streaming chat endpoint — caller handles the SSE response themselves

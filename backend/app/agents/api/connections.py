@@ -100,4 +100,6 @@ async def test_connection(
     conn = await connection_service.get_connection(session, conn_id, user.id)
     if conn is None:
         raise HTTPException(status_code=404, detail="connection not found")
-    return await connection_service.test_connection(conn)
+    result = await connection_service.test_connection(conn)
+    await connection_service.record_test_result(session, conn, result)
+    return result

@@ -4,10 +4,15 @@ import uuid
 from datetime import datetime
 from typing import Any, Optional
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models.conversation import Conversation, Message
+
+
+def _like_pattern(term: str) -> str:
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 async def list_conversations(
@@ -15,12 +20,26 @@ async def list_conversations(
     workspace_id: uuid.UUID,
     agent_id: Optional[uuid.UUID] = None,
     limit: int = 50,
+    query: Optional[str] = None,
 ) -> list[Conversation]:
     # A routine's run writes in a conversation of its own, out of the list
     # until someone asks about it (ADR 0070).
     q = select(Conversation).where(Conversation.workspace_id == workspace_id, Conversation.channel != "routine")
     if agent_id:
         q = q.where(Conversation.agent_id == agent_id)
+    term = (query or "").strip()
+    if term:
+        pattern = _like_pattern(term)
+        message_match = (
+            select(Message.id)
+            .where(
+                Message.conversation_id == Conversation.id,
+                Message.content.is_not(None),
+                Message.content.ilike(pattern, escape="\\"),
+            )
+            .exists()
+        )
+        q = q.where(or_(Conversation.title.ilike(pattern, escape="\\"), message_match))
     q = q.order_by(Conversation.updated_at.desc()).limit(limit)
     return list((await session.execute(q)).scalars().all())
 

@@ -2,7 +2,18 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, false
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -76,3 +87,39 @@ class Message(Base):
     __table_args__ = (
         Index("ix_agent_messages_conv_ord", "conversation_id", "ordinal"),
     )
+
+
+class AgentProposalResolution(Base):
+    """A person's decision on a proposal tool call in a conversation (ADR 0103).
+
+    The proposal itself lives in the message tool result; this row records
+    whether it was applied or dismissed, by whom, when, and what it created.
+    No row means the proposal is still pending.
+    """
+
+    __tablename__ = "agent_proposal_resolutions"
+    __table_args__ = (
+        UniqueConstraint(
+            "conversation_id",
+            "tool_call_id",
+            name="uq_agent_proposal_resolutions_conv_tool",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agent_conversations.id", ondelete="CASCADE"), index=True
+    )
+    tool_call_id: Mapped[str] = mapped_column(String(255))
+    # "applied" or "dismissed".
+    status: Mapped[str] = mapped_column(String(20))
+    # What applying the proposal created, when the caller knows.
+    created_ref: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    resolved_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    resolved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

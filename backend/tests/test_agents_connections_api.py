@@ -213,6 +213,87 @@ async def test_test_connection_404_for_unknown(client, auth_headers, test_user):
 
 
 @pytest.mark.asyncio
+async def test_connection_starts_without_test_health(client, auth_headers, test_user):
+    r = await client.post(
+        "/api/agents/connections",
+        json={"name": "A", "kind": "ollama"},
+        headers=auth_headers,
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["last_test_ok"] is None
+    assert body["last_test_detail"] is None
+    assert body["last_tested_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_test_connection_persists_success_health(client, auth_headers, test_user):
+    r = await client.post(
+        "/api/agents/connections",
+        json={"name": "A", "kind": "ollama"},
+        headers=auth_headers,
+    )
+    cid = r.json()["id"]
+
+    async def fake_probe(conn):
+        return {"ok": True, "detail": "reachable (1 models)", "models": ["llama3"]}
+
+    with patch(
+        "app.agents.api.connections.connection_service.test_connection",
+        side_effect=fake_probe,
+    ):
+        r = await client.post(
+            f"/api/agents/connections/{cid}/test", headers=auth_headers
+        )
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is True
+    assert r.json()["detail"] == "reachable (1 models)"
+
+    r = await client.get(f"/api/agents/connections/{cid}", headers=auth_headers)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["last_test_ok"] is True
+    assert body["last_test_detail"] == "reachable (1 models)"
+    assert body["last_tested_at"] is not None
+
+    listing = await client.get("/api/agents/connections", headers=auth_headers)
+    assert listing.status_code == 200
+    assert listing.json()[0]["last_test_ok"] is True
+    assert listing.json()[0]["last_test_detail"] == "reachable (1 models)"
+    assert listing.json()[0]["last_tested_at"] is not None
+
+
+@pytest.mark.asyncio
+async def test_test_connection_persists_failure_health(client, auth_headers, test_user):
+    r = await client.post(
+        "/api/agents/connections",
+        json={"name": "A", "kind": "ollama"},
+        headers=auth_headers,
+    )
+    cid = r.json()["id"]
+
+    async def fake_probe(conn):
+        return {"ok": False, "detail": "unreachable at http://ollama:11434"}
+
+    with patch(
+        "app.agents.api.connections.connection_service.test_connection",
+        side_effect=fake_probe,
+    ):
+        r = await client.post(
+            f"/api/agents/connections/{cid}/test", headers=auth_headers
+        )
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is False
+    assert r.json()["detail"] == "unreachable at http://ollama:11434"
+
+    r = await client.get(f"/api/agents/connections/{cid}", headers=auth_headers)
+    body = r.json()
+    assert body["last_test_ok"] is False
+    assert body["last_test_detail"] == "unreachable at http://ollama:11434"
+    assert body["last_tested_at"] is not None
+
+
+@pytest.mark.asyncio
 async def test_unauthenticated_connections_rejected(client):
     r = await client.get("/api/agents/connections")
     assert r.status_code == 401

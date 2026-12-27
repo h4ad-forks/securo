@@ -13,6 +13,11 @@ from app.agents.schemas.connection import (
 from app.agents.schemas.conversation import (
     ConversationRead,
     MessageRead,
+    PendingProposalList,
+    PendingProposalRead,
+    ProposalAppliedRequest,
+    ProposalResolutionList,
+    ProposalResolutionRead,
     SendMessageRequest,
 )
 
@@ -27,5 +32,10 @@ __all__ = [
     "ConnectionUpdate",
     "ConversationRead",
     "MessageRead",
+    "PendingProposalList",
+    "PendingProposalRead",
+    "ProposalAppliedRequest",
+    "ProposalResolutionList",
+    "ProposalResolutionRead",
     "SendMessageRequest",
 ]

@@ -35,6 +35,34 @@ class ConversationRead(BaseModel):
     updated_at: datetime
 
 
+class ProposalResolutionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    tool_call_id: str
+    status: str
+    created_ref: Optional[str]
+    resolved_at: datetime
+    resolved_by: Optional[uuid.UUID]
+
+
+class ProposalResolutionList(BaseModel):
+    items: list[ProposalResolutionRead]
+
+
+class ProposalAppliedRequest(BaseModel):
+    created_ref: Optional[str] = Field(None, max_length=255)
+
+
+class PendingProposalRead(BaseModel):
+    conversation_id: uuid.UUID
+    tool_call_id: str
+    agent_id: uuid.UUID
+
+
+class PendingProposalList(BaseModel):
+    items: list[PendingProposalRead]
+
+
 PAGE_CONTEXT_MAX_CHARS = 4000
 
 

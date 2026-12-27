@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Any, Optional
@@ -279,3 +280,15 @@ async def test_connection(conn: LlmConnection) -> dict[str, Any]:
         return _unreachable(attempted, exc)
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "detail": str(exc).strip() or type(exc).__name__}
+
+
+async def record_test_result(
+    session: AsyncSession, conn: LlmConnection, result: dict[str, Any]
+) -> None:
+    """Keep the outcome of a probe on the connection row (ADR 0103)."""
+    conn.last_test_ok = bool(result.get("ok"))
+    detail = result.get("detail")
+    conn.last_test_detail = str(detail) if detail is not None else None
+    conn.last_tested_at = datetime.now(timezone.utc)
+    await session.commit()
+    await session.refresh(conn)

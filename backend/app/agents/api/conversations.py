@@ -8,8 +8,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.schemas.conversation import ConversationRead, MessageRead
-from app.agents.services import agent_service, conversation_service, managed_assistant
+from app.agents.schemas.conversation import (
+    ConversationRead,
+    MessageRead,
+    PendingProposalList,
+    PendingProposalRead,
+    ProposalAppliedRequest,
+    ProposalResolutionList,
+    ProposalResolutionRead,
+)
+from app.agents.services import (
+    agent_service,
+    conversation_service,
+    managed_assistant,
+    proposal_service,
+)
 from app.core.database import get_async_session
 from app.core.rate_limit import agents_chat_rate_limit
 from app.core.workspace_context import (
@@ -38,11 +51,12 @@ _TITLE_PROMPT = (
 async def list_conversations(
     agent_id: Optional[uuid.UUID] = Query(None),
     limit: int = Query(50, ge=1, le=200),
+    query: Optional[str] = Query(None, max_length=200),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
     return await conversation_service.list_conversations(
-        session, ctx.workspace.id, agent_id=agent_id, limit=limit
+        session, ctx.workspace.id, agent_id=agent_id, limit=limit, query=query
     )
 
 
@@ -119,6 +133,91 @@ async def list_messages(
     if conv is None:
         raise HTTPException(status_code=404, detail="conversation not found")
     return await conversation_service.list_messages(session, conversation_id, limit=limit)
+
+
+@router.get(
+    "/conversations/{conversation_id}/proposals",
+    response_model=ProposalResolutionList,
+)
+async def list_proposal_resolutions(
+    conversation_id: uuid.UUID,
+    ctx: WorkspaceContext = Depends(current_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    try:
+        rows = await proposal_service.list_resolutions(
+            session, workspace_id=ctx.workspace.id, conversation_id=conversation_id
+        )
+    except proposal_service.ProposalNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return ProposalResolutionList(
+        items=[ProposalResolutionRead.model_validate(row) for row in rows]
+    )
+
+
+@router.post(
+    "/conversations/{conversation_id}/proposals/{tool_call_id}/dismiss",
+    response_model=ProposalResolutionRead,
+)
+async def dismiss_proposal(
+    conversation_id: uuid.UUID,
+    tool_call_id: str,
+    ctx: WorkspaceContext = Depends(current_writable_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    try:
+        row = await proposal_service.resolve_proposal(
+            session,
+            workspace_id=ctx.workspace.id,
+            conversation_id=conversation_id,
+            tool_call_id=tool_call_id,
+            status="dismissed",
+            resolved_by=ctx.user_id,
+        )
+    except proposal_service.ProposalNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except proposal_service.ProposalConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ProposalResolutionRead.model_validate(row)
+
+
+@router.post(
+    "/conversations/{conversation_id}/proposals/{tool_call_id}/applied",
+    response_model=ProposalResolutionRead,
+)
+async def mark_proposal_applied(
+    conversation_id: uuid.UUID,
+    tool_call_id: str,
+    body: Optional[ProposalAppliedRequest] = None,
+    ctx: WorkspaceContext = Depends(current_writable_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    try:
+        row = await proposal_service.resolve_proposal(
+            session,
+            workspace_id=ctx.workspace.id,
+            conversation_id=conversation_id,
+            tool_call_id=tool_call_id,
+            status="applied",
+            resolved_by=ctx.user_id,
+            created_ref=body.created_ref if body else None,
+        )
+    except proposal_service.ProposalNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except proposal_service.ProposalConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ProposalResolutionRead.model_validate(row)
+
+
+@router.get("/proposals/pending", response_model=PendingProposalList)
+async def list_pending_proposals(
+    ctx: WorkspaceContext = Depends(current_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    items = await proposal_service.pending_proposals(
+        session, workspace_id=ctx.workspace.id
+    )
+    return PendingProposalList(items=[PendingProposalRead(**item) for item in items])
 
 
 @router.patch("/conversations/{conversation_id}", response_model=ConversationRead)

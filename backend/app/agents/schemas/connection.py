@@ -40,6 +40,9 @@ class ConnectionRead(BaseModel):
     extra: dict[str, Any]
     is_default: bool
     has_api_key: bool
+    last_test_ok: Optional[bool] = None
+    last_test_detail: Optional[str] = None
+    last_tested_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
@@ -54,6 +57,9 @@ class ConnectionRead(BaseModel):
             extra=row.extra or {},
             is_default=bool(row.is_default),
             has_api_key=bool(row.api_key_encrypted),
+            last_test_ok=row.last_test_ok,
+            last_test_detail=row.last_test_detail,
+            last_tested_at=row.last_tested_at,
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
