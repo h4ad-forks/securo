@@ -761,6 +761,7 @@ async def apply_proposal(
     preview that drifted refreshes the stored payload and refuses with
     ``ProposalStaleError``. Nothing is written when the approver may not.
     """
+    import mcp_server.tools  # noqa: F401  registers the built-in proposal tools in this process
     from mcp_server.auth import CallContext, ToolAccessDenied, authorize_call
     from mcp_server.registry import REGISTRY
 
