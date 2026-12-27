@@ -174,6 +174,13 @@ PARAM_WORLD_KEYS_BY_OPERATION.update({
     for method, route in (("GET", "loan-schedule"), ("POST", "loan-balance"))
 })
 
+# Queries the generated values cannot express. The placeholder date is the same
+# for every date parameter, which no range query accepts (a window needs a start
+# before its end), so those routes would only ever be checked for their 422.
+QUERY_OVERRIDES: dict[tuple[str, str], dict[str, str]] = {
+    ("GET", "/api/assets/attribution"): {"from": "2025-01-02", "to": "2025-03-31"},
+}
+
 @dataclass(frozen=True)
 class KnownBug:
     """A bug on the baseline branch: what the route *should* answer, and why it doesn't."""
@@ -294,6 +301,7 @@ def query_for(op: Operation, world: dict) -> dict:
     for param in op.params:
         if param["in"] == "query" and param.get("required"):
             query[param["name"]] = value_for(param["name"], param.get("schema", {}), COMPONENTS, world)
+    query.update(QUERY_OVERRIDES.get((op.method, op.path), {}))
     return query
 
 

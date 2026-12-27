@@ -31,6 +31,7 @@ from app.api.recurring_transactions import router as recurring_router
 from app.api.reconciliation import router as reconciliation_router
 from app.api.rules import router as rules_router
 from app.api.assets import router as assets_router
+from app.api.attribution import router as attribution_router
 from app.api.asset_groups import router as asset_groups_router
 from app.api.asset_incomes import router as asset_incomes_router
 from app.api.price_history import router as price_history_router
@@ -404,6 +405,9 @@ app.include_router(budgets_router)
 
 app.include_router(goals_router)
 app.include_router(groups_router)
+# Above assets_router on purpose: that router owns /api/assets/{asset_id}, and
+# route matching is in registration order, so this one has to come first.
+app.include_router(attribution_router)
 app.include_router(assets_router)
 app.include_router(asset_groups_router)
 app.include_router(asset_incomes_router)
