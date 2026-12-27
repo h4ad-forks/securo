@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   fiscal: { jurisdictions: vi.fn() },
   currencies: { list: vi.fn() },
   auth: { me: vi.fn() },
+  pluggyConfigs: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
 }))
 
 vi.mock('@/lib/api', () => api)
