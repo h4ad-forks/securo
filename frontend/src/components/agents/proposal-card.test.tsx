@@ -41,6 +41,7 @@ const {
   updatePayee,
   mergePayees,
   listProposals,
+  pendingProposals,
   dismissProposal,
   markAppliedProposal,
   markUndoneProposal,
@@ -81,6 +82,7 @@ const {
     removeRoutine: vi.fn(),
     createGroup: vi.fn(),
     listProposals: vi.fn(),
+    pendingProposals: vi.fn(),
     dismissProposal: vi.fn(),
     markAppliedProposal: vi.fn(),
     markUndoneProposal: vi.fn(),
@@ -91,6 +93,7 @@ vi.mock('@/lib/api', () => ({
   agents: {
     proposals: {
       list: listProposals,
+      pending: pendingProposals,
       dismiss: dismissProposal,
       markApplied: markAppliedProposal,
       markUndone: markUndoneProposal,
@@ -147,6 +150,8 @@ afterEach(async () => {
 
 beforeEach(() => {
   listProposals.mockReset()
+  pendingProposals.mockReset()
+  pendingProposals.mockResolvedValue([])
   dismissProposal.mockReset()
   markAppliedProposal.mockReset()
 })
@@ -2147,5 +2152,101 @@ describe('ProposalCard undo', () => {
     renderWithProviders(<ProposalCard toolCallId="call-local-undo" data={budgetProposal} />)
     expect(await screen.findByText(undoneText())).toBeInTheDocument()
     expect(screen.getByText(undoneDetailText())).toBeInTheDocument()
+  })
+})
+
+describe('ProposalCard in a thread (Inbox only)', () => {
+  const data: ProposalData = {
+    kind: 'create_budget',
+    proposed: {
+      category_id: 'cat-1',
+      category_name: 'Dining',
+      amount: 900,
+      currency: 'USD',
+      month: '2026-12-01',
+      is_recurring: true,
+    },
+  }
+
+  it('shows Waiting in Inbox with a direct link and no decision buttons', async () => {
+    listProposals.mockResolvedValue([])
+    pendingProposals.mockResolvedValue([
+      {
+        conversation_id: 'conv-1',
+        tool_call_id: 'call-budget',
+        agent_id: 'agent-1',
+        proposal_id: 'proposal-uuid-1',
+      },
+    ])
+    renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={data}
+        conversationId="conv-1"
+        inboxOnly
+      />,
+    )
+
+    expect(await screen.findByText('Waiting in Inbox')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+    const link = screen.getByTestId('proposal-inbox-link')
+    expect(link).toHaveAttribute(
+      'href',
+      `/inbox/${encodeURIComponent('proposal:proposal-uuid-1')}`,
+    )
+  })
+
+  it('hides Undo when applied and reads the server resolution', async () => {
+    pendingProposals.mockResolvedValue([])
+    listProposals.mockResolvedValue([
+      {
+        tool_call_id: 'call-budget',
+        status: 'applied',
+        created_ref: 'budget-1',
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      },
+    ])
+    renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={data}
+        conversationId="conv-1"
+        inboxOnly
+      />,
+    )
+
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: undoText() })).not.toBeInTheDocument()
+  })
+
+  it('hides Ask again when dismissed in a thread', async () => {
+    pendingProposals.mockResolvedValue([])
+    listProposals.mockResolvedValue([
+      {
+        tool_call_id: 'call-budget',
+        status: 'dismissed',
+        created_ref: null,
+        resolved_at: '2026-12-26T12:00:00Z',
+        resolved_by: 'user-1',
+      },
+    ])
+    renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={data}
+        conversationId="conv-1"
+        onAskAgain={vi.fn()}
+        inboxOnly
+      />,
+    )
+
+    expect(
+      await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' })),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Ask for a different amount' }),
+    ).not.toBeInTheDocument()
   })
 })

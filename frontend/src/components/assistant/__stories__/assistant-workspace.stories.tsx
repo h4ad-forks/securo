@@ -203,7 +203,7 @@ function sseStream(events: Array<{ event: string; data: Record<string, unknown> 
 
 function baseHandlers(options: {
   messages?: Record<string, AgentMessage[]>
-  pending?: Array<{ conversation_id: string; tool_call_id: string; agent_id: string }>
+  pending?: Array<{ conversation_id: string; tool_call_id: string; agent_id: string; proposal_id?: string | null }>
   resolutions?: Record<string, Array<{ tool_call_id: string; status: 'applied' | 'dismissed'; created_ref: string | null; resolved_at: string; resolved_by: string | null }>>
   activeRuns?: Array<{ run_id: string; conversation_id: string | null; agent_id: string | null; label: string; activity: string; started_at: number }>
   emptyCapabilities?: boolean
@@ -379,7 +379,14 @@ export const ProposalWaiting: Story = {
     msw: {
       handlers: baseHandlers({
         messages: { 'conv-proposal': proposalMessages() },
-        pending: [{ conversation_id: 'conv-proposal', tool_call_id: 'call-budget', agent_id: 'agent-finance' }],
+        pending: [
+          {
+            conversation_id: 'conv-proposal',
+            tool_call_id: 'call-budget',
+            agent_id: 'agent-finance',
+            proposal_id: 'proposal-story-budget',
+          },
+        ],
         resolutions: { 'conv-proposal': [] },
       }),
     },

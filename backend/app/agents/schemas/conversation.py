@@ -66,6 +66,8 @@ class PendingProposalRead(BaseModel):
     conversation_id: uuid.UUID
     tool_call_id: str
     agent_id: uuid.UUID
+    #: The persisted Inbox proposal for this tool call, when one was recorded.
+    proposal_id: Optional[uuid.UUID] = None
 
 
 class PendingProposalList(BaseModel):

@@ -3326,6 +3326,8 @@ export interface PendingProposal {
   conversation_id: string
   tool_call_id: string
   agent_id: string
+  /** The persisted Inbox record; absent for legacy proposals without one. */
+  proposal_id?: string | null
 }
 
 export interface LlmConnectionPayload {

@@ -456,6 +456,18 @@ async def pending_proposals(
     by_conversation: dict[uuid.UUID, list[Message]] = {}
     for message in messages:
         by_conversation.setdefault(message.conversation_id, []).append(message)
+    # The Inbox record gives the thread card a direct link to its item.
+    stored = {
+        (row.conversation_id, row.tool_call_id): row.id
+        for row in (await session.execute(
+            select(AgentProposal).where(
+                AgentProposal.workspace_id == workspace_id,
+                AgentProposal.conversation_id.in_(conversation_ids),
+                AgentProposal.status == "pending",
+                AgentProposal.tool_call_id.is_not(None),
+            )
+        )).scalars().all()
+    }
 
     items: list[dict[str, Any]] = []
     for conv in conversations:
@@ -471,6 +483,7 @@ async def pending_proposals(
                     "conversation_id": conv.id,
                     "tool_call_id": tool_call_id,
                     "agent_id": conv.agent_id,
+                    "proposal_id": stored.get((conv.id, tool_call_id)),
                 })
     return items
 

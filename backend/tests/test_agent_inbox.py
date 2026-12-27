@@ -193,6 +193,8 @@ async def test_external_preview_is_recorded_deduplicated_and_applied_skipped(
 
 
 async def test_thread_and_routine_proposals_keep_their_source(
+    client,
+    auth_headers,
     session: AsyncSession,
     test_user: User,
     test_workspace: Workspace,
@@ -232,6 +234,17 @@ async def test_thread_and_routine_proposals_keep_their_source(
     assert thread_row.tool_call_id == "tc-thread"
     assert thread_row.user_id == test_user.id
     assert thread_row.routine_id is None and thread_row.run_id is None
+
+    pending = await client.get("/api/agents/proposals/pending", headers=auth_headers)
+    assert pending.status_code == 200
+    assert pending.json()["items"] == [
+        {
+            "conversation_id": str(conv.id),
+            "tool_call_id": "tc-thread",
+            "agent_id": str(test_agent.id),
+            "proposal_id": str(thread_row.id),
+        }
+    ]
 
     routine, run, run_conv = await _routine_run(
         session,

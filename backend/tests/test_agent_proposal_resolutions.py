@@ -401,6 +401,7 @@ async def test_pending_proposals_scope_and_resolution_filter(
             "conversation_id": str(conv.id),
             "tool_call_id": "still-pending",
             "agent_id": str(test_agent.id),
+            "proposal_id": None,
         }
     ]
 

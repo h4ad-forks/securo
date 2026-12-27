@@ -52,6 +52,9 @@ vi.mock('@xyflow/react', async () => {
 const api = vi.hoisted(() => ({
   agents: {
     list: vi.fn(),
+    voiceInput: { status: vi.fn() },
+    conversations: { messages: vi.fn(), list: vi.fn(), get: vi.fn() },
+    proposals: { pending: vi.fn() },
     routines: {
       list: vi.fn(),
       create: vi.fn(),
@@ -202,6 +205,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   api.agents.list.mockResolvedValue([finance, budget])
   api.agents.routines.list.mockResolvedValue([routine(), monthly])
+  api.agents.voiceInput.status.mockResolvedValue({ enabled: false })
+  api.agents.proposals.pending.mockResolvedValue([])
   api.agents.routines.runs.mockResolvedValue([runSummary()])
   api.agents.routines.run.mockResolvedValue({
     ...runSummary(),
@@ -296,6 +301,30 @@ describe('RoutinesPage detail', () => {
 })
 
 describe('RoutinesPage builder', () => {
+  it('embeds the assistant conversation in the builder and returns to the inspector', async () => {
+    api.agents.routines.list.mockResolvedValue([])
+    renderAt('/routines/new?template=categorize')
+    const assistant = await screen.findByRole('button', { name: /Describe it to the assistant/ })
+    expect(assistant).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(assistant)
+    const pane = await screen.findByTestId('routine-assistant-pane')
+    expect(pane).toHaveTextContent('Finance assistant')
+    expect(within(pane).getByTestId('routine-assistant-empty')).toHaveTextContent(
+      'Describe the routine you want',
+    )
+    expect(screen.queryByRole('button', { name: 'Create routine' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('routine-assistant-pane')).toHaveTextContent('Creates a routine with you')
+    fireEvent.click(
+      within(pane).getByRole('button', { name: /Send me a monthly spending review/ }),
+    )
+    const composer = within(pane).getByRole('textbox', { name: 'Message Finance assistant' })
+    expect(composer).toHaveValue('Send me a monthly spending review on the 25th at 9:00.')
+    expect(within(pane).getByRole('button', { name: 'Send message' })).toBeEnabled()
+    fireEvent.click(within(pane).getByRole('button', { name: 'Adjust manually' }))
+    expect(await screen.findByTestId('routine-builder-inspector')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create routine' })).toBeInTheDocument()
+  })
+
   it('creates a routine from the categorize template with its event trigger and approval policy', async () => {
     api.agents.routines.list.mockResolvedValue([])
     renderAt('/routines/new?template=categorize')

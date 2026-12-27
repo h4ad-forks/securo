@@ -4268,7 +4268,10 @@
       "undoneDetail": "השינויים הוחזרו",
       "undoneToast": "השינוי בוטל",
       "undoFailed": "לא ניתן היה לבטל את השינוי",
-      "undoPersistFailed": "השינוי הוחזר, אבל לא ניתן היה לשמור את ההחלטה."
+      "undoPersistFailed": "השינוי הוחזר, אבל לא ניתן היה לשמור את ההחלטה.",
+      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
+      "reviewInInbox": "Review in Inbox",
+      "waitingInInbox": "Waiting in Inbox"
     },
     "conversation": {
       "rename": "שינוי שם",
@@ -7079,7 +7082,8 @@
       "nodeHint": "Select a node to edit its settings",
       "rulesNote": "Rules always run first. The assistant only sees what no rule matched.",
       "subtitle": "Set up how this routine runs. You can change it any time.",
-      "timezoneNote": "Times are in the workspace timezone ({{tz}})."
+      "timezoneNote": "Times are in the workspace timezone ({{tz}}).",
+      "assistantSubtitle": "Describe what you want. The assistant drafts the routine and you review it before anything is created."
     },
     "builderRailAria": "Routine templates",
     "cap": {
@@ -7175,6 +7179,20 @@
     "unknownRoutine": "Routine",
     "notFound": "Routine not found.",
     "notFoundCrumb": "Not found",
-    "emptySubtitleAgent": "No routines for {{name}} yet. Start from a template or describe one to the assistant."
+    "emptySubtitleAgent": "No routines for {{name}} yet. Start from a template or describe one to the assistant.",
+    "adjustManually": "Adjust manually",
+    "assistantEmpty": "The assistant drafts a routine and prepares a proposal. Nothing is created until you apply it in Inbox.",
+    "assistantEmptyTitle": "Describe the routine you want",
+    "assistantNoAgent": "Pick an agent in the manual builder first.",
+    "assistantPaneAria": "Assistant",
+    "assistantPaneSub": "Creates a routine with you",
+    "assistantPlaceholder": "Describe the routine you want…",
+    "assistantStarters": {
+      "categorize": "Categorize my new transactions, but ask me about new merchants.",
+      "monthly": "Send me a monthly spending review on the 25th at 9:00.",
+      "subscriptions": "Audit my subscriptions every Monday morning."
+    },
+    "assistantStartersLabel": "Suggested prompts",
+    "assistantTitle": "Assistant"
   }
 }

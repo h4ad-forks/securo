@@ -39,6 +39,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tag } from '@/components/agents/management/primitives'
 import { RoutineFlow } from '@/components/routines/RoutineFlow'
+import { RoutineAssistantPane } from '@/components/routines/RoutineAssistantPane'
 import { buildRoutineFlowModel, DEFAULT_FLOW_NODE } from '@/components/routines/flow-model'
 import { ROUTINES_KEY } from '@/components/routines/use-routine-actions'
 import {
@@ -326,7 +327,8 @@ function BuilderRail({
   templates,
   selectedTemplate,
   onPickTemplate,
-  assistantHref,
+  onOpenAssistant,
+  assistantActive,
   selectedAgentName,
   editing,
   routineId,
@@ -335,7 +337,8 @@ function BuilderRail({
   templates: RoutineTemplate[]
   selectedTemplate: RoutineTemplateKey | null
   onPickTemplate: (tpl: RoutineTemplate) => void
-  assistantHref: string
+  onOpenAssistant: () => void
+  assistantActive: boolean
   selectedAgentName: string
   editing: boolean
   routineId?: string
@@ -412,9 +415,16 @@ function BuilderRail({
       </div>
 
       <div className="mt-2 border-t border-border px-2 py-2.5">
-        <Link
-          to={assistantHref}
-          className="flex items-start gap-2.5 rounded-[10px] border border-border bg-background px-2.5 py-2 text-start transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <button
+          type="button"
+          onClick={onOpenAssistant}
+          aria-pressed={assistantActive}
+          className={cn(
+            'flex w-full items-start gap-2.5 rounded-[10px] border px-2.5 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            assistantActive
+              ? 'border-primary/60 bg-accent/50 text-foreground'
+              : 'border-border bg-background hover:bg-muted/60',
+          )}
         >
           <span className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-accent text-primary">
             <Sparkles className="size-3.5" aria-hidden="true" />
@@ -427,7 +437,7 @@ function BuilderRail({
               {t('routines.describeToAssistantSub', 'Tell {{name}} what to do', { name: selectedAgentName })}
             </span>
           </span>
-        </Link>
+        </button>
         <p className="mt-1.5 px-1 text-[11.5px] leading-relaxed text-muted-foreground">
           {t('routines.assistantHint', 'You can edit everything before it runs. The assistant proposes a routine that waits in Inbox.')}
         </p>
@@ -490,6 +500,8 @@ export function RoutineBuilder({
     return (passedTemplate ?? TEMPLATE_BY_KEY.categorize).key
   })
   const [selectedNode, setSelectedNode] = useState<string>(DEFAULT_FLOW_NODE)
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const [assistantConversationId, setAssistantConversationId] = useState<string | null>(null)
   const editing = !!routine
   const tzLabel = tz ?? 'UTC'
 
@@ -567,6 +579,7 @@ export function RoutineBuilder({
   const pickTemplate = (tpl: RoutineTemplate) => {
     setSelectedTemplate(tpl.key)
     setSelectedNode(DEFAULT_FLOW_NODE)
+    setAssistantOpen(false)
     setDraft((current) => {
       const trigger = tpl.trigger
       return {
@@ -581,10 +594,6 @@ export function RoutineBuilder({
       }
     })
   }
-
-  const assistantHref = draft.agentId
-    ? `/assistant/new?agent=${encodeURIComponent(draft.agentId)}`
-    : '/assistant/new'
 
   const flowHint = t('routines.builder.livePreview', 'Live preview')
   const legendHint = t('routines.builder.nodeHint', 'Select a node to edit its settings')
@@ -645,7 +654,8 @@ export function RoutineBuilder({
           templates={ROUTINE_TEMPLATES}
           selectedTemplate={selectedTemplate}
           onPickTemplate={pickTemplate}
-          assistantHref={assistantHref}
+          onOpenAssistant={() => setAssistantOpen(true)}
+          assistantActive={assistantOpen}
           selectedAgentName={selectedAgentName}
           editing={editing}
           routineId={routine?.id}
@@ -665,16 +675,18 @@ export function RoutineBuilder({
                 {t('common.cancel', 'Cancel')}
               </Link>
             </Button>
-            <Button
-              size="sm"
-              className="h-8 px-3 text-xs"
-              disabled={!complete || save.isPending}
-              onClick={() => save.mutate()}
-            >
-              {editing
-                ? t('routines.saveChanges', 'Save changes')
-                : t('routines.createRoutine', 'Create routine')}
-            </Button>
+            {!assistantOpen ? (
+              <Button
+                size="sm"
+                className="h-8 px-3 text-xs"
+                disabled={!complete || save.isPending}
+                onClick={() => save.mutate()}
+              >
+                {editing
+                  ? t('routines.saveChanges', 'Save changes')
+                  : t('routines.createRoutine', 'Create routine')}
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -684,9 +696,14 @@ export function RoutineBuilder({
             {editing ? t('routines.editTitle', 'Edit routine') : t('routines.newTitle', 'New routine')}
           </h1>
           <p className="mt-1 max-w-[600px] text-[13px] leading-relaxed text-muted-foreground">
-            {editing
-              ? t('routines.builder.editSubtitle', 'Update how this routine runs. Changes take effect when you save.')
-              : t('routines.builder.subtitle', 'Set up how this routine runs. You can change it any time.')}
+            {assistantOpen
+              ? t(
+                  'routines.builder.assistantSubtitle',
+                  'Describe what you want. The assistant drafts the routine and you review it before anything is created.',
+                )
+              : editing
+                ? t('routines.builder.editSubtitle', 'Update how this routine runs. Changes take effect when you save.')
+                : t('routines.builder.subtitle', 'Set up how this routine runs. You can change it any time.')}
           </p>
         </div>
 
@@ -754,7 +771,15 @@ export function RoutineBuilder({
       </PaneScroll>
         </>
       }
-      inspector={
+      inspector={assistantOpen ? (
+        <RoutineAssistantPane
+          agent={selectedAgent}
+          agents={agents}
+          conversationId={assistantConversationId}
+          onConversationId={setAssistantConversationId}
+          onClose={() => setAssistantOpen(false)}
+        />
+      ) : (
       <Inspector label={t('routines.builder.inspectorAria', 'Step settings')} testId="routine-builder-inspector">
         <div className="px-1 pb-3">
           <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
@@ -1015,7 +1040,10 @@ export function RoutineBuilder({
                 <Select
                   value={draft.agentId}
                   disabled={editing || !canWrite}
-                  onValueChange={(value) => setDraft((current) => ({ ...current, agentId: value }))}
+                  onValueChange={(value) => {
+                    setDraft((current) => ({ ...current, agentId: value }))
+                    setAssistantConversationId(null)
+                  }}
                 >
                   <SelectTrigger aria-label={t('routines.fields.agent', 'Agent')} className="h-9 w-full text-sm">
                     <SelectValue />
@@ -1077,7 +1105,7 @@ export function RoutineBuilder({
           {t('routines.builder.timezoneNote', 'Times are in the workspace timezone ({{tz}}).', { tz: tzLabel })}
         </InspectorPolicy>
       </Inspector>
-      }
+      )}
     />
   )
 }

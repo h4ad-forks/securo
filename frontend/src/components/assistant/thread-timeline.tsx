@@ -480,6 +480,7 @@ export function ThreadTimeline({
                   onResolved={onResolved}
                   onAskAgain={onAskAgain}
                   readOnly={readOnly}
+                  inboxOnly
                 />
               </div>
             )
