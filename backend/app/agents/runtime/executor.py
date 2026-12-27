@@ -272,6 +272,20 @@ _RUNTIME_GUARDRAIL = (
     "     Name only the real source and date range you used; omit it when "
     "there is no data source.\n"
     "\n"
+    "5c. Follow-up suggestions: after the answer, you may emit one final "
+    "fenced block tagged `securo-followups`. The body is JSON with 2 to 3 "
+    "short, natural follow-up questions the person might ask next, written "
+    "in the language of your reply, for example:\n"
+    "\n"
+    '```securo-followups\n'
+    '{"items":["Break it down by month",'
+    '"Compare with my dining budget","Show the 14 transactions"]}\n'
+    "```\n"
+    "\n"
+    "Only include this block when it is genuinely useful and grounded in the "
+    "conversation and tool results. Never include invented amounts or facts "
+    "in a question, and never put a code fence inside an item.\n"
+    "\n"
     "6. Knowledge base: if `search_knowledge_base` is available, the user "
     "has uploaded reference documents to this agent. Treat the KB as the "
     "authoritative source for anything that is NOT plainly transactional "
