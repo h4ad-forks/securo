@@ -751,6 +751,10 @@ export function AssistantWorkspace({
                       onRetry={() => void chat.refetchHistory()}
                       onResolved={reportResolved}
                       onAskAgain={askAgain}
+                      onRegenerate={() => void chat.regenerate()}
+                      regenerating={chat.regenerating}
+                      onFeedback={(messageId, rating) => void chat.setFeedback(messageId, rating)}
+                      feedbackBusyId={chat.feedbackBusyId}
                       showRaw={!managedInstance}
                       readOnly={!canWrite}
                       locale={displayLocale}

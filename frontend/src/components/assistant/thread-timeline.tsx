@@ -1,8 +1,8 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Copy, Loader2 } from 'lucide-react'
+import { AlertCircle, Copy, Loader2, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { toast } from 'sonner'
-import type { Agent, AgentMessage, AgentRunNow } from '@/lib/api'
+import type { Agent, AgentMessage, AgentMessageFeedback, AgentRunNow } from '@/lib/api'
 import { coalesceRounds, type Round } from '@/lib/agent-rounds'
 import { isProposalData, isProposalToolName } from '@/lib/agent-proposals'
 import { isNavigateResult } from '@/lib/agent-navigation'
@@ -13,6 +13,7 @@ import { MemoryReceipt } from '@/components/agents/memory-receipt'
 import { NavigateCard } from '@/components/agents/navigate-card'
 import { AttachmentChips } from '@/components/agents/attachment-chips'
 import { Hint } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import type { DraftReply, PendingUserMessage, StoppedInfo } from '@/components/assistant/use-assistant-chat'
 import { formatClock, formatWorkedDuration, secondsBetween, turnDurationSeconds } from '@/components/assistant/format'
 import {
@@ -128,7 +129,7 @@ function CopyAnswerButton({ text }: { text: string }) {
         onClick={() => void copy()}
         aria-label={label}
         data-testid="copy-answer"
-        className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-8"
       >
         <Copy className="size-3.5" aria-hidden="true" />
       </button>
@@ -213,22 +214,101 @@ function TurnTokenUsage({ usage, locale }: { usage: TokenUsage; locale: string }
   )
 }
 
+const ACTION_BUTTON =
+  'grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 md:size-8'
+const ACTIVE_FEEDBACK_BUTTON = 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+
 function TurnActions({
   text,
   tokenUsage,
   locale,
+  feedbackMessageId,
+  feedback,
+  onFeedback,
+  feedbackBusy = false,
+  showRegenerate = false,
+  onRegenerate,
+  regenerating = false,
 }: {
   text: string
   tokenUsage: TokenUsage | null
   locale: string
+  feedbackMessageId?: string | null
+  feedback?: AgentMessageFeedback | null
+  onFeedback?: (messageId: string, rating: AgentMessageFeedback | null) => void
+  feedbackBusy?: boolean
+  showRegenerate?: boolean
+  onRegenerate?: () => void
+  regenerating?: boolean
 }) {
-  if (!text && !tokenUsage) return null
+  const { t } = useTranslation()
+  const canRate = !!feedbackMessageId && !!onFeedback
+  const canRegenerate = showRegenerate && !!onRegenerate
+  if (!text && !tokenUsage && !canRate && !canRegenerate) return null
+  const helpfulLabel = t('agents.workspace.timeline.feedback.up', { defaultValue: 'Helpful' })
+  const notHelpfulLabel = t('agents.workspace.timeline.feedback.down', { defaultValue: 'Not helpful' })
+  const regenerateLabel = t('agents.workspace.timeline.regenerate', { defaultValue: 'Regenerate answer' })
   return (
     <div
       className="flex flex-wrap items-center gap-1 pt-0.5 opacity-70 transition-opacity focus-within:opacity-100 hover:opacity-100"
       data-testid="turn-actions"
     >
       {text ? <CopyAnswerButton text={text} /> : null}
+      {canRate ? (
+        <>
+          <Hint label={helpfulLabel}>
+            <button
+              type="button"
+              onClick={() => onFeedback?.(feedbackMessageId, feedback === 'up' ? null : 'up')}
+              aria-label={helpfulLabel}
+              aria-pressed={feedback === 'up'}
+              disabled={feedbackBusy}
+              data-testid="feedback-up"
+              className={cn(ACTION_BUTTON, feedback === 'up' && ACTIVE_FEEDBACK_BUTTON)}
+            >
+              <ThumbsUp
+                className="size-3.5"
+                fill={feedback === 'up' ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
+            </button>
+          </Hint>
+          <Hint label={notHelpfulLabel}>
+            <button
+              type="button"
+              onClick={() => onFeedback?.(feedbackMessageId, feedback === 'down' ? null : 'down')}
+              aria-label={notHelpfulLabel}
+              aria-pressed={feedback === 'down'}
+              disabled={feedbackBusy}
+              data-testid="feedback-down"
+              className={cn(ACTION_BUTTON, feedback === 'down' && ACTIVE_FEEDBACK_BUTTON)}
+            >
+              <ThumbsDown
+                className="size-3.5"
+                fill={feedback === 'down' ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
+            </button>
+          </Hint>
+        </>
+      ) : null}
+      {canRegenerate ? (
+        <Hint label={regenerateLabel}>
+          <button
+            type="button"
+            onClick={onRegenerate}
+            aria-label={regenerateLabel}
+            disabled={regenerating}
+            data-testid="regenerate-answer"
+            className={ACTION_BUTTON}
+          >
+            <RefreshCw
+              className={cn('size-3.5', regenerating && 'animate-spin motion-reduce:animate-none')}
+              aria-hidden="true"
+            />
+          </button>
+        </Hint>
+      ) : null}
       {tokenUsage ? <TurnTokenUsage usage={tokenUsage} locale={locale} /> : null}
     </div>
   )
@@ -286,6 +366,10 @@ export interface ThreadTimelineProps {
   onRetry?: () => void
   onResolved?: () => void
   onAskAgain?: (prompt?: string) => void
+  onRegenerate?: () => void
+  regenerating?: boolean
+  onFeedback?: (messageId: string, rating: AgentMessageFeedback | null) => void
+  feedbackBusyId?: string | null
   showRaw?: boolean
   readOnly?: boolean
   /** Display locale for localized numbers, such as token usage. */
@@ -314,6 +398,10 @@ export function ThreadTimeline({
   onRetry,
   onResolved,
   onAskAgain,
+  onRegenerate,
+  regenerating = false,
+  onFeedback,
+  feedbackBusyId = null,
   showRaw = false,
   readOnly = false,
   locale,
@@ -509,9 +597,21 @@ export function ThreadTimeline({
               stepIndex === baseSteps.length - 1 ? { ...step, state: 'stopped' as const } : step,
             )
           : baseSteps
-        const lastText = [...turn.messages].reverse().find((message) => message.content?.trim())?.content?.trim() ?? ''
+        const finalAssistantMessage = [...turn.messages]
+          .reverse()
+          .find((message) => message.role === 'assistant' && message.content?.trim())
+        const lastText = finalAssistantMessage?.content?.trim() ?? ''
         const tokenUsage = stoppedTurn ? null : turnTokenUsage(turn.messages)
         const firstMessageId = turn.messages[0]?.id ?? `assistant-${index}`
+        const isLatestTurn = index === entries.length - 1
+        const canRegenerate =
+          isLatestTurn &&
+          !stoppedTurn &&
+          !!onRegenerate &&
+          !streaming &&
+          !activeRun &&
+          !draft &&
+          !pendingUser
         const turnContent = shown.map((round) => (
           <div key={round.key} className="flex min-w-0 flex-col gap-3">
             {round.text ? renderProse(round.text, false) : null}
@@ -542,7 +642,18 @@ export function ThreadTimeline({
               />
             ) : null}
             {turnContent}
-            <TurnActions text={lastText} tokenUsage={tokenUsage} locale={numberLocale} />
+            <TurnActions
+              text={lastText}
+              tokenUsage={tokenUsage}
+              locale={numberLocale}
+              feedbackMessageId={finalAssistantMessage?.id ?? null}
+              feedback={finalAssistantMessage?.feedback ?? null}
+              onFeedback={onFeedback}
+              feedbackBusy={!!finalAssistantMessage && feedbackBusyId === finalAssistantMessage.id}
+              showRegenerate={canRegenerate}
+              onRegenerate={onRegenerate}
+              regenerating={regenerating}
+            />
           </article>
         )
       })}

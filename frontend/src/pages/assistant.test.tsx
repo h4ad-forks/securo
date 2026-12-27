@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
     },
     proposals: { list: vi.fn(), pending: vi.fn(), dismiss: vi.fn(), markApplied: vi.fn() },
     runs: { active: vi.fn(), cancel: vi.fn(), mine: vi.fn() },
+    messages: { setFeedback: vi.fn() },
     voiceInput: { status: vi.fn() },
     transcribe: vi.fn(),
     knowledge: { list: vi.fn() },
@@ -33,7 +34,7 @@ const api = vi.hoisted(() => ({
   },
   quotas: { mine: vi.fn() },
 }))
-const stream = vi.hoisted(() => ({ streamChat: vi.fn(), followRun: vi.fn() }))
+const stream = vi.hoisted(() => ({ streamChat: vi.fn(), streamRegenerate: vi.fn(), followRun: vi.fn() }))
 const flags = vi.hoisted(() => ({
   current: { isLoading: false, agentsEnabled: true, managedInstance: false },
 }))
@@ -48,6 +49,9 @@ const workspaceState = vi.hoisted(() => ({
   canWrite: true,
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const authState = vi.hoisted(() => ({
+  user: null as { is_superuser: boolean } | null,
+}))
 
 vi.mock('@/lib/api', () => ({
   agents: api.agents,
@@ -55,7 +59,11 @@ vi.mock('@/lib/api', () => ({
 }))
 vi.mock('@/lib/agents-stream', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/agents-stream')>()
-  return { ...actual, streamChat: stream.streamChat, followRun: stream.followRun }
+  return { ...actual, streamChat: stream.streamChat, streamRegenerate: stream.streamRegenerate, followRun: stream.followRun }
+})
+vi.mock('@/contexts/auth-context', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/contexts/auth-context')>()
+  return { ...actual, useAuth: () => ({ user: authState.user }) }
 })
 vi.mock('@/contexts/workspace-context', () => ({
   useWorkspace: () => ({
@@ -235,6 +243,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   seq = 0
   flags.current = { isLoading: false, agentsEnabled: true, managedInstance: false }
+  authState.user = null
   workspaceState.canWrite = true
   api.agents.list.mockResolvedValue([finance, budget])
   api.agents.getDefault.mockRejectedValue(Object.assign(new Error('not found'), { response: { status: 404 } }))
@@ -254,6 +263,10 @@ beforeEach(() => {
   api.agents.runs.active.mockResolvedValue({ run_id: null, status: null })
   api.agents.runs.mine.mockResolvedValue([])
   api.agents.runs.cancel.mockResolvedValue(undefined)
+  api.agents.messages.setFeedback.mockImplementation(
+    (_conversationId: string, messageId: string, rating: 'up' | 'down' | null) =>
+      Promise.resolve({ id: messageId, feedback: rating }),
+  )
   api.agents.voiceInput.status.mockResolvedValue({ enabled: false, connection_name: null, model: null })
   api.agents.knowledge.list.mockResolvedValue({ items: [], total: 0 })
   api.agents.memory.list.mockResolvedValue({
@@ -278,6 +291,7 @@ beforeEach(() => {
     counters: [],
   })
   stream.streamChat.mockResolvedValue(undefined)
+  stream.streamRegenerate.mockResolvedValue(undefined)
   stream.followRun.mockResolvedValue(undefined)
 })
 
@@ -533,10 +547,69 @@ describe('Assistant workspace page', () => {
     expect(screen.getByRole('link', { name: 'Go to Agents' })).toHaveAttribute('href', '/agents')
   })
 
-  it('redirects home when the server has the assistant off', async () => {
+  it('renders the quiet off page instead of the workspace when the server has the assistant off', async () => {
     flags.current = { isLoading: false, agentsEnabled: false, managedInstance: false }
     renderAssistant('/assistant')
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+
+    expect(await screen.findByRole('heading', { name: 'Assistant is off' })).toBeInTheDocument()
+    expect(
+      screen.getByText(/An administrator turned the assistant off for this server/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to Securo' })).toHaveAttribute('href', '/')
+    expect(screen.getByTestId('location')).toHaveTextContent('/assistant')
+    expect(screen.queryByRole('heading', { name: 'What should we look into?' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('assistant-off-admin')).not.toBeInTheDocument()
+    expect(screen.queryByText('AGENTS_ENABLED=true')).not.toBeInTheDocument()
+    expect(api.agents.list).not.toHaveBeenCalled()
+    expect(api.agents.conversations.list).not.toHaveBeenCalled()
+  })
+
+  it('renders the off page for a thread URL without fetching agent data', async () => {
+    flags.current = { isLoading: false, agentsEnabled: false, managedInstance: false }
+    renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    expect(await screen.findByRole('heading', { name: 'Assistant is off' })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/assistant?thread=conv-1&agent=agent-finance')
+    expect(api.agents.list).not.toHaveBeenCalled()
+    expect(api.agents.conversations.get).not.toHaveBeenCalled()
+    expect(api.agents.conversations.messages).not.toHaveBeenCalled()
+  })
+
+  it('shows the server setting to admins only on the off page', async () => {
+    flags.current = { isLoading: false, agentsEnabled: false, managedInstance: false }
+    authState.user = { is_superuser: true }
+    renderAssistant('/assistant')
+
+    expect(await screen.findByTestId('assistant-off-admin')).toBeInTheDocument()
+    expect(screen.getByText('AGENTS_ENABLED=true')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Turn the assistant on with this setting in the server environment/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open admin settings' })).not.toBeInTheDocument()
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('AGENTS_ENABLED=true'))
+    expect(toast.success).toHaveBeenCalledWith('Setting copied')
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+  })
+
+  it('shows the loading spinner while the assistant flag is still loading', () => {
+    flags.current = { isLoading: true, agentsEnabled: false, managedInstance: false }
+    const { container } = renderAssistant('/assistant')
+
+    expect(container.querySelector('.animate-spin')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Assistant is off' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'What should we look into?' })).not.toBeInTheDocument()
+    expect(api.agents.list).not.toHaveBeenCalled()
+  })
+
+  it('renders the workspace when the server has the assistant on', async () => {
+    renderAssistant('/assistant')
+
+    expect(await screen.findByRole('heading', { name: 'What should we look into?' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Assistant is off' })).not.toBeInTheDocument()
   })
 
   it('attaches a file and sends it encoded with the message', async () => {
@@ -729,6 +802,123 @@ describe('Assistant workspace page', () => {
     expect(await screen.findByRole('menuitem', { name: 'Agent settings' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Rename thread' })).not.toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Delete thread' })).not.toBeInTheDocument()
+  })
+
+  it('rates an answer with thumbs up, switches to down and clears the same thumb', async () => {
+    api.agents.conversations.get.mockResolvedValue(conversation())
+    const history = simpleHistory()
+    const answer = history[1]
+    api.agents.conversations.messages.mockResolvedValue(history)
+    api.agents.messages.setFeedback.mockImplementation(
+      (_conversationId: string, messageId: string, rating: 'up' | 'down' | null) =>
+        Promise.resolve({ ...answer, id: messageId, feedback: rating }),
+    )
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    const up = await screen.findByRole('button', { name: 'Helpful' })
+    const down = screen.getByRole('button', { name: 'Not helpful' })
+    expect(up).toHaveAttribute('aria-pressed', 'false')
+    await user.click(up)
+    await waitFor(() =>
+      expect(api.agents.messages.setFeedback).toHaveBeenCalledWith('conv-1', answer.id, 'up'),
+    )
+    await waitFor(() => expect(up).toHaveAttribute('aria-pressed', 'true'))
+    await user.click(up)
+    await waitFor(() =>
+      expect(api.agents.messages.setFeedback).toHaveBeenLastCalledWith('conv-1', answer.id, null),
+    )
+    await waitFor(() => expect(up).toHaveAttribute('aria-pressed', 'false'))
+    await user.click(down)
+    await waitFor(() =>
+      expect(api.agents.messages.setFeedback).toHaveBeenLastCalledWith('conv-1', answer.id, 'down'),
+    )
+    await waitFor(() => expect(down).toHaveAttribute('aria-pressed', 'true'))
+  })
+
+  it('reverts an optimistic rating and shows a toast when saving fails', async () => {
+    api.agents.conversations.get.mockResolvedValue(conversation())
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    api.agents.messages.setFeedback.mockRejectedValueOnce(new Error('Failed to fetch'))
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    const up = await screen.findByRole('button', { name: 'Helpful' })
+    await user.click(up)
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(up).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('regenerates the latest answer in place without duplicating the question', async () => {
+    api.agents.conversations.get.mockResolvedValue(conversation())
+    const history = simpleHistory()
+    const fresh = [
+      history[0],
+      { ...history[1], id: 'msg-fresh', content: 'A fresh **R$ 900,00** answer.' },
+    ]
+    let persisted = history
+    api.agents.conversations.messages.mockImplementation(async () => persisted)
+    let finish: (() => void) | null = null
+    stream.streamRegenerate.mockImplementation(({ onEvent }: { onEvent: (ev: AgentStreamEvent) => void }) => {
+      onEvent({ kind: 'conversation', conversation_id: 'conv-1' })
+      onEvent({ kind: 'run', run_id: 'run-regen' })
+      onEvent({ kind: 'text_delta', text: 'Fresh draft' })
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          persisted = fresh
+          onEvent({ kind: 'done', finish_reason: 'stop' })
+          resolve()
+        }
+      })
+    })
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    await user.click(await screen.findByRole('button', { name: 'Regenerate answer' }))
+    await waitFor(() => expect(stream.streamRegenerate).toHaveBeenCalledTimes(1))
+    expect(stream.streamRegenerate.mock.calls[0][0]).toMatchObject({ conversationId: 'conv-1' })
+    expect(stream.streamRegenerate.mock.calls[0][0].onEvent).toEqual(expect.any(Function))
+    expect(stream.streamChat).not.toHaveBeenCalled()
+    expect(await screen.findByText(/Fresh draft/)).toBeInTheDocument()
+    expect(screen.getAllByTestId('user-turn')).toHaveLength(1)
+
+    await act(async () => {
+      finish?.()
+    })
+    await waitFor(() => expect(screen.queryByTestId('work-live')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('R$ 900,00')).toBeInTheDocument())
+    expect(screen.getAllByTestId('user-turn')).toHaveLength(1)
+    expect(api.agents.conversations.generateTitle).not.toHaveBeenCalled()
+  })
+
+  it('shows a quota refusal from Regenerate in the composer error surface', async () => {
+    api.agents.conversations.get.mockResolvedValue(conversation())
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    stream.streamRegenerate.mockImplementation(({ onEvent }: { onEvent: (ev: AgentStreamEvent) => void }) => {
+      onEvent({
+        kind: 'error',
+        error_code: 'quota_exceeded',
+        error_message: 'quota',
+        quota: { counter: 'max_assistant_messages_per_month', current: 50, maximum: 50 },
+      })
+      onEvent({ kind: 'done', finish_reason: 'error' })
+      return Promise.resolve()
+    })
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    await user.click(await screen.findByRole('button', { name: 'Regenerate answer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/limit of 50 assistant messages/)
+  })
+
+  it('lets a viewer rate and regenerate an answer', async () => {
+    workspaceState.canWrite = false
+    api.agents.conversations.get.mockResolvedValue(conversation())
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    expect(await screen.findByRole('button', { name: 'Helpful' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Regenerate answer' }))
+    await waitFor(() =>
+      expect(stream.streamRegenerate).toHaveBeenCalledWith(expect.objectContaining({ conversationId: 'conv-1' })),
+    )
+    expect(api.agents.conversations.generateTitle).not.toHaveBeenCalled()
   })
 
   it('shows the persisted page context label in the context card', async () => {

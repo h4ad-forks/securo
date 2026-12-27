@@ -5,7 +5,7 @@ import ptBR from '@/locales/pt-BR.json'
 
 vi.mock('@/lib/api', () => ({ WORKSPACE_STORAGE_KEY: 'workspace' }))
 
-import { chatErrorText, streamChat, type AgentStreamEvent } from './agents-stream'
+import { chatErrorText, streamChat, streamRegenerate, type AgentStreamEvent } from './agents-stream'
 
 function respond(status: number, body: string) {
   vi.stubGlobal('localStorage', { getItem: () => null })
@@ -37,6 +37,71 @@ describe('streamChat refused before the stream opens', () => {
     respond(404, '{"detail":"agent not found"}')
     const [ev] = await events()
     expect(ev).toEqual({ kind: 'error', error_code: '404', error_message: '{"detail":"agent not found"}' })
+  })
+})
+
+describe('streamRegenerate', () => {
+  it('POSTs to the conversation regenerate route and parses its run events', async () => {
+    const body = [
+      'id: 1-0',
+      'event: conversation',
+      'data: {"conversation_id":"conv-1"}',
+      '',
+      'id: 2-0',
+      'event: run',
+      'data: {"run_id":"run-9"}',
+      '',
+      'id: 3-0',
+      'event: text_delta',
+      'data: {"text":"Fresh answer"}',
+      '',
+      'id: 4-0',
+      'event: done',
+      'data: {"finish_reason":"stop"}',
+      '',
+      '',
+    ].join('\n')
+    const fetchMock = vi.fn(async () => new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }))
+    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('fetch', fetchMock)
+    const seen: { ev: AgentStreamEvent; id?: string }[] = []
+
+    await streamRegenerate({
+      conversationId: 'conv-1',
+      onEvent: (ev, id) => seen.push({ ev, id }),
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/agents/conversations/conv-1/regenerate',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(seen.map((item) => item.ev.kind)).toEqual(['conversation', 'run', 'text_delta', 'done'])
+    expect(seen[2]).toEqual({ ev: { kind: 'text_delta', text: 'Fresh answer' }, id: '3-0' })
+  })
+
+  it('turns a regenerate refusal into an error event', async () => {
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ detail: 'This thread has no question to regenerate' }),
+      { status: 409, statusText: 'Conflict' },
+    ))
+    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('fetch', fetchMock)
+    const seen: AgentStreamEvent[] = []
+
+    await streamRegenerate({
+      conversationId: 'conv-1',
+      onEvent: (ev) => seen.push(ev),
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/agents/conversations/conv-1/regenerate',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(seen).toEqual([{
+      kind: 'error',
+      error_code: '409',
+      error_message: JSON.stringify({ detail: 'This thread has no question to regenerate' }),
+    }])
   })
 })
 

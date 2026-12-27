@@ -25,6 +25,8 @@ const api = vi.hoisted(() => ({
   followRun: vi.fn(),
   mineRuns: vi.fn(),
   streamChat: vi.fn(),
+  streamRegenerate: vi.fn(),
+  setFeedback: vi.fn(),
   proposalsList: vi.fn(),
   proposalsPending: vi.fn(),
   proposalsMarkApplied: vi.fn(),
@@ -55,6 +57,7 @@ vi.mock('@/lib/api', () => ({
       markRead: api.markRead,
       unread: api.unread,
     },
+    messages: { setFeedback: api.setFeedback },
     proposals: {
       list: api.proposalsList,
       pending: api.proposalsPending,
@@ -68,6 +71,7 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/lib/agents-stream', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/agents-stream')>()),
   streamChat: api.streamChat,
+  streamRegenerate: api.streamRegenerate,
   followRun: api.followRun,
 }))
 
@@ -200,6 +204,11 @@ beforeEach(() => {
   api.followRun.mockResolvedValue(undefined)
   api.mineRuns.mockResolvedValue([])
   api.streamChat.mockResolvedValue(undefined)
+  api.streamRegenerate.mockResolvedValue(undefined)
+  api.setFeedback.mockImplementation(
+    (_conversationId: string, messageId: string, rating: 'up' | 'down' | null) =>
+      Promise.resolve({ id: messageId, feedback: rating }),
+  )
   api.proposalsList.mockResolvedValue([])
   api.proposalsPending.mockResolvedValue([])
   api.proposalsMarkApplied.mockResolvedValue({})
@@ -217,6 +226,56 @@ describe('Ask panel (GlobalChatPanel)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(api.list).not.toHaveBeenCalled()
     expect(api.getDefault).not.toHaveBeenCalled()
+  })
+
+  it('rates an answer and regenerates the latest turn from the panel', async () => {
+    workspaceState.canWrite = false
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ agentId: financeAgent.id, conversationByAgent: { [financeAgent.id]: 'conv-1' } }),
+    )
+    const history = [
+      message({ role: 'user', content: 'Weekend spending?' }),
+      message({ role: 'assistant', content: 'Mostly food.' }),
+    ]
+    const fresh = [history[0], { ...history[1], id: 'm-fresh', content: 'Regenerated panel answer.' }]
+    let persisted = history
+    api.messages.mockImplementation(async () => persisted)
+    api.setFeedback.mockImplementation(
+      (_conversationId: string, messageId: string, rating: 'up' | 'down' | null) =>
+        Promise.resolve({ ...history[1], id: messageId, feedback: rating }),
+    )
+    let finish: (() => void) | null = null
+    api.streamRegenerate.mockImplementation(({ onEvent }: { onEvent: (ev: AgentStreamEvent) => void }) => {
+      onEvent({ kind: 'conversation', conversation_id: 'conv-1' })
+      onEvent({ kind: 'run', run_id: 'run-regen' })
+      onEvent({ kind: 'text_delta', text: 'Regenerated draft' })
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          persisted = fresh
+          onEvent({ kind: 'done', finish_reason: 'stop' })
+          resolve()
+        }
+      })
+    })
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+    expect(await screen.findByText('Mostly food.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Helpful' }))
+    await waitFor(() =>
+      expect(api.setFeedback).toHaveBeenCalledWith('conv-1', history[1].id, 'up'),
+    )
+    await user.click(screen.getByRole('button', { name: 'Regenerate answer' }))
+    await waitFor(() =>
+      expect(api.streamRegenerate).toHaveBeenCalledWith(expect.objectContaining({ conversationId: 'conv-1' })),
+    )
+    expect(await screen.findByText(/Regenerated draft/)).toBeInTheDocument()
+    expect(screen.getAllByTestId('user-turn')).toHaveLength(1)
+    await act(async () => {
+      finish?.()
+    })
+    expect(await screen.findByText('Regenerated panel answer.')).toBeInTheDocument()
+    expect(screen.getAllByTestId('user-turn')).toHaveLength(1)
   })
 
   it('shows the header, the page context chip and composer, and the quiet empty state', async () => {

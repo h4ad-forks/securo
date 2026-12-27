@@ -1,4 +1,5 @@
 export { AssistantWorkspace, type AssistantWorkspaceProps } from '@/components/assistant/assistant-workspace'
+export { AssistantOff } from '@/components/assistant/assistant-off'
 export { ThreadRail, type ThreadRailProps } from '@/components/assistant/thread-rail'
 export { ThreadHeader, type ThreadHeaderStatus } from '@/components/assistant/thread-header'
 export { ThreadTimeline, type ThreadTimelineProps } from '@/components/assistant/thread-timeline'

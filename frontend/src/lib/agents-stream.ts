@@ -87,6 +87,22 @@ export async function followRun(opts: {
   await readEvents(res, opts.onEvent)
 }
 
+export async function streamRegenerate(opts: {
+  conversationId: string
+  signal?: AbortSignal
+  // `eventId`: the run event's id, to follow again from it after a drop.
+  onEvent: (ev: AgentStreamEvent, eventId?: string) => void
+}): Promise<void> {
+  const headers = authHeaders()
+  const res = await fetch(`/api/agents/conversations/${opts.conversationId}/regenerate`, {
+    method: 'POST',
+    signal: opts.signal,
+    headers,
+  })
+
+  await readEvents(res, opts.onEvent)
+}
+
 export async function streamChat(opts: SendMessageOptions): Promise<void> {
   const headers = authHeaders()
   const res = await fetch(`/api/agents/${opts.agentId}/chat`, {

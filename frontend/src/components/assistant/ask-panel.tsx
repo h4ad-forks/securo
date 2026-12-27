@@ -543,6 +543,10 @@ function AskChat({
                 onRetry={() => void chat.refetchHistory()}
                 onResolved={reportResolved}
                 onAskAgain={askAgain}
+                onRegenerate={() => void chat.regenerate()}
+                regenerating={chat.regenerating}
+                onFeedback={(messageId, rating) => void chat.setFeedback(messageId, rating)}
+                feedbackBusyId={chat.feedbackBusyId}
                 showRaw={showRaw}
                 readOnly={readOnly}
                 locale={displayLocale}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { agents } from '@/lib/api'
-import type { Agent, AgentMessage } from '@/lib/api'
-import { chatErrorText, followRun, streamChat, type AgentStreamEvent } from '@/lib/agents-stream'
+import type { Agent, AgentMessage, AgentMessageFeedback } from '@/lib/api'
+import { chatErrorText, followRun, streamChat, streamRegenerate, type AgentStreamEvent } from '@/lib/agents-stream'
 import { ACTIVE_RUNS_KEY, UNREAD_ANSWERS_KEY } from '@/hooks/use-active-runs'
 import { MY_QUOTAS_KEY, useQuotaNotice } from '@/hooks/use-quota'
 import { isVoiceRecordingSupported, type VoiceRecorderState } from '@/hooks/use-voice-recorder'
@@ -90,6 +91,8 @@ export function useAssistantChat({
 
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
+  const [regenerating, setRegenerating] = useState(false)
+  const [feedbackBusyId, setFeedbackBusyId] = useState<string | null>(null)
   const streamingRef = useRef(false)
   const [runId, setRunId] = useState<string | null>(null)
   const [turnStartedAtMs, setTurnStartedAtMs] = useState<number | null>(null)
@@ -262,6 +265,87 @@ export function useAssistantChat({
     }
   }
 
+  const regenerate = async () => {
+    if (!conversationId || streaming) return
+    setLastError(null)
+    setStopped(null)
+    setRegenerating(true)
+    setStreaming(true)
+    streamingRef.current = true
+    const startedAt = Date.now()
+    setTurnStartedAtMs(startedAt)
+    // No optimistic user bubble: the question is already in the thread and
+    // the server reuses it instead of appending another one (ADR 0105).
+    setPendingUser(null)
+    const draftId = 'draft-' + randomUUID()
+    setDraft({ id: draftId, rounds: [], pending: true })
+    const turn: TurnState = {
+      error: null,
+      convId: conversationId,
+      aborted: false,
+      startedAt,
+      toolNames: [],
+    }
+    turnRef.current = turn
+    newestTurnRef.current = turn
+    const controller = new AbortController()
+    abortRef.current = controller
+    try {
+      await streamRegenerate({
+        conversationId,
+        signal: controller.signal,
+        onEvent: (ev: AgentStreamEvent, eventId?: string) => {
+          if (eventId) turn.lastEventId = eventId
+          if (ev.kind === 'conversation') {
+            turn.convId = ev.conversation_id
+            return
+          }
+          applyEvent(ev, draftId, turn)
+        },
+      })
+    } catch (err) {
+      if (!turn.runId || isAbort(err)) noteFailure(err, turn)
+    }
+    try {
+      if (!turn.aborted) await resumeIfDropped(draftId, turn, controller.signal)
+    } finally {
+      await finishTurn(turn, false)
+    }
+  }
+
+  const setFeedback = async (messageId: string, rating: AgentMessageFeedback | null) => {
+    if (!conversationId || feedbackBusyId) return
+    const key = ['agent-conv-messages', conversationId]
+    const current = qc.getQueryData<AgentMessage[]>(key)
+    const previous = current?.find((message) => message.id === messageId)?.feedback ?? null
+    setFeedbackBusyId(messageId)
+    if (current) {
+      qc.setQueryData<AgentMessage[]>(
+        key,
+        current.map((message) => (message.id === messageId ? { ...message, feedback: rating } : message)),
+      )
+    }
+    try {
+      const updated = await agents.messages.setFeedback(conversationId, messageId, rating)
+      qc.setQueryData<AgentMessage[]>(key, (items) =>
+        items ? items.map((message) => (message.id === updated.id ? { ...message, ...updated } : message)) : items,
+      )
+    } catch (err) {
+      qc.setQueryData<AgentMessage[]>(key, (items) =>
+        items
+          ? items.map((message) => (message.id === messageId ? { ...message, feedback: previous } : message))
+          : items,
+      )
+      toast.error(
+        extractApiError(err, t('agents.workspace.timeline.feedbackFailed', {
+          defaultValue: "Couldn't save your rating. Try again.",
+        })),
+      )
+    } finally {
+      setFeedbackBusyId((busy) => (busy === messageId ? null : busy))
+    }
+  }
+
   const resumeIfDropped = async (draftId: string, turn: TurnState, signal: AbortSignal) => {
     for (let attempt = 0; attempt < RECONNECT_ATTEMPTS && !turn.ended && turn.runId && !signal.aborted; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)))
@@ -344,6 +428,7 @@ export function useAssistantChat({
     turnRef.current = null
     abortRef.current = null
     streamingRef.current = false
+    setRegenerating(false)
     if (turn.aborted) return
     setStreaming(false)
     setRunId(null)
@@ -389,6 +474,7 @@ export function useAssistantChat({
     abortRef.current?.abort()
     abortRef.current = null
     streamingRef.current = false
+    setRegenerating(false)
     setStreaming(false)
     setRunId(null)
     setTurnStartedAtMs(null)
@@ -401,6 +487,7 @@ export function useAssistantChat({
   useEffect(() => {
     setStopped(null)
     if (!streamingRef.current) {
+      setRegenerating(false)
       setDraft(null)
       setPendingUser(null)
       setLastError(null)
@@ -518,6 +605,8 @@ export function useAssistantChat({
     historyLoading: !!conversationId && historyQuery.isPending,
     refetchHistory: historyQuery.refetch,
     input,
+    regenerating,
+    feedbackBusyId,
     setInput,
     inputRef,
     focusInput,
@@ -539,6 +628,8 @@ export function useAssistantChat({
     setLastError,
     stopped,
     send,
+    regenerate,
+    setFeedback,
     stop,
   }
 }

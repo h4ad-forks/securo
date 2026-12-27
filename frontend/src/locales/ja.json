@@ -4163,7 +4163,14 @@
         "delete_routine": "Routine removed",
         "run_routine": "Routine started"
       },
-      "readOnlyNotice": "View only. Ask an editor to apply or dismiss this proposal."
+      "readOnlyNotice": "View only. Ask an editor to apply or dismiss this proposal.",
+      "undo": "Undo",
+      "undoing": "Undoing…",
+      "undone": "Undone",
+      "undoneDetail": "Changes reversed",
+      "undoneToast": "Change undone",
+      "undoFailed": "Couldn't undo this change",
+      "undoPersistFailed": "Reversed, but couldn't save the decision."
     },
     "conversation": {
       "rename": "名前を変更",
@@ -4905,8 +4912,26 @@
           "usage": "Tokens used by this answer: {{input}} input and {{output}} output.",
           "usageInput": "Tokens used by this answer: {{input}} input.",
           "usageOutput": "Tokens used by this answer: {{output}} output."
-        }
+        },
+        "feedback": {
+          "up": "Helpful",
+          "down": "Not helpful"
+        },
+        "feedbackFailed": "Couldn't save your rating. Try again.",
+        "regenerate": "Regenerate answer"
       }
+    },
+    "off": {
+      "title": "Assistant is off",
+      "body": "An administrator turned the assistant off for this server. It stays off until an administrator turns it back on in the server configuration and restarts Securo.",
+      "adminTitle": "Server configuration",
+      "adminInstruction": "Turn the assistant on with this setting in the server environment, then restart Securo.",
+      "adminNote": "There is no in-app switch for the assistant.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copiedToast": "Setting copied",
+      "copyFailed": "Couldn't copy the setting",
+      "back": "Back to Securo"
     }
   },
   "reconciliation": {

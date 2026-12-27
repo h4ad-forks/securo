@@ -1,14 +1,15 @@
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
 import { useAppTheme } from '@/hooks/use-app-theme'
-import { AssistantWorkspace } from '@/components/assistant'
+import { AssistantOff, AssistantWorkspace } from '@/components/assistant'
 
 /**
  * The Assistant workspace route: `/assistant`, `/assistant/new` and
  * `/assistant?thread=:id&agent=:id`. It renders full-bleed with its own rail
- * and context card, outside the main Securo layout.
+ * and context card, outside the main Securo layout. With the server's
+ * AGENTS_ENABLED off it renders the quiet off state instead.
  */
 export default function AssistantPage() {
   useAppTheme()
@@ -27,7 +28,7 @@ export default function AssistantPage() {
       </div>
     )
   }
-  if (!agentsEnabled) return <Navigate to="/" replace />
+  if (!agentsEnabled) return <AssistantOff />
 
   const selectThread = (
     id: string,

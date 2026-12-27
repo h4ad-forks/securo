@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createTestQueryClient, i18n, renderWithProviders, t } from '@/test/utils'
-import { isProposalData } from '@/lib/agent-proposals'
+import { isProposalData, type ProposalData } from '@/lib/agent-proposals'
 import { formatCurrency } from '@/lib/format'
 import { toast } from 'sonner'
 
@@ -21,8 +21,21 @@ const {
   updateBudget,
   deleteBudget,
   updateTransaction,
+  deleteTransaction,
+  bulkCategorize,
   createGroup,
+  deleteGroup,
   createCategory,
+  deleteCategory,
+  deleteAccount,
+  deleteGoal,
+  deletePayee,
+  deleteAsset,
+  deleteRule,
+  deleteRecurring,
+  updateRecurring,
+  updateRoutine,
+  removeRoutine,
   createBudget,
   createPayee,
   updatePayee,
@@ -30,6 +43,7 @@ const {
   listProposals,
   dismissProposal,
   markAppliedProposal,
+  markUndoneProposal,
   displayLocaleRef,
 } =
   vi.hoisted(() => ({
@@ -51,39 +65,72 @@ const {
     updateBudget: vi.fn(),
     deleteBudget: vi.fn(),
     updateTransaction: vi.fn(),
+    deleteTransaction: vi.fn(),
+    bulkCategorize: vi.fn(),
     createCategory: vi.fn(),
+    deleteCategory: vi.fn(),
+    deleteAccount: vi.fn(),
+    deleteGroup: vi.fn(),
+    deleteGoal: vi.fn(),
+    deletePayee: vi.fn(),
+    deleteAsset: vi.fn(),
+    deleteRule: vi.fn(),
+    deleteRecurring: vi.fn(),
+    updateRecurring: vi.fn(),
+    updateRoutine: vi.fn(),
+    removeRoutine: vi.fn(),
     createGroup: vi.fn(),
     listProposals: vi.fn(),
     dismissProposal: vi.fn(),
     markAppliedProposal: vi.fn(),
+    markUndoneProposal: vi.fn(),
     displayLocaleRef: { current: 'en-US' },
   }))
 vi.mock('@/lib/api', () => ({
-  accounts: { create: createAccount, update: updateAccount },
+  accounts: { create: createAccount, update: updateAccount, delete: deleteAccount },
   agents: {
     proposals: {
       list: listProposals,
       dismiss: dismissProposal,
       markApplied: markAppliedProposal,
+      markUndone: markUndoneProposal,
     },
-    routines: { create: vi.fn(), update: vi.fn(), remove: vi.fn(), runNow: vi.fn() },
+    routines: {
+      create: vi.fn(),
+      update: updateRoutine,
+      remove: removeRoutine,
+      runNow: vi.fn(),
+    },
   },
   assets: {
     create: createAsset,
     update: updateAsset,
+    delete: deleteAsset,
     archiveBatch: archiveAssetsBatch,
     backfill: backfillAsset,
     values: getAssetValues,
     addValue: addAssetValue,
   },
   budgets: { create: createBudget, update: updateBudget, delete: deleteBudget },
-  categories: { create: createCategory },
-  categoryGroups: { create: createGroup },
-  goals: { update: updateGoal },
-  payees: { create: createPayee, update: updatePayee, merge: mergePayees },
-  recurring: {},
-  rules: {},
-  transactions: { linkTransfer, unlinkTransfer, update: updateTransaction },
+  categories: { create: createCategory, delete: deleteCategory },
+  categoryGroups: { create: createGroup, delete: deleteGroup },
+  goals: { create: vi.fn(), update: updateGoal, delete: deleteGoal },
+  payees: {
+    create: createPayee,
+    update: updatePayee,
+    merge: mergePayees,
+    delete: deletePayee,
+  },
+  recurring: { create: vi.fn(), update: updateRecurring, delete: deleteRecurring },
+  rules: { create: vi.fn(), delete: deleteRule },
+  transactions: {
+    create: vi.fn(),
+    linkTransfer,
+    unlinkTransfer,
+    update: updateTransaction,
+    delete: deleteTransaction,
+    bulkCategorize,
+  },
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/hooks/use-display-locale', () => ({
@@ -107,6 +154,11 @@ beforeEach(() => {
 const appliedText = () => t('agents.proposal.appliedStatus', { defaultValue: 'Applied' })
 const applyChangeText = () => t('agents.proposal.applyChange', { defaultValue: 'Apply change' })
 const dismissText = () => t('agents.proposal.dismiss', { defaultValue: 'Dismiss' })
+const undoText = () => t('agents.proposal.undo', { defaultValue: 'Undo' })
+const undoingText = () => t('agents.proposal.undoing', { defaultValue: 'Undoing…' })
+const undoneText = () => t('agents.proposal.undone', { defaultValue: 'Undone' })
+const undoneDetailText = () =>
+  t('agents.proposal.undoneDetail', { defaultValue: 'Changes reversed' })
 
 const debitLeg = {
   id: 'tx-debit',
@@ -1428,6 +1480,7 @@ describe('ProposalCard lifecycle', () => {
     expect(screen.getByText('Budget created')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: undoText() })).not.toBeInTheDocument()
     applied.unmount()
 
     listProposals.mockResolvedValue([
@@ -1797,5 +1850,302 @@ describe('ProposalCard lifecycle', () => {
 
     renderWithProviders(<ProposalCard toolCallId="call-local-dismiss" data={budgetProposal} />)
     expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+  })
+})
+
+describe('ProposalCard undo', () => {
+  const budgetProposal: ProposalData = {
+    kind: 'create_budget',
+    proposed: {
+      category_id: 'cat-dining',
+      category_name: 'Dining',
+      month: '2026-12-01',
+      amount: 900,
+      currency: 'BRL',
+      is_recurring: true,
+    },
+  }
+
+  const appliedResolution = (
+    toolCallId: string,
+    createdRef: string | null,
+    status: 'applied' | 'dismissed' | 'undone' = 'applied',
+  ) => ({
+    tool_call_id: toolCallId,
+    status,
+    created_ref: createdRef,
+    resolved_at: '2026-12-26T12:00:00Z',
+    resolved_by: 'user-1',
+  })
+
+  beforeEach(() => {
+    localStorage.clear()
+    listProposals.mockReset()
+    markUndoneProposal.mockReset()
+    deleteBudget.mockReset().mockResolvedValue(undefined)
+    deleteTransaction.mockReset().mockResolvedValue(undefined)
+    updateTransaction.mockReset().mockResolvedValue({})
+    updateGoal.mockReset().mockResolvedValue({})
+    archiveAssetsBatch.mockReset().mockResolvedValue({ updated_count: 1, missing_ids: [] })
+    vi.mocked(toast.success).mockReset()
+    vi.mocked(toast.error).mockReset()
+  })
+
+  it('reverses an applied proposal through its domain API and records it undone', async () => {
+    listProposals.mockResolvedValue([appliedResolution('call-budget', 'budget-1')])
+    let resolveUndone!: (value: ReturnType<typeof appliedResolution>) => void
+    markUndoneProposal.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveUndone = resolve
+        }),
+    )
+    const onResolved = vi.fn()
+    const queryClient = createTestQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { user } = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={budgetProposal}
+        conversationId="conv-1"
+        onResolved={onResolved}
+      />,
+      { queryClient },
+    )
+
+    await user.click(await screen.findByRole('button', { name: undoText() }))
+    await waitFor(() => expect(markUndoneProposal).toHaveBeenCalledWith('conv-1', 'call-budget'))
+    expect(deleteBudget).toHaveBeenCalledWith('budget-1')
+    const pending = screen.getByRole('button', { name: undoingText() })
+    expect(pending).toBeDisabled()
+    expect(pending).toHaveAttribute('aria-busy', 'true')
+
+    await act(async () => {
+      resolveUndone(appliedResolution('call-budget', 'budget-1', 'undone'))
+    })
+
+    expect(await screen.findByText(undoneText())).toBeInTheDocument()
+    expect(screen.getByText(undoneDetailText())).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: undoText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+    expect(toast.success).toHaveBeenCalledWith(
+      t('agents.proposal.undoneToast', { defaultValue: 'Change undone' }),
+    )
+    expect(onResolved).toHaveBeenCalledWith('undone', 'budget-1')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-proposals', 'conv-1'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-pending-proposals'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['budgets'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['transactions'] })
+  })
+
+  it.each<{ label: string; data: ProposalData; createdRef: string | null }>([
+    {
+      label: 'create_budget',
+      data: budgetProposal,
+      createdRef: 'budget-1',
+    },
+    {
+      label: 'update_transaction_notes',
+      data: {
+        kind: 'update_transaction_notes',
+        target: { id: 'tx-1', description: 'Lunch', notes: 'with Ana' },
+        changes: { notes: 'with Ana #trip' },
+      },
+      createdRef: 'tx-1',
+    },
+    {
+      label: 'archive_assets',
+      data: {
+        kind: 'archive_assets',
+        is_archived: true,
+        asset_ids: ['a1'],
+        affected: [{ id: 'a1', name: 'Car' }],
+      },
+      createdRef: null,
+    },
+    {
+      label: 'update_goal',
+      data: {
+        kind: 'update_goal',
+        target: {
+          id: 'goal-1',
+          name: 'Trip',
+          target_amount: 5000,
+          current_amount: 2000,
+          currency: 'BRL',
+          target_date: null,
+          status: 'active',
+          tracking_type: 'manual',
+        },
+        changes: { current_amount: 3500 },
+      },
+      createdRef: 'goal-1',
+    },
+  ])('offers Undo for an applied $label proposal', async ({ data, createdRef }) => {
+    listProposals.mockResolvedValue([appliedResolution('call-supported', createdRef)])
+    const view = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-supported"
+        data={data}
+        conversationId="conv-1"
+      />,
+    )
+
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: undoText() })).toBeInTheDocument()
+    view.unmount()
+  })
+
+  it.each<{ label: string; data: ProposalData; createdRef: string | null }>([
+    {
+      label: 'merge_payees',
+      data: {
+        kind: 'merge_payees',
+        target: { id: 'payee-1', name: 'Blue Market' },
+        sources: [{ id: 'payee-2', name: 'BLUE MARKET LTD' }],
+      },
+      createdRef: 'payee-1',
+    },
+    {
+      label: 'delete_budget',
+      data: {
+        kind: 'delete_budget',
+        target: { id: 'budget-2', category_name: 'Streaming', month: '2026-01-01', amount: 60 },
+      },
+      createdRef: 'budget-2',
+    },
+    {
+      label: 'update_rule',
+      data: {
+        kind: 'update_rule',
+        target: {
+          id: 'rule-1',
+          name: 'Food',
+          conditions_op: 'and',
+          conditions: [],
+          actions: [],
+          priority: 0,
+          is_active: true,
+        },
+        changes: { name: 'Groceries' },
+      },
+      createdRef: 'rule-1',
+    },
+    {
+      label: 'create_budget without created ref',
+      data: budgetProposal,
+      createdRef: null,
+    },
+    {
+      label: 'cancel_recurring_transaction in delete mode',
+      data: {
+        kind: 'cancel_recurring_transaction',
+        mode: 'delete',
+        target: { id: 'rec-1', description: 'Netflix', is_active: true },
+      },
+      createdRef: 'rec-1',
+    },
+  ])('offers no Undo for an applied $label proposal', async ({ data, createdRef }) => {
+    listProposals.mockResolvedValue([appliedResolution('call-unsupported', createdRef)])
+    const view = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-unsupported"
+        data={data}
+        conversationId="conv-1"
+      />,
+    )
+
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: undoText() })).not.toBeInTheDocument()
+    view.unmount()
+  })
+
+  it('keeps the applied row and shows an error when the reverse operation fails', async () => {
+    listProposals.mockResolvedValue([appliedResolution('call-budget', 'budget-1')])
+    deleteBudget.mockRejectedValue({
+      response: { status: 400, data: { detail: 'Budget could not be deleted' } },
+    })
+    const onResolved = vi.fn()
+    const { user } = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={budgetProposal}
+        conversationId="conv-1"
+        onResolved={onResolved}
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: undoText() }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Budget could not be deleted')
+    expect(toast.error).toHaveBeenCalled()
+    expect(screen.getByText(appliedText())).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: undoText() })).toBeEnabled()
+    expect(markUndoneProposal).not.toHaveBeenCalled()
+    expect(onResolved).not.toHaveBeenCalled()
+  })
+
+  it('marks the proposal undone locally with a warning when only markUndone fails', async () => {
+    listProposals.mockResolvedValue([appliedResolution('call-budget', 'budget-1')])
+    markUndoneProposal.mockRejectedValue(new Error('network down'))
+    const onResolved = vi.fn()
+    const { user } = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={budgetProposal}
+        conversationId="conv-1"
+        onResolved={onResolved}
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: undoText() }))
+
+    expect(await screen.findByText(undoneText())).toBeInTheDocument()
+    expect(deleteBudget).toHaveBeenCalledWith('budget-1')
+    const persistWarning = t('agents.proposal.undoPersistFailed', {
+      defaultValue: "Reversed, but couldn't save the decision.",
+    })
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(persistWarning))
+    expect(onResolved).toHaveBeenCalledWith('undone', 'budget-1')
+  })
+
+  it('shows a server-undone resolution as a compact row without actions', async () => {
+    listProposals.mockResolvedValue([appliedResolution('call-budget', 'budget-1', 'undone')])
+    renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    expect(await screen.findByText(undoneText())).toBeInTheDocument()
+    expect(screen.getByText(undoneDetailText())).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: undoText() })).not.toBeInTheDocument()
+  })
+
+  it('falls back to localStorage for undo when there is no conversationId', async () => {
+    localStorage.setItem(
+      'securo:agent-proposal-applied',
+      JSON.stringify({
+        'call-local-undo': { ts: Date.now(), status: 'applied', ref: 'budget-1' },
+      }),
+    )
+    const first = renderWithProviders(
+      <ProposalCard toolCallId="call-local-undo" data={budgetProposal} />,
+    )
+
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    await first.user.click(screen.getByRole('button', { name: undoText() }))
+
+    expect(await screen.findByText(undoneText())).toBeInTheDocument()
+    expect(deleteBudget).toHaveBeenCalledWith('budget-1')
+    expect(markUndoneProposal).not.toHaveBeenCalled()
+    expect(listProposals).not.toHaveBeenCalled()
+    first.unmount()
+
+    renderWithProviders(<ProposalCard toolCallId="call-local-undo" data={budgetProposal} />)
+    expect(await screen.findByText(undoneText())).toBeInTheDocument()
+    expect(screen.getByText(undoneDetailText())).toBeInTheDocument()
   })
 })

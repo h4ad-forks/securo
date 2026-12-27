@@ -3206,7 +3206,7 @@ export interface LlmConnection {
 /** A proposal's persisted resolution in a conversation. Absence means pending. */
 export interface ConversationProposalResolution {
   tool_call_id: string
-  status: 'applied' | 'dismissed'
+  status: 'applied' | 'dismissed' | 'undone'
   created_ref: string | null
   resolved_at: string
   resolved_by: string | null
@@ -3265,6 +3265,8 @@ export interface AgentRunNow {
   started_at: number
 }
 
+export type AgentMessageFeedback = 'up' | 'down'
+
 export interface AgentMessage {
   id: string
   role: 'system' | 'user' | 'assistant' | 'tool'
@@ -3281,6 +3283,8 @@ export interface AgentMessage {
   turn_duration_ms?: number | null
   /** True when the person stopped the turn before it finished. */
   turn_stopped?: boolean | null
+  /** The person's rating of an assistant answer, or null when unrated. */
+  feedback?: AgentMessageFeedback | null
   created_at: string
 }
 
@@ -3572,6 +3576,20 @@ export const agents = {
       await api.delete(`/agents/conversations/${id}`)
     },
   },
+  // A rating on an assistant answer or a clear with null (ADR 0105).
+  messages: {
+    setFeedback: async (
+      conversationId: string,
+      messageId: string,
+      rating: AgentMessageFeedback | null,
+    ): Promise<AgentMessage> => {
+      const { data } = await api.post(
+        `/agents/conversations/${conversationId}/messages/${messageId}/feedback`,
+        { rating },
+      )
+      return data
+    },
+  },
   // Proposal decisions are stored by the server, not only in this browser.
   proposals: {
     list: async (conversationId: string): Promise<ConversationProposalResolution[]> => {
@@ -3596,6 +3614,15 @@ export const agents = {
       const { data } = await api.post(
         `/agents/conversations/${conversationId}/proposals/${encodeURIComponent(toolCallId)}/applied`,
         { created_ref: createdRef ?? null },
+      )
+      return data
+    },
+    markUndone: async (
+      conversationId: string,
+      toolCallId: string,
+    ): Promise<ConversationProposalResolution> => {
+      const { data } = await api.post(
+        `/agents/conversations/${conversationId}/proposals/${encodeURIComponent(toolCallId)}/undone`,
       )
       return data
     },

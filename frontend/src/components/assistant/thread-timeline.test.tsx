@@ -447,6 +447,107 @@ describe('ThreadTimeline', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('rates the final assistant answer, toggling the same thumb off and switching to the other', () => {
+    seq = 0
+    const onFeedback = vi.fn()
+    const history = historyWithWork()
+    const answerId = history[history.length - 1].id
+    const first = setupHistory({ history, onFeedback })
+    const up = screen.getByRole('button', { name: 'Helpful' })
+    const down = screen.getByRole('button', { name: 'Not helpful' })
+    expect(up).toHaveAttribute('aria-pressed', 'false')
+    expect(down).toHaveAttribute('aria-pressed', 'false')
+    expect(up).toHaveClass('size-11', 'md:size-8')
+    fireEvent.click(up)
+    expect(onFeedback).toHaveBeenLastCalledWith(answerId, 'up')
+    first.unmount()
+
+    seq = 0
+    const rated = historyWithWork()
+    rated[rated.length - 1] = { ...rated[rated.length - 1], feedback: 'up' }
+    const second = setupHistory({ history: rated, onFeedback })
+    const upAgain = screen.getByRole('button', { name: 'Helpful' })
+    expect(upAgain).toHaveAttribute('aria-pressed', 'true')
+    expect(upAgain).toHaveClass('text-primary')
+    fireEvent.click(upAgain)
+    expect(onFeedback).toHaveBeenLastCalledWith(answerId, null)
+    fireEvent.click(screen.getByRole('button', { name: 'Not helpful' }))
+    expect(onFeedback).toHaveBeenLastCalledWith(answerId, 'down')
+    second.unmount()
+  })
+
+  it('disables the feedback buttons while a rating is being saved', () => {
+    seq = 0
+    const history = historyWithWork()
+    setupHistory({ history, onFeedback: vi.fn(), feedbackBusyId: history[history.length - 1].id })
+    expect(screen.getByRole('button', { name: 'Helpful' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Not helpful' })).toBeDisabled()
+  })
+
+  it('hides feedback controls without a callback and on stopped turns', () => {
+    seq = 0
+    setupHistory({ history: historyWithWork() })
+    expect(screen.queryByRole('button', { name: 'Helpful' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Not helpful' })).not.toBeInTheDocument()
+
+    seq = 0
+    const stopped = historyWithWork()
+    stopped[0] = { ...stopped[0], turn_stopped: true }
+    setupHistory({ history: stopped, onFeedback: vi.fn() })
+    expect(screen.queryByRole('button', { name: 'Helpful' })).not.toBeInTheDocument()
+  })
+
+  it('offers Regenerate only on the latest completed answer and disables it while regenerating', () => {
+    seq = 0
+    const twoTurns = [
+      ...historyWithWork(),
+      message({ role: 'user', content: 'And in October?', created_at: at(20) }),
+      message({ role: 'assistant', content: 'October was R$ 700,00.', created_at: at(25) }),
+    ]
+    const first = setupHistory({ history: twoTurns, onRegenerate: vi.fn() })
+    expect(screen.getAllByRole('button', { name: 'Regenerate answer' })).toHaveLength(1)
+    const turns = screen.getAllByTestId('assistant-turn')
+    expect(within(turns[0]).queryByRole('button', { name: 'Regenerate answer' })).not.toBeInTheDocument()
+    expect(within(turns[1]).getByRole('button', { name: 'Regenerate answer' })).toBeInTheDocument()
+    first.unmount()
+
+    seq = 0
+    const onRegenerate = vi.fn()
+    setupHistory({ history: historyWithWork(), onRegenerate, regenerating: true })
+    const button = screen.getByRole('button', { name: 'Regenerate answer' })
+    expect(button).toBeDisabled()
+    expect(button.querySelector('.animate-spin')).not.toBeNull()
+  })
+
+  it('hides Regenerate while a run is streaming or active and calls it when clicked', () => {
+    seq = 0
+    const onRegenerate = vi.fn()
+    const first = setupHistory({ history: historyWithWork(), onRegenerate })
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate answer' }))
+    expect(onRegenerate).toHaveBeenCalledTimes(1)
+    first.unmount()
+
+    seq = 0
+    const second = setupHistory({ history: historyWithWork(), onRegenerate, streaming: true })
+    expect(screen.queryByRole('button', { name: 'Regenerate answer' })).not.toBeInTheDocument()
+    second.unmount()
+
+    seq = 0
+    setupHistory({
+      history: historyWithWork(),
+      onRegenerate,
+      activeRun: {
+        run_id: 'run-1',
+        conversation_id: 'conv-1',
+        agent_id: agent.id,
+        label: 'Dining',
+        activity: 'writing',
+        started_at: Date.now() / 1000,
+      },
+    })
+    expect(screen.queryByRole('button', { name: 'Regenerate answer' })).not.toBeInTheDocument()
+  })
+
   it('shows an error inside the draft and a retry when the thread fails to load', () => {
     const onRetry = vi.fn()
     const first = setupHistory({ draft: { id: 'draft-1', pending: false, rounds: [], error: 'Maximum steps reached.' } })

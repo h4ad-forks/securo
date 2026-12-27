@@ -11,6 +11,7 @@ import {
   Clock,
   Loader2,
   Sparkles,
+  Undo2,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -44,6 +45,7 @@ import type { ConversationProposalResolution, RoutineSchedule } from '@/lib/api'
 import { describeSchedule } from '@/lib/routine-schedule'
 import { ProposalChanges } from './proposal-changes'
 import { ProposalDetailRow } from './proposal-detail-row'
+import { canUndoProposal, undoProposal } from './proposal-undo'
 
 interface Props {
   toolCallId: string
@@ -54,15 +56,15 @@ interface Props {
   /** The raw payload behind a disclosure, for who builds agents; hidden
    *  where the chat is for people only (a managed instance). */
   showRaw?: boolean
-  /** Called after a successful apply or dismiss so the parent can refresh. */
-  onResolved?: (status: 'applied' | 'dismissed', createdRef?: string) => void
+  /** Called after a successful apply, dismiss or undo so the parent can refresh. */
+  onResolved?: (status: 'applied' | 'dismissed' | 'undone', createdRef?: string) => void
   /** When given, a dismissed proposal offers a quiet follow-up prompt. */
   onAskAgain?: (prompt: string) => void
   /** A viewer sees the proposal and its state without the write controls. */
   readOnly?: boolean
 }
 
-type ResolutionStatus = 'applied' | 'dismissed'
+type ResolutionStatus = 'applied' | 'dismissed' | 'undone'
 
 interface LocalResolution {
   status: ResolutionStatus
@@ -78,6 +80,23 @@ interface StoredResolution {
 const APPLIED_KEY = 'securo:agent-proposal-applied'
 const PROPOSAL_QUERY_KEY = 'agent-proposals'
 const PENDING_PROPOSALS_QUERY_KEY = 'agent-pending-proposals'
+const FINANCIAL_QUERY_KEYS = [
+  'transactions',
+  'payees',
+  'accounts',
+  'recurring-transactions',
+  'budgets',
+  'rules',
+  'goals',
+  'dashboard',
+  'reports',
+  'assets',
+  'asset-groups',
+  'portfolio-trend',
+  'asset-values',
+  'asset-trend',
+  'agent-routines',
+]
 
 function loadStoredResolutions(): Record<string, StoredResolution> {
   try {
@@ -90,10 +109,9 @@ function loadStoredResolutions(): Record<string, StoredResolution> {
 function loadStoredResolution(toolCallId: string): LocalResolution | null {
   const entry = loadStoredResolutions()[toolCallId]
   if (!entry) return null
-  return {
-    status: entry.status === 'dismissed' ? 'dismissed' : 'applied',
-    createdRef: entry.ref,
-  }
+  const status =
+    entry.status === 'dismissed' || entry.status === 'undone' ? entry.status : 'applied'
+  return { status, createdRef: entry.ref }
 }
 
 function persistStoredResolution(
@@ -396,6 +414,7 @@ export function ProposalCard({
   const [staleMessage, setStaleMessage] = useState<string | null>(null)
   const [applyError, setApplyError] = useState<string | null>(null)
   const [dismissError, setDismissError] = useState<string | null>(null)
+  const [undoError, setUndoError] = useState<string | null>(null)
   const storedResolution = useMemo(
     () => (conversationId ? null : loadStoredResolution(toolCallId)),
     [conversationId, toolCallId],
@@ -487,23 +506,7 @@ export function ProposalCard({
         toast.success(t('agents.proposal.appliedToast', { defaultValue: 'Change applied' }))
         // Invalidate the broad surface that proposals may have changed.
         invalidateCategoryQueries(qc)
-        ;[
-          'transactions',
-          'payees',
-          'accounts',
-          'recurring-transactions',
-          'budgets',
-          'rules',
-          'goals',
-          'dashboard',
-          'reports',
-          'assets',
-          'asset-groups',
-          'portfolio-trend',
-          'asset-values',
-          'asset-trend',
-          'agent-routines',
-        ].forEach((key) => qc.invalidateQueries({ queryKey: [key] }))
+        FINANCIAL_QUERY_KEYS.forEach((key) => qc.invalidateQueries({ queryKey: [key] }))
       }
       if (outcome.persistWarning) toast.error(outcome.persistWarning)
       onResolved?.(outcome.status, outcome.createdRef)
@@ -597,6 +600,92 @@ export function ProposalCard({
     },
   })
 
+  const undo = useMutation({
+    mutationFn: async (
+      createdRef?: string,
+    ): Promise<{
+      status: ResolutionStatus
+      createdRef?: string
+      persistWarning?: string
+    }> => {
+      await undoProposal(data, createdRef)
+      if (!conversationId) return { status: 'undone', createdRef }
+      try {
+        const result = await agents.proposals.markUndone(conversationId, toolCallId)
+        return {
+          status: result.status,
+          createdRef: result.created_ref ?? createdRef,
+        }
+      } catch (err) {
+        if (isConflictError(err)) {
+          const list = await agents.proposals.list(conversationId)
+          qc.setQueryData(proposalsQueryKey(conversationId), list)
+          const existing = list.find((item) => item.tool_call_id === toolCallId)
+          if (existing) {
+            return {
+              status: existing.status,
+              createdRef: existing.created_ref ?? createdRef,
+            }
+          }
+          throw err
+        }
+        // The change was reversed. Do not invite a repeat reversal; say that
+        // its decision marker was not recorded.
+        return {
+          status: 'undone',
+          createdRef,
+          persistWarning:
+            payeeErrorMessage(err, t) ??
+            extractApiError(
+              err,
+              t('agents.proposal.undoPersistFailed', {
+                defaultValue: "Reversed, but couldn't save the decision.",
+              }),
+            ),
+        }
+      }
+    },
+    onSuccess: (outcome) => {
+      setUndoError(null)
+      if (!conversationId) {
+        persistStoredResolution(toolCallId, outcome.status, outcome.createdRef)
+      } else {
+        if (outcome.status === 'undone') {
+          upsertResolution(qc, conversationId, {
+            tool_call_id: toolCallId,
+            status: 'undone',
+            created_ref: outcome.createdRef ?? null,
+            resolved_at: new Date().toISOString(),
+            resolved_by: null,
+          })
+        }
+        invalidateProposalResolutionQueries(qc, conversationId)
+      }
+      setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
+      if (outcome.status === 'undone') {
+        toast.success(
+          t('agents.proposal.undoneToast', { defaultValue: 'Change undone' }),
+        )
+      }
+      invalidateCategoryQueries(qc)
+      FINANCIAL_QUERY_KEYS.forEach((key) => qc.invalidateQueries({ queryKey: [key] }))
+      if (outcome.persistWarning) toast.error(outcome.persistWarning)
+      onResolved?.(outcome.status, outcome.createdRef)
+    },
+    onError: (err: unknown) => {
+      const message =
+        payeeErrorMessage(err, t) ??
+        extractApiError(
+          err,
+          t('agents.proposal.undoFailed', {
+            defaultValue: "Couldn't undo this change",
+          }),
+        )
+      setUndoError(message)
+      toast.error(message)
+    },
+  })
+
   // Backend already short-circuits with {error: "..."} on bad input. A null
   // conversion is one too large to store, which the save refuses; the note says so.
   const error = data.error || (data.derived?.amount_primary === null ? data.derived.note : undefined)
@@ -654,6 +743,7 @@ export function ProposalCard({
   if (resolution?.status === 'applied') {
     const outcome = appliedOutcome(kind, data, t)
     const link = createdObjectLink(kind, data, resolution.createdRef, t)
+    const undoable = !readOnly && canUndoProposal(data, resolution.createdRef)
     return (
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-emerald-300/50 bg-emerald-50/60 px-3 py-2.5 text-[13px] dark:border-emerald-400/30 dark:bg-emerald-950/20">
@@ -670,6 +760,59 @@ export function ProposalCard({
             {t('agents.proposal.appliedStatus', { defaultValue: 'Applied' })}
           </span>
           {link && <CreatedObjectLink href={link.href} label={link.label} />}
+          {undoable && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => undo.mutate(resolution.createdRef)}
+              disabled={undo.isPending}
+              aria-busy={undo.isPending || undefined}
+            >
+              {undo.isPending ? (
+                <>
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                    aria-hidden
+                  />
+                  {t('agents.proposal.undoing', { defaultValue: 'Undoing…' })}
+                </>
+              ) : (
+                <>
+                  <Undo2 className="h-3.5 w-3.5" aria-hidden />
+                  {t('agents.proposal.undo', { defaultValue: 'Undo' })}
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+        {undoError && (
+          <div
+            role="alert"
+            className="mt-1.5 flex items-start gap-2 rounded-lg border border-rose-300/60 bg-rose-50/70 px-2.5 py-2 text-xs text-rose-800 dark:border-rose-400/30 dark:bg-rose-950/30 dark:text-rose-200"
+          >
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{undoError}</span>
+          </div>
+        )}
+        {showRaw && <ProposalRawDisclosure data={data} className="px-1 pt-1.5" />}
+      </div>
+    )
+  }
+
+  if (resolution?.status === 'undone') {
+    return (
+      <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card/70 px-3 py-2.5 text-[13px]">
+          <Undo2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium text-foreground">
+              {t('agents.proposal.undone', { defaultValue: 'Undone' })}
+            </span>
+            <span className="text-muted-foreground">{' · '}</span>
+            <span className="text-muted-foreground">
+              {t('agents.proposal.undoneDetail', { defaultValue: 'Changes reversed' })}
+            </span>
+          </span>
         </div>
         {showRaw && <ProposalRawDisclosure data={data} className="px-1 pt-1.5" />}
       </div>
