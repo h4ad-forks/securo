@@ -76,16 +76,24 @@ export function BankConnectDialog({
         const knownConnectionIds = new Set(
           (queryClient.getQueryData<BankConnection[]>(['connections']) ?? []).map((c) => c.id),
         )
-        connection = await connections.handleCallback(
-          data.item.id,
-          provider,
-          undefined,
-          // Holdings are imported by default, without a step before the
-          // bank's own screen; the connection's settings turn it off later.
-          supportsAssetSync ? { sync_assets: true } : undefined,
-          undefined,
-          configId,
-        )
+        const callbackSettings = supportsAssetSync ? { sync_assets: true } : undefined
+        connection = configId
+          ? await connections.handleCallback(
+              data.item.id,
+              provider,
+              undefined,
+              // Holdings are imported by default, without a step before the
+              // bank's own screen; the connection's settings turn it off later.
+              callbackSettings,
+              undefined,
+              configId,
+            )
+          : await connections.handleCallback(
+              data.item.id,
+              provider,
+              undefined,
+              callbackSettings,
+            )
         if (knownConnectionIds.has(connection.id)) {
           // Connecting the bank again re-authored the connection that already
           // held it (#1224): the callback only replaced its credentials, so the
