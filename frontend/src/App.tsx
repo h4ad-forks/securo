@@ -55,6 +55,7 @@ const PluginDetailPage = lazy(() => import('@/pages/plugin-detail'))
 const AgentDetailPage = lazy(() => import('@/pages/agent-detail'))
 const AgentProvidersPage = lazy(() => import('@/pages/agent-providers'))
 const AssistantPage = lazy(() => import('@/pages/assistant'))
+const AssistantKnowledgePage = lazy(() => import('@/pages/assistant-knowledge'))
 const InvoicesPage = lazy(() => import('@/pages/invoices'))
 const InvoiceSchedulesPage = lazy(() => import('@/pages/invoice-schedules'))
 const InvoiceScheduleDetailPage = lazy(() => import('@/pages/invoice-schedule-detail'))
@@ -197,6 +198,14 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <AssistantPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/assistant/knowledge"
+                  element={
+                    <ProtectedRoute>
+                      <AssistantKnowledgePage />
                     </ProtectedRoute>
                   }
                 />

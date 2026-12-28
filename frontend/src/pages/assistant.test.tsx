@@ -5,6 +5,7 @@ import type { AgentStreamEvent } from '@/lib/agents-stream'
 import type { Agent, AgentConversation, AgentMessage } from '@/lib/api'
 import { renderWithProviders } from '@/test/utils'
 import AssistantPage from './assistant'
+import AssistantKnowledgePage from './assistant-knowledge'
 
 const api = vi.hoisted(() => ({
   agents: {
@@ -190,6 +191,7 @@ function renderAssistant(route = '/assistant') {
         <Route path="/agents" element={<h1>Agents directory</h1>} />
         <Route path="/assistant" element={<AssistantPage />} />
         <Route path="/assistant/new" element={<AssistantPage />} />
+        <Route path="/assistant/knowledge" element={<AssistantKnowledgePage />} />
         <Route path="/transactions" element={<h1>Transactions page</h1>} />
       </Routes>
       <LocationProbe />
@@ -491,6 +493,28 @@ describe('Assistant workspace page', () => {
     expect(screen.queryByTestId('context-waiting')).not.toBeInTheDocument()
     expect(screen.getByTestId('context-resolution')).toHaveTextContent('Change applied')
     expect(within(rail).queryByTestId('thread-waiting')).not.toBeInTheDocument()
+  })
+
+  it('shows Undone in the header and context when the last proposal was reversed', async () => {
+    api.agents.conversations.get.mockResolvedValue(conversation({ title: 'December dining budget' }))
+    api.agents.conversations.messages.mockResolvedValue(proposalMessages())
+    api.agents.proposals.list.mockResolvedValue([
+      {
+        tool_call_id: 'call-budget',
+        status: 'undone',
+        created_ref: null,
+        resolved_at: new Date().toISOString(),
+        resolved_by: 'user-1',
+      },
+    ])
+    api.agents.proposals.pending.mockResolvedValue([])
+    renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    expect(await screen.findByTestId('thread-status-chip')).toHaveTextContent('Undone')
+    const resolution = await screen.findByTestId('context-resolution')
+    expect(resolution).toHaveTextContent('Undone')
+    expect(screen.getByText('Changes reversed')).toBeInTheDocument()
+    expect(screen.queryByTestId('context-waiting')).not.toBeInTheDocument()
   })
 
   it('copies a thread link that keeps the thread and agent', async () => {
@@ -970,6 +994,43 @@ describe('Assistant workspace page', () => {
     expect(await screen.findByTestId('thread-status-chip')).toHaveTextContent('Answered in 45s')
     const card = screen.getByTestId('assistant-context-card')
     expect(within(card).getByText('45s')).toBeInTheDocument()
+  })
+
+  it('keeps a conversation with an archived agent on that agent and sends with it', async () => {
+    const archived = {
+      ...finance,
+      id: 'agent-archived',
+      name: 'Old assistant',
+      is_archived: true,
+      is_default: false,
+    }
+    api.agents.list.mockImplementation((includeArchived?: boolean) =>
+      Promise.resolve(includeArchived ? [budget, archived] : [budget]),
+    )
+    const conv = conversation({ id: 'conv-old', agent_id: archived.id, title: 'Old thread' })
+    api.agents.conversations.list.mockResolvedValue([conv])
+    api.agents.conversations.get.mockResolvedValue(conv)
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    const { user } = renderAssistant(`/assistant?thread=conv-old&agent=${archived.id}`)
+
+    expect(api.agents.list).toHaveBeenCalledWith(true)
+    const input = await screen.findByRole('textbox', { name: 'Message Old assistant' })
+    await user.type(input, 'Follow up{Enter}')
+    await waitFor(() => expect(stream.streamChat).toHaveBeenCalled())
+    expect(stream.streamChat).toHaveBeenCalledWith(
+      expect.objectContaining({ agentId: archived.id, conversationId: 'conv-old' }),
+    )
+  })
+
+  it('renders the managed knowledge page with the agent knowledge and memory', async () => {
+    flags.current = { isLoading: false, agentsEnabled: true, managedInstance: true }
+    api.agents.getDefault.mockResolvedValue(finance)
+    renderAssistant('/assistant/knowledge')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Knowledge base' })).toBeInTheDocument()
+    expect(await screen.findByTestId('memory')).toBeInTheDocument()
+    expect(api.agents.knowledge.list).toHaveBeenCalledWith(finance.id)
+    expect(api.agents.memory.list).toHaveBeenCalledWith(finance.id)
   })
 
   it('shows a reopened stopped thread as stopped in the header, context and timeline', async () => {

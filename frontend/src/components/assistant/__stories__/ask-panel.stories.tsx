@@ -381,6 +381,18 @@ function baseHandlers(options: BaseOptions = {}) {
     http.post('/api/agents/conversations/:id/generate-title', ({ params }) =>
       HttpResponse.json({ id: params.id }),
     ),
+    http.post('/api/agents/conversations/:id/messages/:messageId/feedback', async ({ params, request }) => {
+      const body = (await request.json()) as { rating?: 'up' | 'down' | null }
+      return HttpResponse.json({ id: params.messageId, feedback: body.rating ?? null })
+    }),
+    http.post('/api/agents/conversations/:id/regenerate', ({ params }) =>
+      sseStream([
+        { event: 'conversation', data: { conversation_id: params.id } },
+        { event: 'run', data: { run_id: 'run-regenerate' } },
+        { event: 'text_delta', data: { text: 'A fresh answer.' } },
+        { event: 'done', data: { finish_reason: 'stop' } },
+      ]),
+    ),
     http.get('/api/agents/conversations/:id/proposals', ({ params }) =>
       HttpResponse.json({ items: resolutionMap[String(params.id)] ?? [] }),
     ),

@@ -4098,11 +4098,6 @@
       "unpinTitle": "Odepnout",
       "ready": "připraveno",
       "failed": "selhalo",
-      "chunks": "{{count}} částí",
-      "chunks_one": "{{count}} část",
-      "chunks_few": "{{count}} části",
-      "chunks_many": "{{count}} části",
-      "chunks_other": "{{count}} částí",
       "addedOn": "Přidáno {{date}}",
       "emptyQuiet": "Zatím žádné znalostní soubory. Nahrajte PDF, Markdown nebo textový soubor, aby měl tento agent referenci.",
       "pin": "Připnout (vždy zahrnout do kontextu)",
@@ -4118,7 +4113,11 @@
       "statusProcessing": "Zpracovává se",
       "statusReady": "Připraveno",
       "unpin": "Odepnout",
-      "unpinAria": "Odepnout {{title}}"
+      "unpinAria": "Odepnout {{title}}",
+      "chunks_one": "{{count}} část",
+      "chunks_few": "{{count}} části",
+      "chunks_many": "{{count}} části",
+      "chunks_other": "{{count}} částí"
     },
     "tools": {
       "title": "Nástroje",
@@ -4138,11 +4137,14 @@
       "emptyQuiet": "Nebyly nalezeny žádné nástroje. Připojte MCP server, aby tento agent mohl používat více Secura.",
       "filter": "Filtrovat nástroje",
       "footNote": "Nástroje pocházejí z vašich MCP serverů. Nástroje pro návrhy jen připraví změnu, dokud ji neschválíte.",
-      "groupCount": "{{count}} nástrojů",
       "loadFailed": "Nástroje se nepodařilo načíst.",
       "noMatches": "Tomuto filtru neodpovídají žádné nástroje.",
       "proposeTag": "Návrh",
-      "reset": "Obnovit"
+      "reset": "Obnovit",
+      "groupCount_one": "{{count}} nástrojů",
+      "groupCount_few": "{{count}} nástrojů",
+      "groupCount_many": "{{count}} nástrojů",
+      "groupCount_other": "{{count}} nástrojů"
     },
     "chat": {
       "placeholder": "Napsat agentovi {{name}}...",
@@ -4216,11 +4218,6 @@
         "update_transaction": "Upravit transakci"
       },
       "summary": {
-        "categorize": "{{count}} transakcí → {{category}}",
-        "categorize_one": "{{count}} transakce → {{category}}",
-        "categorize_few": "{{count}} transakce → {{category}}",
-        "categorize_many": "{{count}} transakce → {{category}}",
-        "categorize_other": "{{count}} transakcí → {{category}}",
         "createCategory": "„{{name}}“",
         "createBudget": "{{category}}: {{amount}} na {{month}}",
         "createPayeeRule": "shoda s „{{pattern}}“ → {{category}}",
@@ -4250,12 +4247,25 @@
         "runRoutine": "Spustit „{{name}}“ hned; zpráva přijde jako oznámení",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "Archivovat {{count}} aktivum/aktiv: {{names}}",
-        "unarchiveAssets": "Obnovit {{count}} aktivum/aktiv: {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "nákup {{amount}} dne {{date}}",
-        "assetBackfillValues": "{{count}} záznam(ů) hodnoty",
-        "regenerateGrowth": "znovu vygenerovat historii růstu"
+        "regenerateGrowth": "znovu vygenerovat historii růstu",
+        "categorize_one": "{{count}} transakce → {{category}}",
+        "categorize_few": "{{count}} transakce → {{category}}",
+        "categorize_many": "{{count}} transakce → {{category}}",
+        "categorize_other": "{{count}} transakcí → {{category}}",
+        "archiveAssets_one": "Archivovat {{count}} aktivum/aktiv: {{names}}",
+        "archiveAssets_few": "Archivovat {{count}} aktivum/aktiv: {{names}}",
+        "archiveAssets_many": "Archivovat {{count}} aktivum/aktiv: {{names}}",
+        "archiveAssets_other": "Archivovat {{count}} aktivum/aktiv: {{names}}",
+        "unarchiveAssets_one": "Obnovit {{count}} aktivum/aktiv: {{names}}",
+        "unarchiveAssets_few": "Obnovit {{count}} aktivum/aktiv: {{names}}",
+        "unarchiveAssets_many": "Obnovit {{count}} aktivum/aktiv: {{names}}",
+        "unarchiveAssets_other": "Obnovit {{count}} aktivum/aktiv: {{names}}",
+        "assetBackfillValues_one": "{{count}} záznam(ů) hodnoty",
+        "assetBackfillValues_few": "{{count}} záznam(ů) hodnoty",
+        "assetBackfillValues_many": "{{count}} záznam(ů) hodnoty",
+        "assetBackfillValues_other": "{{count}} záznam(ů) hodnoty"
       },
       "routineChange": {
         "pause": "pozastavit",
@@ -4264,8 +4274,6 @@
         "instructions": "nové pokyny: {{instructions}}"
       },
       "stale": "zastaralé",
-      "staleTargets": "{{count}} cílových aktiv již neexistuje; požádejte o nový návrh",
-      "staleTargetsPartial": "{{updated}} aktiv bylo aktualizováno, ale {{missing}} cílových aktiv již neexistuje; požádejte o nový návrh",
       "yes": "Ano",
       "no": "Ne",
       "favorite": "Oblíbené",
@@ -4360,7 +4368,17 @@
       "undoneDetail": "Změny vráceny",
       "undoneToast": "Změna vrácena",
       "undoFailed": "Tuto změnu se nepodařilo vrátit",
-      "undoPersistFailed": "Vráceno, ale rozhodnutí se nepodařilo uložit."
+      "undoPersistFailed": "Vráceno, ale rozhodnutí se nepodařilo uložit.",
+      "staleTargets_one": "{{count}} cílových aktiv již neexistuje; požádejte o nový návrh",
+      "staleTargets_few": "{{count}} cílových aktiv již neexistuje; požádejte o nový návrh",
+      "staleTargets_many": "{{count}} cílových aktiv již neexistuje; požádejte o nový návrh",
+      "staleTargets_other": "{{count}} cílových aktiv již neexistuje; požádejte o nový návrh",
+      "conflictApplied": "Změna byla provedena, ale pro tento návrh už bylo zaznamenáno jiné rozhodnutí.",
+      "conflictUndone": "Změna byla vrácena, ale pro tento návrh už bylo zaznamenáno jiné rozhodnutí.",
+      "staleTargetsPartial_one": "{{updated}} aktiv bylo aktualizováno, ale {{missing}} cílových aktiv již neexistuje; požádejte o nový návrh",
+      "staleTargetsPartial_other": "{{updated}} aktiv bylo aktualizováno, ale {{missing}} cílových aktiv již neexistuje; požádejte o nový návrh",
+      "staleTargetsPartial_few": "{{updated}} aktiv bylo aktualizováno, ale {{missing}} cílových aktiv již neexistuje; požádejte o nový návrh",
+      "staleTargetsPartial_many": "{{updated}} aktiv bylo aktualizováno, ale {{missing}} cílových aktiv již neexistuje; požádejte o nový návrh"
     },
     "conversation": {
       "rename": "Přejmenovat",
@@ -4440,7 +4458,10 @@
         "documents": "Dokumenty",
         "voice": "Hlas",
         "inUse": "Používáno v tomto pracovním prostoru",
-        "agentsUsing": "Agenti používající tohoto poskytovatele: {{count}}"
+        "agentsUsing_one": "Agenti používající tohoto poskytovatele: {{count}}",
+        "agentsUsing_few": "Agenti používající tohoto poskytovatele: {{count}}",
+        "agentsUsing_many": "Agenti používající tohoto poskytovatele: {{count}}",
+        "agentsUsing_other": "Agenti používající tohoto poskytovatele: {{count}}"
       }
     },
     "voice": {
@@ -4502,17 +4523,29 @@
       "preview": "Náhled {{name}}"
     },
     "working": {
-      "title": "Právě pracuje ({{count}})",
-      "buttonBusy": "Pracuje: {{count}}",
       "writing": "Píše odpověď",
       "thinking": "Přemýšlí",
       "tool": "Používá {{tool}}",
       "untitled": "Bez názvu",
-      "hint": "Pokračuje i se zavřeným chatem. Klikněte pro otevření."
+      "hint": "Pokračuje i se zavřeným chatem. Klikněte pro otevření.",
+      "title_one": "Právě pracuje ({{count}})",
+      "title_few": "Právě pracuje ({{count}})",
+      "title_many": "Právě pracuje ({{count}})",
+      "title_other": "Právě pracuje ({{count}})",
+      "buttonBusy_one": "Pracuje: {{count}}",
+      "buttonBusy_few": "Pracuje: {{count}}",
+      "buttonBusy_many": "Pracuje: {{count}}",
+      "buttonBusy_other": "Pracuje: {{count}}"
     },
     "unread": {
-      "title": "Nové odpovědi ({{count}})",
-      "count": "Nepřečtené odpovědi: {{count}}"
+      "title_one": "Nové odpovědi ({{count}})",
+      "title_few": "Nové odpovědi ({{count}})",
+      "title_many": "Nové odpovědi ({{count}})",
+      "title_other": "Nové odpovědi ({{count}})",
+      "count_one": "Nepřečtené odpovědi: {{count}}",
+      "count_few": "Nepřečtené odpovědi: {{count}}",
+      "count_many": "Nepřečtené odpovědi: {{count}}",
+      "count_other": "Nepřečtené odpovědi: {{count}}"
     },
     "mcpServers": {
       "title": "Servery MCP",
@@ -4542,8 +4575,11 @@
       "status": {
         "off": "Vypnuto",
         "needsSetup": "Vyžaduje nastavení",
-        "tools": "Nástroje: {{count}}",
-        "unchecked": "Zatím nezkontrolováno"
+        "unchecked": "Zatím nezkontrolováno",
+        "tools_one": "Nástroje: {{count}}",
+        "tools_few": "Nástroje: {{count}}",
+        "tools_many": "Nástroje: {{count}}",
+        "tools_other": "Nástroje: {{count}}"
       },
       "editTitle": "Upravit server MCP",
       "addTitle": "Přidat server MCP",
@@ -4552,7 +4588,9 @@
         "label": "Název",
         "url": "Adresa",
         "header": "Hlavička",
-        "headerValue": "Hodnota hlavičky"
+        "headerValue": "Hodnota hlavičky",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Nechte prázdné, chcete-li zachovat současnou adresu.",
       "kept": "Vyplněno, ponecháno",
@@ -4601,12 +4639,15 @@
         "failed": "Selhala"
       },
       "schedule": {
-        "hourly": "Každých {{count}} h",
         "daily": "Každý den v {{time}}",
         "weekly": "Každý týden ({{days}}) v {{time}}",
         "monthly": "Každý měsíc {{day}}. dne v {{time}}",
         "once": "Jednou, {{when}}",
-        "weekdays": "Každý pracovní den v {{time}}"
+        "weekdays": "Každý pracovní den v {{time}}",
+        "hourly_one": "Každých {{count}} h",
+        "hourly_few": "Každých {{count}} h",
+        "hourly_many": "Každých {{count}} h",
+        "hourly_other": "Každých {{count}} h"
       },
       "frequency": {
         "hourly": "Každých pár hodin",
@@ -4704,7 +4745,10 @@
       "scopePerson": "O vás",
       "sourceAgent": "Naučeno",
       "sourcePerson": "Přidali jste",
-      "usageEntries": "{{used}} z {{max}} položek"
+      "usageEntries_one": "{{used}} z {{max}} položek",
+      "usageEntries_few": "{{used}} z {{max}} položek",
+      "usageEntries_many": "{{used}} z {{max}} položek",
+      "usageEntries_other": "{{used}} z {{max}} položek"
     },
     "navigate": {
       "open": "Otevřít",
@@ -4802,7 +4846,10 @@
           "unreachable": "Nedostupné"
         },
         "subtitle": "Nástroje nad rámec vlastních nástrojů Secura, vestavěné nebo přidané do tohoto pracovního prostoru.",
-        "tools": "{{count}} nástrojů"
+        "tools_one": "{{count}} nástrojů",
+        "tools_few": "{{count}} nástrojů",
+        "tools_many": "{{count}} nástrojů",
+        "tools_other": "{{count}} nástrojů"
       },
       "modelProviders": "Poskytovatelé modelů",
       "modelProvidersHint": "Odkud pocházejí odpovědi. Přidejte každou službu jednou, pak vyberte model pro každého agenta.",
@@ -4849,7 +4896,6 @@
       "deleteAgent": "Smazat agenta",
       "editAgent": "Upravit agenta",
       "emptyLine": "Zatím žádní agenti. Začněte ze šablony výše nebo vytvořte agenta od nuly.",
-      "filesCount": "{{count}} souborů",
       "listTitle": "Agenti",
       "loadFailed": "Vaše agenty se nepodařilo načíst.",
       "moreActions": "Další akce pro {{name}}",
@@ -4862,8 +4908,15 @@
       "settings": "Nastavení",
       "settingsAria": "Nastavení pro {{name}}",
       "subtitle": "Každý agent má vlastní pokyny, znalosti, nástroje a model.",
-      "threadsCount": "{{count}} vláken",
-      "title": "Vaši agenti"
+      "title": "Vaši agenti",
+      "filesCount_one": "{{count}} souborů",
+      "filesCount_few": "{{count}} souborů",
+      "filesCount_many": "{{count}} souborů",
+      "filesCount_other": "{{count}} souborů",
+      "threadsCount_one": "{{count}} vláken",
+      "threadsCount_few": "{{count}} vláken",
+      "threadsCount_many": "{{count}} vláken",
+      "threadsCount_other": "{{count}} vláken"
     },
     "studio": {
       "advanced": "Pokročilé",
@@ -4871,7 +4924,6 @@
       "availability": "Dostupnost",
       "backToAgents": "Zpět na agenty",
       "changesNote": "Změny platí jen pro nová vlákna. Otevřená vlákna si ponechají svůj kontext.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Barva",
       "colors": {
         "amber": "Jantarová",
@@ -4920,7 +4972,11 @@
       "temperatureInvalid": "Teplota musí být číslo mezi 0 a 2.",
       "toolsSubtitle": "Vyberte, které nástroje může tento agent volat. Návrhy vždy čekají na vaše schválení.",
       "toolsTitle": "Nástroje",
-      "usageOf": "{{current}} z {{maximum}}"
+      "usageOf": "{{current}} z {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_few": "{{count}} / {{max}}",
+      "charCount_many": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4949,9 +5005,7 @@
         "defaultTag": "Výchozí",
         "dismissed": "Zamítnuto",
         "dismissedNote": "Žádné změny nebyly provedeny.",
-        "enabledTools": "{{count}} zapnuto",
         "file": "1 soubor",
-        "files": "{{count}} souborů",
         "knowledge": "Znalosti",
         "label": "Kontext vlákna",
         "lastAnswer": "Poslední odpověď",
@@ -4963,13 +5017,11 @@
         "none": "Žádné",
         "notSetUp": "Nenastaveno:",
         "note": "1 poznámka",
-        "notes": "{{count}} poznámek",
         "pageContext": "Kontext stránky",
         "proposal": "Návrh",
         "proposalTitle": "Návrh: {{kind}}",
         "resets": "Obnoví se {{date}}",
         "routine": "1 rutina",
-        "routines": "{{count}} rutin",
         "routinesLabel": "Rutiny",
         "runsInBackground": "Běží na pozadí",
         "setUp": "Nastavit",
@@ -4985,12 +5037,31 @@
         "today": "Dnes",
         "tools": "Nástroje",
         "usage": "Využití",
-        "usageCount": "{{current}} z {{maximum}} zpráv",
         "waitingForYou": "Čeká na vás",
         "waitingNote": "V tomto vlákně čeká jedno rozhodnutí.",
         "work": "Práce",
         "yes": "Ano",
-        "yesterday": "Včera"
+        "yesterday": "Včera",
+        "enabledTools_one": "{{count}} zapnuto",
+        "enabledTools_few": "{{count}} zapnuto",
+        "enabledTools_many": "{{count}} zapnuto",
+        "enabledTools_other": "{{count}} zapnuto",
+        "files_one": "{{count}} souborů",
+        "files_few": "{{count}} souborů",
+        "files_many": "{{count}} souborů",
+        "files_other": "{{count}} souborů",
+        "notes_one": "{{count}} poznámek",
+        "notes_few": "{{count}} poznámek",
+        "notes_many": "{{count}} poznámek",
+        "notes_other": "{{count}} poznámek",
+        "routines_one": "{{count}} rutin",
+        "routines_few": "{{count}} rutin",
+        "routines_many": "{{count}} rutin",
+        "routines_other": "{{count}} rutin",
+        "usageCount_one": "{{current}} z {{maximum}} zpráv",
+        "usageCount_few": "{{current}} z {{maximum}} zpráv",
+        "usageCount_many": "{{current}} z {{maximum}} zpráv",
+        "usageCount_other": "{{current}} z {{maximum}} zpráv"
       },
       "draft": {
         "chooseAgent": "Vybrat agenta: {{name}}",
@@ -5064,14 +5135,24 @@
         "dismissed": "Zamítnuto",
         "stopped": "Zastaveno",
         "waiting": "Čeká na vás",
-        "working": "Pracuje · {{time}}"
+        "working": "Pracuje · {{time}}",
+        "undone": "Vráceno"
       },
       "time": {
         "day": "1 d",
-        "days": "{{count}} d",
-        "hours": "{{count}} h",
-        "minutes": "{{count}} min",
-        "now": "teď"
+        "now": "teď",
+        "days_one": "{{count}} d",
+        "days_few": "{{count}} d",
+        "days_many": "{{count}} d",
+        "days_other": "{{count}} d",
+        "hours_one": "{{count}} h",
+        "hours_few": "{{count}} h",
+        "hours_many": "{{count}} h",
+        "hours_other": "{{count}} h",
+        "minutes_one": "{{count}} min",
+        "minutes_few": "{{count}} min",
+        "minutes_many": "{{count}} min",
+        "minutes_other": "{{count}} min"
       },
       "timeline": {
         "copied": "Odpověď zkopírována",
@@ -5087,14 +5168,19 @@
           "remember": "Ukládání poznámky do paměti…",
           "showPage": "Otevírání stránky…",
           "step": "1 krok",
-          "steps": "{{count}} kroků",
+          "stepStatus": "Pracuje na: {{step}}",
           "stop": "Zastavit",
           "stopAria": "Zastavit tuto práci",
           "stoppedAfter": "Zastaveno po {{time}}",
           "thinking": "Přemýšlím",
           "worked": "Odpracováno",
           "workedFor": "Odpracováno za {{time}}",
-          "workingFor": "Pracuje {{time}}"
+          "workingFor": "Pracuje {{time}}",
+          "steps_one": "{{count}} kroků",
+          "steps_few": "{{count}} kroků",
+          "steps_many": "{{count}} kroků",
+          "steps_other": "{{count}} kroků",
+          "working": "Pracuje"
         },
         "tokens": {
           "compactBoth": "{{input}} vstup · {{output}} výstup",
@@ -5110,7 +5196,8 @@
         },
         "feedbackFailed": "Hodnocení se nepodařilo uložit. Zkuste to znovu.",
         "regenerate": "Znovu vygenerovat odpověď",
-        "followUps": "Návrhy dalších otázek"
+        "followUps": "Návrhy dalších otázek",
+        "regenerateAttachments": "Tato otázka měla přiložené soubory, které nejsou uloženy. Zeptejte se znovu s přiloženými soubory, aby se odpověď znovu vygenerovala."
       }
     },
     "off": {

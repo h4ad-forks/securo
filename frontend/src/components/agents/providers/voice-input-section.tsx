@@ -84,7 +84,10 @@ export function VoiceInputSection({
     : Boolean(status?.enabled)
   const currentConnection = connections.find((c) => c.id === savedConnectionId)
   const providerName = currentConnection?.name ?? status?.connection_name ?? null
-  const model = settings?.model ?? currentConnection?.default_model ?? status?.model ?? null
+  const model =
+    settings?.model ||
+    status?.model ||
+    (currentConnection?.kind === 'openai' ? 'whisper-1' : null)
 
   const toggleVoice = (on: boolean) => {
     if (!canManage) return

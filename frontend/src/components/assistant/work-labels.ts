@@ -22,7 +22,8 @@ export function activityLabel(activity: string | undefined, t: TFunction): strin
 }
 
 export function stepCountLabel(count: number, t: TFunction): string {
-  return count === 1
-    ? t('agents.workspace.timeline.work.step', { defaultValue: '1 step' })
-    : t('agents.workspace.timeline.work.steps', { count, defaultValue: `${count} steps` })
+  return t('agents.workspace.timeline.work.steps', {
+    count,
+    defaultValue: count === 1 ? '{{count}} step' : '{{count}} steps',
+  })
 }

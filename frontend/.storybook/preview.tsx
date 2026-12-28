@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useEffect, useMemo, type ReactNode } from 'react'
+import React, { useEffect, useMemo, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { withThemeByClassName } from '@storybook/addon-themes'
 import type { Decorator, Preview } from '@storybook/react-vite'
@@ -11,8 +11,11 @@ import { MemoryRouter } from 'react-router-dom'
 
 import '../src/index.css'
 import i18n from '../src/lib/i18n'
-import { AuthContext, type AuthContextType } from '../src/contexts/auth-context'
-import { WorkspaceContext, type WorkspaceContextType } from '../src/contexts/workspace-context'
+import { AuthContext } from '../src/contexts/auth-context'
+import { WorkspaceContext } from '../src/contexts/workspace-context'
+
+type AuthContextType = NonNullable<React.ContextType<typeof AuthContext>>
+type WorkspaceContextType = NonNullable<React.ContextType<typeof WorkspaceContext>>
 import { SidebarStateProvider } from '../src/contexts/sidebar-state-provider'
 import { TooltipProvider } from '../src/components/ui/tooltip'
 import { Toaster } from '../src/components/ui/sonner'
@@ -198,11 +201,11 @@ const preview: Preview = {
     }),
     withProviders,
   ],
+  initialGlobals: { locale: 'en' },
   globalTypes: {
     locale: {
       name: 'Locale',
       description: 'Interface language',
-      defaultValue: 'en',
       toolbar: {
         icon: 'globe',
         items: [

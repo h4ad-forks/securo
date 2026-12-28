@@ -9,13 +9,26 @@ export function formatClock(seconds: number): string {
   return `${minutes}:${remainder.toString().padStart(2, '0')}`
 }
 
-/** A finished turn's duration: 12s, 1m 05s. */
-export function formatWorkedDuration(seconds: number): string {
+/** One unit of a duration, with the locale's own unit symbol (`12s`, `1 min`). */
+function formatDurationUnit(locale: string | undefined, unit: 'minute' | 'second', value: number): string {
+  try {
+    return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(value)
+  } catch {
+    return unit === 'minute' ? `${value}m` : `${value}s`
+  }
+}
+
+/** A finished turn's duration: 12s, 1m 05s, with localized units. */
+export function formatWorkedDuration(seconds: number, locale?: string): string {
   const safe = Math.max(0, Math.round(seconds))
-  if (safe < 60) return `${safe}s`
+  if (safe < 60) return formatDurationUnit(locale, 'second', safe)
   const minutes = Math.floor(safe / 60)
   const remainder = safe % 60
-  return remainder ? `${minutes}m ${remainder.toString().padStart(2, '0')}s` : `${minutes}m`
+  const minutesText = formatDurationUnit(locale, 'minute', minutes)
+  if (!remainder) return minutesText
+  const secondsText = formatDurationUnit(locale, 'second', remainder)
+  const padded = secondsText.replace(/^(\d+)/, (_match, digits: string) => digits.padStart(2, '0'))
+  return `${minutesText} ${padded}`
 }
 
 /** Whole seconds between two ISO timestamps, or null when either is unreadable. */
@@ -41,8 +54,7 @@ export function formatRailTime(iso: string, t: TFunction, now = new Date()): str
   }
   const days = Math.max(0, Math.floor(diffMs / 86_400_000))
   if (days < 7) {
-    if (days <= 1) return t('agents.workspace.time.day', { count: 1, defaultValue: '1d' })
-    return t('agents.workspace.time.days', { count: days, defaultValue: `${days}d` })
+    return t('agents.workspace.time.days', { count: Math.max(1, days), defaultValue: '{{count}}d' })
   }
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }

@@ -300,8 +300,10 @@ describe('AgentProvidersPage', () => {
     renderWithProviders(<AgentProvidersPage />)
     const row = await screen.findByTestId('provider-row-c1')
     expect(row).toHaveTextContent('Not tested')
-    fireEvent.click(within(row).getByRole('button', { name: 'Test' }))
-    expect(await within(row).findByRole('button', { name: 'Testing…' })).toBeDisabled()
+    fireEvent.click(within(row).getByRole('button', { name: 'Test: OpenAI' }))
+    const testing = await within(row).findByRole('button', { name: 'Test: OpenAI' })
+    expect(testing).toBeDisabled()
+    expect(testing).toHaveTextContent('Testing…')
     resolveTest({ ok: true, detail: '2 models answered' })
     await waitFor(() => expect(api.agents.connections.test).toHaveBeenCalledWith('c1'))
     await waitFor(() => expect(api.agents.connections.list).toHaveBeenCalledTimes(2))
@@ -515,6 +517,21 @@ describe('AgentProvidersPage', () => {
     expect(within(glance).getByTestId('glance-voiceConnections')).toHaveTextContent('0')
   })
 
+  it('shows the resolved transcription model, never the chat default model', async () => {
+    api.agents.voiceInput.getSettings.mockResolvedValue({ connection_id: 'c1', model: null })
+    api.agents.voiceInput.status.mockResolvedValue({
+      enabled: true,
+      connection_name: 'OpenAI',
+      model: 'whisper-1',
+    })
+    renderWithProviders(<AgentProvidersPage />)
+    const voice = await screen.findByTestId('voice-input-section')
+    expect(await within(voice).findByText('On · OpenAI whisper-1')).toBeInTheDocument()
+    expect(voice).not.toHaveTextContent('gpt-4.1-mini')
+    const openaiRow = await screen.findByTestId('provider-row-c1')
+    expect(await within(openaiRow).findByTestId('provider-capabilities')).toHaveTextContent('whisper-1')
+  })
+
   it('shows read-only status to a viewer without write controls', async () => {
     workspace.canWrite = false
     workspace.canManage = false
@@ -525,7 +542,7 @@ describe('AgentProvidersPage', () => {
     expect(screen.queryByRole('button', { name: 'Edit OpenAI provider' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'More actions for OpenAI' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /document reading/ })).not.toBeInTheDocument()
-    expect(within(openaiRow).getByRole('button', { name: 'Test' })).toBeInTheDocument()
+    expect(within(openaiRow).queryByRole('button', { name: /Test/ })).not.toBeInTheDocument()
 
     const voice = screen.getByTestId('voice-input-section')
     expect(voice).toHaveTextContent('On · OpenAI whisper-1')

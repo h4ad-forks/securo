@@ -12,7 +12,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.models.conversation import Conversation, Message
+from app.agents.models.conversation import AgentProposalResolution, Conversation, Message
 from app.agents.providers.base import ChatChunk
 from app.agents.runtime import runs
 from app.agents.runtime.executor import AgentExecutor, ExecutorEvent
@@ -363,3 +363,63 @@ async def test_regenerate_is_workspace_scoped_and_checks_the_quota(
         )
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "quota_exceeded"
+
+async def test_regenerate_clears_stale_proposal_resolutions_and_the_read_mark(
+    client: AsyncClient,
+    auth_headers: dict,
+    session: AsyncSession,
+    test_conversation: Conversation,
+    monkeypatch,
+):
+    conversation_id = test_conversation.id
+    user = await conversation_service.append_message(
+        session, conversation_id=conversation_id, role="user", content="Budget dining",
+    )
+    user_ordinal = user.ordinal
+    await conversation_service.append_message(
+        session,
+        conversation_id=conversation_id,
+        role="tool",
+        content="{}",
+        tool_result={
+            "tool_call_id": "call-proposal",
+            "name": "propose_create_budget",
+            "ok": True,
+            "data": {"kind": "create_budget"},
+        },
+    )
+    assistant = await conversation_service.append_message(
+        session, conversation_id=conversation_id, role="assistant", content="Old answer",
+    )
+    applied = await client.post(
+        f"/api/agents/conversations/{conversation_id}/proposals/call-proposal/applied",
+        json={"created_ref": "budget-1"},
+        headers=auth_headers,
+    )
+    assert applied.status_code == 200, applied.text
+    test_conversation.last_read_ordinal = assistant.ordinal
+    await session.commit()
+
+    async def no_discover(self, **kwargs):
+        return []
+
+    monkeypatch.setattr("app.agents.mcp.client.MCPRegistry.discover", no_discover)
+    provider = _ScriptedProvider([_answer("Fresh answer")])
+    with patch("app.agents.runtime.executor._provider_for", return_value=provider):
+        response = await client.post(
+            f"/api/agents/conversations/{conversation_id}/regenerate", headers=auth_headers,
+        )
+    assert response.status_code == 200, response.text
+    assert "Fresh answer" in response.text
+
+    session.expire_all()
+    stale = (await session.execute(
+        select(AgentProposalResolution).where(
+            AgentProposalResolution.conversation_id == conversation_id,
+            AgentProposalResolution.tool_call_id == "call-proposal",
+        )
+    )).scalar_one_or_none()
+    assert stale is None
+    refreshed = await session.get(Conversation, conversation_id)
+    assert refreshed is not None
+    assert refreshed.last_read_ordinal == user_ordinal

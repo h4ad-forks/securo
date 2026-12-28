@@ -3916,7 +3916,6 @@
       "unpinTitle": "Kitűzés megszüntetése",
       "ready": "kész",
       "failed": "sikertelen",
-      "chunks": "{{count}} szövegrész",
       "addedOn": "Hozzáadva: {{date}}",
       "emptyQuiet": "Még nincs tudásfájl. Tölts fel PDF-, Markdown- vagy szövegfájlt, hogy referenciát adj ennek az ügynöknek.",
       "pin": "Kitűzés (mindig kerüljön a kontextusba)",
@@ -3932,7 +3931,9 @@
       "statusProcessing": "Feldolgozás",
       "statusReady": "Kész",
       "unpin": "Kitűzés megszüntetése",
-      "unpinAria": "{{title}} kitűzésének megszüntetése"
+      "unpinAria": "{{title}} kitűzésének megszüntetése",
+      "chunks_one": "{{count}} szövegrész",
+      "chunks_other": "{{count}} szövegrész"
     },
     "tools": {
       "title": "Eszközök",
@@ -3952,11 +3953,12 @@
       "emptyQuiet": "Nem található eszköz. Csatlakoztass MCP-szervert, hogy ez az ügynök több Securo-funkciót használhasson.",
       "filter": "Eszközök szűrése",
       "footNote": "Az eszközök az MCP-szervereidről származnak. A javaslatkészítő eszközök csak tervezeteket készítenek, amíg jóvá nem hagyod.",
-      "groupCount": "{{count}} eszköz",
       "loadFailed": "Nem sikerült betölteni az eszközöket.",
       "noMatches": "Egy eszköz sem felel meg a szűrőnek.",
       "proposeTag": "Javaslat",
-      "reset": "Visszaállítás"
+      "reset": "Visszaállítás",
+      "groupCount_one": "{{count}} eszköz",
+      "groupCount_other": "{{count}} eszköz"
     },
     "chat": {
       "placeholder": "Írj neki: {{name}}...",
@@ -4030,7 +4032,6 @@
         "update_transaction": "Tranzakció szerkesztése"
       },
       "summary": {
-        "categorize": "{{count}} tranzakció → {{category}}",
         "createCategory": "„{{name}}”",
         "createBudget": "{{category}}: {{amount}} – {{month}}",
         "createPayeeRule": "egyezés: „{{pattern}}” → {{category}}",
@@ -4060,12 +4061,17 @@
         "runRoutine": "„{{name}}” futtatása most; a jelentés értesítésként érkezik",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "{{count}} eszköz archiválása: {{names}}",
-        "unarchiveAssets": "{{count}} eszköz visszaállítása: {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "vásárlás {{amount}} ekkor: {{date}}",
-        "assetBackfillValues": "{{count}} értékrögzítés",
-        "regenerateGrowth": "növekedési előzmények újragenerálása"
+        "regenerateGrowth": "növekedési előzmények újragenerálása",
+        "categorize_one": "{{count}} tranzakció → {{category}}",
+        "categorize_other": "{{count}} tranzakció → {{category}}",
+        "archiveAssets_one": "{{count}} eszköz archiválása: {{names}}",
+        "archiveAssets_other": "{{count}} eszköz archiválása: {{names}}",
+        "unarchiveAssets_one": "{{count}} eszköz visszaállítása: {{names}}",
+        "unarchiveAssets_other": "{{count}} eszköz visszaállítása: {{names}}",
+        "assetBackfillValues_one": "{{count}} értékrögzítés",
+        "assetBackfillValues_other": "{{count}} értékrögzítés"
       },
       "routineChange": {
         "pause": "szüneteltetés",
@@ -4074,8 +4080,6 @@
         "instructions": "új utasítások: {{instructions}}"
       },
       "stale": "elavult",
-      "staleTargets": "{{count}} céleszköz már nem létezik; kérjen új javaslatot",
-      "staleTargetsPartial": "{{updated}} eszköz frissítve, de {{missing}} céleszköz már nem létezik; kérjen új javaslatot",
       "yes": "Igen",
       "no": "Nem",
       "favorite": "Kedvenc",
@@ -4170,7 +4174,13 @@
       "undoneDetail": "Módosítások visszafordítva",
       "undoneToast": "Módosítás visszavonva",
       "undoFailed": "Nem sikerült visszavonni ezt a módosítást",
-      "undoPersistFailed": "Visszafordítva, de nem sikerült menteni a döntést."
+      "undoPersistFailed": "Visszafordítva, de nem sikerült menteni a döntést.",
+      "staleTargets_one": "{{count}} céleszköz már nem létezik; kérjen új javaslatot",
+      "staleTargets_other": "{{count}} céleszköz már nem létezik; kérjen új javaslatot",
+      "conflictApplied": "A módosítás alkalmazva, de ehhez a javaslathoz már más döntés volt rögzítve.",
+      "conflictUndone": "A módosítás visszavonva, de ehhez a javaslathoz már más döntés volt rögzítve.",
+      "staleTargetsPartial_one": "{{updated}} eszköz frissítve, de {{missing}} céleszköz már nem létezik; kérjen új javaslatot",
+      "staleTargetsPartial_other": "{{updated}} eszköz frissítve, de {{missing}} céleszköz már nem létezik; kérjen új javaslatot"
     },
     "conversation": {
       "rename": "Átnevezés",
@@ -4250,7 +4260,8 @@
         "documents": "Dokumentumok",
         "voice": "Hang",
         "inUse": "Használatban ebben a munkaterületben",
-        "agentsUsing": "Ezt a szolgáltatót használó ügynökök: {{count}}"
+        "agentsUsing_one": "Ezt a szolgáltatót használó ügynökök: {{count}}",
+        "agentsUsing_other": "Ezt a szolgáltatót használó ügynökök: {{count}}"
       }
     },
     "voice": {
@@ -4312,17 +4323,21 @@
       "preview": "{{name}} előnézete"
     },
     "working": {
-      "title": "Most dolgozik ({{count}})",
-      "buttonBusy": "Dolgozik: {{count}}",
       "writing": "Írja a választ",
       "thinking": "Gondolkodik",
       "tool": "Használja: {{tool}}",
       "untitled": "Cím nélkül",
-      "hint": "Zárt csevegéssel is folytatja. Kattints a megnyitáshoz."
+      "hint": "Zárt csevegéssel is folytatja. Kattints a megnyitáshoz.",
+      "title_one": "Most dolgozik ({{count}})",
+      "title_other": "Most dolgozik ({{count}})",
+      "buttonBusy_one": "Dolgozik: {{count}}",
+      "buttonBusy_other": "Dolgozik: {{count}}"
     },
     "unread": {
-      "title": "Új válaszok ({{count}})",
-      "count": "Olvasatlan válaszok: {{count}}"
+      "title_one": "Új válaszok ({{count}})",
+      "title_other": "Új válaszok ({{count}})",
+      "count_one": "Olvasatlan válaszok: {{count}}",
+      "count_other": "Olvasatlan válaszok: {{count}}"
     },
     "mcpServers": {
       "title": "MCP-szerverek",
@@ -4352,8 +4367,9 @@
       "status": {
         "off": "Kikapcsolva",
         "needsSetup": "Beállítás szükséges",
-        "tools": "Eszközök: {{count}}",
-        "unchecked": "Még nincs ellenőrizve"
+        "unchecked": "Még nincs ellenőrizve",
+        "tools_one": "Eszközök: {{count}}",
+        "tools_other": "Eszközök: {{count}}"
       },
       "editTitle": "MCP-szerver szerkesztése",
       "addTitle": "MCP-szerver hozzáadása",
@@ -4362,7 +4378,9 @@
         "label": "Név",
         "url": "Cím",
         "header": "Fejléc",
-        "headerValue": "Fejléc értéke"
+        "headerValue": "Fejléc értéke",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Hagyd üresen a jelenlegi cím megtartásához.",
       "kept": "Kitöltve, változatlan",
@@ -4411,12 +4429,13 @@
         "failed": "Sikertelen"
       },
       "schedule": {
-        "hourly": "{{count}} óránként",
         "daily": "Minden nap {{time}}-kor",
         "weekly": "Minden héten ({{days}}) {{time}}-kor",
         "monthly": "Minden hónap {{day}}. napján {{time}}-kor",
         "once": "Egyszer, {{when}}",
-        "weekdays": "Minden munkanapon {{time}}-kor"
+        "weekdays": "Minden munkanapon {{time}}-kor",
+        "hourly_one": "{{count}} óránként",
+        "hourly_other": "{{count}} óránként"
       },
       "frequency": {
         "hourly": "Néhány óránként",
@@ -4514,7 +4533,8 @@
       "scopePerson": "Rólad",
       "sourceAgent": "Tanulta",
       "sourcePerson": "Általad hozzáadva",
-      "usageEntries": "{{used}} / {{max}} bejegyzés"
+      "usageEntries_one": "{{used}} / {{max}} bejegyzés",
+      "usageEntries_other": "{{used}} / {{max}} bejegyzés"
     },
     "navigate": {
       "open": "Megnyitás",
@@ -4612,7 +4632,8 @@
           "unreachable": "Elérhetetlen"
         },
         "subtitle": "A Securo sajátjain túli eszközök, beépítve vagy ehhez a munkaterülethez adva.",
-        "tools": "{{count}} eszköz"
+        "tools_one": "{{count}} eszköz",
+        "tools_other": "{{count}} eszköz"
       },
       "modelProviders": "Modellszolgáltatók",
       "modelProvidersHint": "Innen jönnek a válaszok. Minden szolgáltatást egyszer adj hozzá, majd ügynökönként válassz modellt.",
@@ -4659,7 +4680,6 @@
       "deleteAgent": "Ügynök törlése",
       "editAgent": "Ügynök szerkesztése",
       "emptyLine": "Még nincs ügynök. Indulj a fenti sablonból, vagy hozz létre egyet a semmiből.",
-      "filesCount": "{{count}} fájl",
       "listTitle": "Ügynökök",
       "loadFailed": "Nem sikerült betölteni az ügynökeidet.",
       "moreActions": "További műveletek: {{name}}",
@@ -4672,8 +4692,11 @@
       "settings": "Beállítások",
       "settingsAria": "{{name}} beállításai",
       "subtitle": "Minden ügynöknek saját utasításai, tudása, eszközei és modellje vannak.",
-      "threadsCount": "{{count}} szál",
-      "title": "Az ügynökeid"
+      "title": "Az ügynökeid",
+      "filesCount_one": "{{count}} fájl",
+      "filesCount_other": "{{count}} fájl",
+      "threadsCount_one": "{{count}} szál",
+      "threadsCount_other": "{{count}} szál"
     },
     "studio": {
       "advanced": "Speciális",
@@ -4681,7 +4704,6 @@
       "availability": "Elérhetőség",
       "backToAgents": "Vissza az ügynökökhöz",
       "changesNote": "A módosítások csak az új szálakra vonatkoznak. A nyitott szálak megtartják a kontextusukat.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Szín",
       "colors": {
         "amber": "Borostyán",
@@ -4730,7 +4752,9 @@
       "temperatureInvalid": "A hőmérsékletnek 0 és 2 közötti számnak kell lennie.",
       "toolsSubtitle": "Válaszd ki, mely eszközöket hívhatja ez az ügynök. A javaslatok mindig a jóváhagyásodra várnak.",
       "toolsTitle": "Eszközök",
-      "usageOf": "{{current}} / {{maximum}}"
+      "usageOf": "{{current}} / {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4759,9 +4783,7 @@
         "defaultTag": "Alapértelmezett",
         "dismissed": "Elvetve",
         "dismissedNote": "Nem történt módosítás.",
-        "enabledTools": "{{count}} bekapcsolva",
         "file": "1 fájl",
-        "files": "{{count}} fájl",
         "knowledge": "Tudás",
         "label": "A szál kontextusa",
         "lastAnswer": "Utolsó válasz",
@@ -4773,13 +4795,11 @@
         "none": "Nincs",
         "notSetUp": "Nincs beállítva:",
         "note": "1 jegyzet",
-        "notes": "{{count}} jegyzet",
         "pageContext": "Oldalkontextus",
         "proposal": "Javaslat",
         "proposalTitle": "Javaslat: {{kind}}",
         "resets": "Visszaáll: {{date}}",
         "routine": "1 rutin",
-        "routines": "{{count}} rutin",
         "routinesLabel": "Rutinok",
         "runsInBackground": "A háttérben fut",
         "setUp": "Beállítás",
@@ -4795,12 +4815,21 @@
         "today": "Ma",
         "tools": "Eszközök",
         "usage": "Használat",
-        "usageCount": "{{current}} / {{maximum}} üzenet",
         "waitingForYou": "Rád vár",
         "waitingNote": "Egy döntés vár a szálban.",
         "work": "Munka",
         "yes": "Igen",
-        "yesterday": "Tegnap"
+        "yesterday": "Tegnap",
+        "enabledTools_one": "{{count}} bekapcsolva",
+        "enabledTools_other": "{{count}} bekapcsolva",
+        "files_one": "{{count}} fájl",
+        "files_other": "{{count}} fájl",
+        "notes_one": "{{count}} jegyzet",
+        "notes_other": "{{count}} jegyzet",
+        "routines_one": "{{count}} rutin",
+        "routines_other": "{{count}} rutin",
+        "usageCount_one": "{{current}} / {{maximum}} üzenet",
+        "usageCount_other": "{{current}} / {{maximum}} üzenet"
       },
       "draft": {
         "chooseAgent": "Ügynök választása: {{name}}",
@@ -4874,14 +4903,18 @@
         "dismissed": "Elvetve",
         "stopped": "Leállítva",
         "waiting": "Rád vár",
-        "working": "Dolgozik · {{time}}"
+        "working": "Dolgozik · {{time}}",
+        "undone": "Visszavonva"
       },
       "time": {
         "day": "1 n",
-        "days": "{{count}} n",
-        "hours": "{{count}} ó",
-        "minutes": "{{count}} p",
-        "now": "most"
+        "now": "most",
+        "days_one": "{{count}} n",
+        "days_other": "{{count}} n",
+        "hours_one": "{{count}} ó",
+        "hours_other": "{{count}} ó",
+        "minutes_one": "{{count}} p",
+        "minutes_other": "{{count}} p"
       },
       "timeline": {
         "copied": "Válasz másolva",
@@ -4897,14 +4930,17 @@
           "remember": "Memóriajegyzet mentése…",
           "showPage": "Oldal megnyitása…",
           "step": "1 lépés",
-          "steps": "{{count}} lépés",
+          "stepStatus": "Dolgozik ezen: {{step}}",
           "stop": "Leállítás",
           "stopAria": "Munka leállítása",
           "stoppedAfter": "Leállítva: {{time}}",
           "thinking": "Gondolkodik",
           "worked": "Dolgozott",
           "workedFor": "Dolgozott: {{time}}",
-          "workingFor": "Dolgozik: {{time}}"
+          "workingFor": "Dolgozik: {{time}}",
+          "steps_one": "{{count}} lépés",
+          "steps_other": "{{count}} lépés",
+          "working": "Dolgozik"
         },
         "tokens": {
           "compactBoth": "{{input}} be · {{output}} ki",
@@ -4920,7 +4956,8 @@
         },
         "feedbackFailed": "Nem sikerült menteni az értékelést. Próbáld újra.",
         "regenerate": "Válasz újragenerálása",
-        "followUps": "További kérdések javaslatai"
+        "followUps": "További kérdések javaslatai",
+        "regenerateAttachments": "Ehhez a kérdéshez olyan mellékletek tartoztak, amelyek nincsenek elmentve. Tedd fel újra a kérdést a mellékletekkel, hogy újrageneráljuk a választ."
       }
     },
     "off": {

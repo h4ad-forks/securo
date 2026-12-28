@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
+from typing import cast
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.models.conversation import AgentProposalResolution, Conversation
-from app.agents.services import conversation_service
+from app.agents.models.conversation import AgentProposalResolution, Conversation, Message
+from app.agents.services import conversation_service, proposal_service
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
 
@@ -639,3 +642,145 @@ async def test_pending_proposals_exclude_undone_resolution(
     pending = await client.get("/api/agents/proposals/pending", headers=auth_headers)
     assert pending.status_code == 200
     assert pending.json()["items"] == []
+
+async def test_only_propose_star_tools_are_proposals(
+    client: AsyncClient,
+    auth_headers: dict,
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+):
+    conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent
+    )
+    # Other tools carry a `kind` of their own; they are not financial proposals.
+    await conversation_service.append_message(
+        session,
+        conversation_id=conv.id,
+        role="assistant",
+        content="Opening the page and keeping a note.",
+        tool_calls=[
+            {"id": "page-1", "name": "show_page", "arguments": {}},
+            {"id": "memory-1", "name": "remember", "arguments": {}},
+            {"id": "fake-1", "name": "not_propose_create_budget", "arguments": {}},
+            {"id": "real-1", "name": "securo__propose_create_budget", "arguments": {}},
+        ],
+    )
+    for tool_id, name, data in [
+        ("page-1", "show_page", {"kind": "page", "url": "/transactions"}),
+        ("memory-1", "remember", {"kind": "memory", "changes": []}),
+        ("fake-1", "not_propose_create_budget", {"kind": "create_budget"}),
+        ("real-1", "securo__propose_create_budget", {"kind": "create_budget"}),
+    ]:
+        await conversation_service.append_message(
+            session,
+            conversation_id=conv.id,
+            role="tool",
+            content="{}",
+            tool_result={"tool_call_id": tool_id, "name": name, "data": data, "ok": True},
+        )
+
+    pending = await client.get("/api/agents/proposals/pending", headers=auth_headers)
+    assert pending.status_code == 200
+    assert [item["tool_call_id"] for item in pending.json()["items"]] == ["real-1"]
+
+    refused = await client.post(
+        f"/api/agents/conversations/{conv.id}/proposals/fake-1/applied",
+        json={"created_ref": None},
+        headers=auth_headers,
+    )
+    assert refused.status_code == 404
+
+
+class _FakeResult:
+    def __init__(self, value):
+        self.value = value
+
+    def scalar_one_or_none(self):
+        return self.value
+
+
+class _RacingSession:
+    """A session whose commit loses the unique-constraint race."""
+
+    def __init__(self, winner):
+        self.winner = winner
+        self.added = None
+        self.lookups = 0
+
+    async def execute(self, statement):
+        self.lookups += 1
+        if self.lookups == 1:
+            return _FakeResult(None)
+        return _FakeResult(self.winner)
+
+    def add(self, row):
+        self.added = row
+
+    async def commit(self):
+        raise IntegrityError("insert", {}, Exception("unique"))
+
+    async def rollback(self):
+        return None
+
+
+@pytest.mark.parametrize(
+    ("requested", "winner_status", "expected"),
+    [("applied", "applied", "applied"), ("dismissed", "applied", "conflict")],
+)
+async def test_resolve_proposal_recovers_from_a_concurrent_insert_race(
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+    requested: str,
+    winner_status: str,
+    expected: str,
+):
+    conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent
+    )
+    message = Message(
+        id=uuid.uuid4(),
+        conversation_id=conv.id,
+        ordinal=1,
+        role="assistant",
+        tool_calls=[{"id": "tc-race", "name": "propose_create_budget", "arguments": {}}],
+    )
+    winner = AgentProposalResolution(
+        workspace_id=test_workspace.id,
+        conversation_id=conv.id,
+        tool_call_id="tc-race",
+        status=winner_status,
+        resolved_by=test_user.id,
+    )
+    racing = _RacingSession(winner)
+    with (
+        patch.object(
+            proposal_service.conversation_service,
+            "get_conversation",
+            AsyncMock(return_value=conv),
+        ),
+        patch.object(proposal_service, "_messages_of", AsyncMock(return_value=[message])),
+    ):
+        if expected == "conflict":
+            with pytest.raises(proposal_service.ProposalConflictError):
+                await proposal_service.resolve_proposal(
+                    cast(AsyncSession, racing),
+                    workspace_id=test_workspace.id,
+                    conversation_id=conv.id,
+                    tool_call_id="tc-race",
+                    status=requested,
+                    resolved_by=test_user.id,
+                )
+        else:
+            row = await proposal_service.resolve_proposal(
+                cast(AsyncSession, racing),
+                workspace_id=test_workspace.id,
+                conversation_id=conv.id,
+                tool_call_id="tc-race",
+                status=requested,
+                resolved_by=test_user.id,
+            )
+            assert row is winner

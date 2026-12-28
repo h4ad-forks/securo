@@ -846,7 +846,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     )
 
     expect(screen.getByText('Archive assets')).toBeInTheDocument()
-    expect(screen.getByText(/Archive 2 asset\(s\): Car, Watch/)).toBeInTheDocument()
+    expect(screen.getByText(/Archive 2 assets: Car, Watch/)).toBeInTheDocument()
 
     // First attempt rejects -> Apply stays available (not marked applied)
     await user.click(screen.getByRole('button', { name: /Apply/ }))
@@ -885,7 +885,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
       />,
     )
 
-    expect(screen.getByText(/Archive 1 asset\(s\): Watch/)).toBeInTheDocument()
+    expect(screen.getByText(/Archive 1 asset: Watch/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Apply/ }))
     await waitFor(() =>
       expect(archiveAssetsBatch).toHaveBeenCalledWith(['a1', 'a2'], true),
@@ -913,7 +913,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getAllByText('stale').length).toBeGreaterThan(0)
-    expect(screen.getByText(/1 target asset\(s\) no longer exist/)).toBeInTheDocument()
+    expect(screen.getByText(/1 target asset no longer exists/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Apply/ })).not.toBeInTheDocument()
 
     // Zero-change no-op when every target still exists succeeds and marks Applied
@@ -957,7 +957,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     await user.click(screen.getByRole('button', { name: /Apply/ }))
 
     const expectedMsg =
-      '1 asset(s) updated, but 1 target asset(s) no longer exist; ask for a new proposal'
+      'Updated 1; 1 target asset no longer exists; ask for a new proposal'
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expectedMsg))
     expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getAllByText('stale').length).toBeGreaterThan(0)
@@ -1049,7 +1049,7 @@ describe('ProposalCard manual asset proposals (#1260)', () => {
     await user.click(screen.getByRole('button', { name: /Apply/ }))
 
     const expectedMsg =
-      '2 asset(s) updated, but 1 target asset(s) no longer exist; ask for a new proposal'
+      'Updated 2; 1 target asset no longer exists; ask for a new proposal'
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expectedMsg))
     expect(screen.queryAllByText(appliedText())).toHaveLength(0)
     expect(screen.getAllByText('stale').length).toBeGreaterThan(0)
@@ -1634,16 +1634,16 @@ describe('ProposalCard lifecycle', () => {
     expect(onAskAgain).toHaveBeenCalledWith('Suggest a different amount.')
   })
 
-  it('shows a server-applied resolution on mount and ignores the old localStorage marker', async () => {
+  it('shows a server-applied resolution on mount and prefers the server over an old localStorage marker', async () => {
     localStorage.setItem(
       'securo:agent-proposal-applied',
-      JSON.stringify({ 'call-other': { ts: Date.now() } }),
+      JSON.stringify({ 'call-budget': { ts: Date.now(), status: 'applied' } }),
     )
     listProposals.mockResolvedValue([
       {
         tool_call_id: 'call-budget',
-        status: 'applied' as const,
-        created_ref: 'budget-9',
+        status: 'dismissed' as const,
+        created_ref: null,
         resolved_at: '2026-12-26T12:00:00Z',
         resolved_by: 'user-1',
       },
@@ -1652,23 +1652,36 @@ describe('ProposalCard lifecycle', () => {
       <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
     )
 
-    expect(await applied.findByText(appliedText())).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open budget' })).toBeInTheDocument()
+    expect(await applied.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+    expect(screen.queryByText(appliedText())).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
     expect(createBudget).not.toHaveBeenCalled()
-    applied.unmount()
+    expect(markAppliedProposal).not.toHaveBeenCalled()
+  })
 
-    // A stored marker for this call is ignored once a conversation is known.
+  it('migrates a legacy localStorage decision up to the server when the thread has none', async () => {
     localStorage.setItem(
       'securo:agent-proposal-applied',
-      JSON.stringify({ 'call-budget': { ts: Date.now() } }),
+      JSON.stringify({ 'call-budget': { ts: Date.now(), status: 'applied', ref: 'budget-old' } }),
     )
     listProposals.mockResolvedValue([])
-    const pending = renderWithProviders(
-      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-2" />,
+    markAppliedProposal.mockResolvedValue({
+      tool_call_id: 'call-budget',
+      status: 'applied',
+      created_ref: 'budget-old',
+      resolved_at: '2026-12-26T12:00:00Z',
+      resolved_by: 'user-1',
+    })
+    renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-legacy" />,
     )
-    expect(await pending.findByRole('button', { name: applyChangeText() })).toBeInTheDocument()
-    expect(pending.queryByText(appliedText())).not.toBeInTheDocument()
+
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    await waitFor(() =>
+      expect(markAppliedProposal).toHaveBeenCalledWith('conv-legacy', 'call-budget', 'budget-old'),
+    )
+    expect(screen.getByRole('link', { name: 'Open budget' })).toBeInTheDocument()
+    expect(createBudget).not.toHaveBeenCalled()
   })
 
   it('shows a server-dismissed resolution on mount without pending decisions', async () => {
@@ -1764,20 +1777,45 @@ describe('ProposalCard lifecycle', () => {
     expect(unlinked.queryByRole('link')).not.toBeInTheDocument()
   })
 
-  it('resolves a 409 conflict by refetching the server resolution instead of retrying the apply', async () => {
+  it('checks the server before applying, so a decision recorded elsewhere prevents a duplicate change', async () => {
     listProposals
       .mockResolvedValueOnce([])
       .mockResolvedValue([
         {
           tool_call_id: 'call-budget',
-          status: 'applied',
-          created_ref: 'budget-server',
+          status: 'dismissed',
+          created_ref: null,
           resolved_at: '2026-12-26T12:00:00Z',
           resolved_by: 'user-1',
         },
       ])
-    markAppliedProposal.mockRejectedValue({
-      response: { status: 409, data: { detail: 'Proposal already resolved' } },
+    const { user } = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: applyChangeText() }))
+
+    expect(
+      await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' })),
+    ).toBeInTheDocument()
+    expect(createBudget).not.toHaveBeenCalled()
+    expect(markAppliedProposal).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('keeps the applied change and warns when another decision was recorded while the financial write ran', async () => {
+    listProposals.mockResolvedValue([])
+    markAppliedProposal.mockImplementation(async () => {
+      listProposals.mockResolvedValue([
+        {
+          tool_call_id: 'call-budget',
+          status: 'dismissed',
+          created_ref: null,
+          resolved_at: '2026-12-26T12:00:00Z',
+          resolved_by: 'user-1',
+        },
+      ])
+      throw { response: { status: 409, data: { detail: 'Proposal already resolved' } } }
     })
     const { user } = renderWithProviders(
       <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
@@ -1788,9 +1826,13 @@ describe('ProposalCard lifecycle', () => {
     expect(await screen.findByText(appliedText())).toBeInTheDocument()
     expect(createBudget).toHaveBeenCalledTimes(1)
     expect(markAppliedProposal).toHaveBeenCalledTimes(1)
-    expect(listProposals.mock.calls.length).toBeGreaterThanOrEqual(2)
     expect(screen.getByRole('link', { name: 'Open budget' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(toast.error).toHaveBeenCalledWith(
+      t('agents.proposal.conflictApplied', {
+        defaultValue: 'Change applied, but another decision was already recorded for this proposal.',
+      }),
+    )
   })
 
   it('keeps the card with an error surface when the server refuses the apply, and Dismiss still works', async () => {
@@ -2122,6 +2164,22 @@ describe('ProposalCard undo', () => {
     expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: undoText() })).not.toBeInTheDocument()
+  })
+
+  it('checks the server before undoing, so a proposal already reversed elsewhere is not reversed twice', async () => {
+    listProposals
+      .mockResolvedValueOnce([appliedResolution('call-budget', 'budget-1')])
+      .mockResolvedValue([appliedResolution('call-budget', 'budget-1', 'undone')])
+    const { user } = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: undoText() }))
+
+    expect(await screen.findByText(undoneText())).toBeInTheDocument()
+    expect(deleteBudget).not.toHaveBeenCalled()
+    expect(markUndoneProposal).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   it('falls back to localStorage for undo when there is no conversationId', async () => {

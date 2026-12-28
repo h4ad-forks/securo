@@ -36,6 +36,20 @@ CHAT_FAILED = runs.CHAT_FAILED
 STILL_ANSWERING = "The agent is still answering in this conversation"
 
 
+def _read_only_chat(ctx: WorkspaceContext) -> bool:
+    """Viewers get the read-only tool set; held workspaces still refuse chat.
+
+    A suspended workspace or a closing account writes nothing (ADR 0052,
+    ADR 0059), not even a conversation row, so only the viewer role downgrades
+    to the read-only tool set.
+    """
+    if not ctx.can_write:
+        ctx.require_not_held()
+        return True
+    ctx.require_write()
+    return False
+
+
 # The rate limit is a route dependency so it runs before the response starts
 # streaming: once bytes are flowing the status code can no longer be refused.
 @router.post("/{agent_id}/chat", dependencies=[Depends(agents_chat_rate_limit)])
@@ -49,18 +63,14 @@ async def chat(
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
+    # A viewer gets the read-only tool set; writers keep the full set, and a
+    # held workspace or closing account is refused entirely before anything else.
+    read_only = _read_only_chat(ctx)
+
     agent = await agent_service.get_agent(session, agent_id, ctx.workspace.id)
     if agent is None:
         raise HTTPException(status_code=404, detail="agent not found")
     managed_assistant.refuse_other_agents_on_managed_instance(agent)
-
-    # A viewer, a suspended workspace or a closing account gets the
-    # read-only tool set; writers keep the full set.
-    try:
-        ctx.require_write()
-        read_only = False
-    except HTTPException:
-        read_only = True
 
     # Files are checked before anything is written or streamed, so a refused
     # one answers with a status and leaves no half-sent message (ADR 0067).
@@ -164,6 +174,8 @@ async def regenerate(
     question are not stored and cannot be read again, so a message with
     attachments is refused before anything changes.
     """
+    read_only = _read_only_chat(ctx)
+
     conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id)
     if conv is None:
         raise HTTPException(status_code=404, detail="conversation not found")
@@ -186,12 +198,6 @@ async def regenerate(
                 "Ask again with the files attached to regenerate the answer."
             ),
         )
-
-    try:
-        ctx.require_write()
-        read_only = False
-    except HTTPException:
-        read_only = True
 
     instance_llm = await uses_instance_connection(session, agent)
     await quota_service.check_assistant_message(session, ctx.workspace.id, instance_llm=instance_llm)

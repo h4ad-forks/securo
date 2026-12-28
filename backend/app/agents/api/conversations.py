@@ -149,6 +149,7 @@ async def set_message_feedback(
 ):
     """Rate an assistant answer, or clear its rating with null (ADR 0105).
     Any workspace member, viewers included, may rate an answer."""
+    ctx.require_not_held()
     conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id)
     if conv is None:
         raise HTTPException(status_code=404, detail="conversation not found")

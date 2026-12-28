@@ -145,6 +145,16 @@ describe('Markdown securo-followups blocks', () => {
   })
 })
 
+describe('Markdown images', () => {
+  it('never loads a remote image from model output, keeping its alt text as prose', () => {
+    renderWithProviders(
+      <Markdown>{'![Spending chart](https://tracker.example/pixel.png)'}</Markdown>,
+    )
+    expect(document.querySelector('img')).toBeNull()
+    expect(screen.getByText('Spending chart')).toBeInTheDocument()
+  })
+})
+
 describe('Markdown tables', () => {
   it('renders a full-width compact table with a hairline and right-aligned amounts', () => {
     const source = [

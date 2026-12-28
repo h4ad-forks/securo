@@ -3917,7 +3917,6 @@
       "unpinTitle": "Anpinnung aufheben",
       "ready": "bereit",
       "failed": "fehlgeschlagen",
-      "chunks": "{{count}} Abschnitte",
       "addedOn": "Hinzugefügt am {{date}}",
       "emptyQuiet": "Noch keine Wissensdateien. Lade eine PDF-, Markdown- oder Textdatei hoch, um diesem Agenten eine Referenz zu geben.",
       "pin": "Anpinnen (immer in den Kontext einbeziehen)",
@@ -3933,7 +3932,9 @@
       "statusProcessing": "Wird verarbeitet",
       "statusReady": "Bereit",
       "unpin": "Anpinnung aufheben",
-      "unpinAria": "Anpinnung von {{title}} aufheben"
+      "unpinAria": "Anpinnung von {{title}} aufheben",
+      "chunks_one": "{{count}} Abschnitte",
+      "chunks_other": "{{count}} Abschnitte"
     },
     "tools": {
       "title": "Werkzeuge",
@@ -3953,11 +3954,12 @@
       "emptyQuiet": "Keine Werkzeuge gefunden. Verbinde einen MCP-Server, damit dieser Agent mehr von Securo nutzen kann.",
       "filter": "Werkzeuge filtern",
       "footNote": "Werkzeuge kommen von deinen MCP-Servern. Vorschlagswerkzeuge entwerfen nur eine Änderung, bis du sie freigibst.",
-      "groupCount": "{{count}} Werkzeuge",
       "loadFailed": "Die Werkzeuge konnten nicht geladen werden.",
       "noMatches": "Keine Werkzeuge passen zu diesem Filter.",
       "proposeTag": "Vorschlag",
-      "reset": "Zurücksetzen"
+      "reset": "Zurücksetzen",
+      "groupCount_one": "{{count}} Werkzeuge",
+      "groupCount_other": "{{count}} Werkzeuge"
     },
     "chat": {
       "placeholder": "Schreibe mit {{name}}...",
@@ -4031,7 +4033,6 @@
         "update_transaction": "Transaktion bearbeiten"
       },
       "summary": {
-        "categorize": "{{count}} Transaktion(en) → {{category}}",
         "createCategory": "“{{name}}”",
         "createBudget": "{{category}}: {{amount}} für {{month}}",
         "createPayeeRule": "entspricht “{{pattern}}” → {{category}}",
@@ -4061,12 +4062,17 @@
         "runRoutine": "„{{name}}“ jetzt ausführen; der Bericht kommt als Benachrichtigung",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "{{count}} Vermögenswert(e) archivieren: {{names}}",
-        "unarchiveAssets": "{{count}} Vermögenswert(e) wiederherstellen: {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "Kauf {{amount}} am {{date}}",
-        "assetBackfillValues": "{{count}} Wertstand/Wertstände",
-        "regenerateGrowth": "Wachstumsverlauf neu generieren"
+        "regenerateGrowth": "Wachstumsverlauf neu generieren",
+        "categorize_one": "{{count}} Transaktion(en) → {{category}}",
+        "categorize_other": "{{count}} Transaktion(en) → {{category}}",
+        "archiveAssets_one": "{{count}} Vermögenswert(e) archivieren: {{names}}",
+        "archiveAssets_other": "{{count}} Vermögenswert(e) archivieren: {{names}}",
+        "unarchiveAssets_one": "{{count}} Vermögenswert(e) wiederherstellen: {{names}}",
+        "unarchiveAssets_other": "{{count}} Vermögenswert(e) wiederherstellen: {{names}}",
+        "assetBackfillValues_one": "{{count}} Wertstand/Wertstände",
+        "assetBackfillValues_other": "{{count}} Wertstand/Wertstände"
       },
       "routineChange": {
         "pause": "pausieren",
@@ -4075,8 +4081,6 @@
         "instructions": "neue Anweisungen: {{instructions}}"
       },
       "stale": "veraltet",
-      "staleTargets": "{{count}} Ziel-Asset(s) existieren nicht mehr; bitte einen neuen Vorschlag anfordern",
-      "staleTargetsPartial": "{{updated}} Asset(s) aktualisiert, aber {{missing}} Ziel-Asset(s) existieren nicht mehr; bitte einen neuen Vorschlag anfordern",
       "yes": "Ja",
       "no": "Nein",
       "favorite": "Favorit",
@@ -4171,7 +4175,13 @@
       "undoneDetail": "Änderungen rückgängig gemacht",
       "undoneToast": "Änderung rückgängig gemacht",
       "undoFailed": "Diese Änderung konnte nicht rückgängig gemacht werden",
-      "undoPersistFailed": "Rückgängig gemacht, aber die Entscheidung konnte nicht gespeichert werden."
+      "undoPersistFailed": "Rückgängig gemacht, aber die Entscheidung konnte nicht gespeichert werden.",
+      "staleTargets_one": "{{count}} Ziel-Asset(s) existieren nicht mehr; bitte einen neuen Vorschlag anfordern",
+      "staleTargets_other": "{{count}} Ziel-Asset(s) existieren nicht mehr; bitte einen neuen Vorschlag anfordern",
+      "conflictApplied": "Änderung übernommen, aber für diesen Vorschlag wurde bereits eine andere Entscheidung gespeichert.",
+      "conflictUndone": "Änderung rückgängig gemacht, aber für diesen Vorschlag wurde bereits eine andere Entscheidung gespeichert.",
+      "staleTargetsPartial_one": "{{updated}} Asset(s) aktualisiert, aber {{missing}} Ziel-Asset(s) existieren nicht mehr; bitte einen neuen Vorschlag anfordern",
+      "staleTargetsPartial_other": "{{updated}} Asset(s) aktualisiert, aber {{missing}} Ziel-Asset(s) existieren nicht mehr; bitte einen neuen Vorschlag anfordern"
     },
     "conversation": {
       "rename": "Umbenennen",
@@ -4251,7 +4261,8 @@
         "documents": "Dokumente",
         "voice": "Sprache",
         "inUse": "In diesem Arbeitsbereich in Gebrauch",
-        "agentsUsing": "Agenten mit diesem Anbieter: {{count}}"
+        "agentsUsing_one": "Agenten mit diesem Anbieter: {{count}}",
+        "agentsUsing_other": "Agenten mit diesem Anbieter: {{count}}"
       }
     },
     "voice": {
@@ -4313,17 +4324,21 @@
       "preview": "Vorschau von {{name}}"
     },
     "working": {
-      "title": "Arbeitet gerade ({{count}})",
-      "buttonBusy": "Arbeitet: {{count}}",
       "writing": "Schreibt die Antwort",
       "thinking": "Denkt nach",
       "tool": "Nutzt {{tool}}",
       "untitled": "Ohne Titel",
-      "hint": "Läuft auch bei geschlossenem Chat weiter. Klicken zum Öffnen."
+      "hint": "Läuft auch bei geschlossenem Chat weiter. Klicken zum Öffnen.",
+      "title_one": "Arbeitet gerade ({{count}})",
+      "title_other": "Arbeitet gerade ({{count}})",
+      "buttonBusy_one": "Arbeitet: {{count}}",
+      "buttonBusy_other": "Arbeitet: {{count}}"
     },
     "unread": {
-      "title": "Neue Antworten ({{count}})",
-      "count": "Ungelesene Antworten: {{count}}"
+      "title_one": "Neue Antworten ({{count}})",
+      "title_other": "Neue Antworten ({{count}})",
+      "count_one": "Ungelesene Antworten: {{count}}",
+      "count_other": "Ungelesene Antworten: {{count}}"
     },
     "mcpServers": {
       "title": "MCP-Server",
@@ -4353,8 +4368,9 @@
       "status": {
         "off": "Aus",
         "needsSetup": "Einrichtung nötig",
-        "tools": "Werkzeuge: {{count}}",
-        "unchecked": "Noch nicht geprüft"
+        "unchecked": "Noch nicht geprüft",
+        "tools_one": "Werkzeuge: {{count}}",
+        "tools_other": "Werkzeuge: {{count}}"
       },
       "editTitle": "MCP-Server bearbeiten",
       "addTitle": "MCP-Server hinzufügen",
@@ -4363,7 +4379,9 @@
         "label": "Name",
         "url": "Adresse",
         "header": "Header",
-        "headerValue": "Header-Wert"
+        "headerValue": "Header-Wert",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Leer lassen, um die aktuelle Adresse zu behalten.",
       "kept": "Ausgefüllt, bleibt erhalten",
@@ -4412,12 +4430,13 @@
         "failed": "Fehlgeschlagen"
       },
       "schedule": {
-        "hourly": "Alle {{count}} h",
         "daily": "Jeden Tag um {{time}}",
         "weekly": "Jede Woche ({{days}}) um {{time}}",
         "monthly": "Jeden Monat am {{day}}. um {{time}}",
         "once": "Einmal, {{when}}",
-        "weekdays": "Jeden Werktag um {{time}}"
+        "weekdays": "Jeden Werktag um {{time}}",
+        "hourly_one": "Alle {{count}} h",
+        "hourly_other": "Alle {{count}} h"
       },
       "frequency": {
         "hourly": "Alle paar Stunden",
@@ -4515,7 +4534,8 @@
       "scopePerson": "Über dich",
       "sourceAgent": "Gelernt",
       "sourcePerson": "Von dir hinzugefügt",
-      "usageEntries": "{{used}} von {{max}} Einträgen"
+      "usageEntries_one": "{{used}} von {{max}} Einträgen",
+      "usageEntries_other": "{{used}} von {{max}} Einträgen"
     },
     "navigate": {
       "open": "Öffnen",
@@ -4613,7 +4633,8 @@
           "unreachable": "Nicht erreichbar"
         },
         "subtitle": "Werkzeuge über Securos eigene hinaus, eingebaut oder zu diesem Arbeitsbereich hinzugefügt.",
-        "tools": "{{count}} Werkzeuge"
+        "tools_one": "{{count}} Werkzeuge",
+        "tools_other": "{{count}} Werkzeuge"
       },
       "modelProviders": "Modellanbieter",
       "modelProvidersHint": "Woher Antworten kommen. Füge jeden Dienst einmal hinzu und wähle dann pro Agent ein Modell.",
@@ -4660,7 +4681,6 @@
       "deleteAgent": "Agent löschen",
       "editAgent": "Agent bearbeiten",
       "emptyLine": "Noch keine Agenten. Starte mit einer Vorlage oben oder erstelle einen von Grund auf.",
-      "filesCount": "{{count}} Dateien",
       "listTitle": "Agenten",
       "loadFailed": "Deine Agenten konnten nicht geladen werden.",
       "moreActions": "Weitere Aktionen für {{name}}",
@@ -4673,8 +4693,11 @@
       "settings": "Einstellungen",
       "settingsAria": "Einstellungen für {{name}}",
       "subtitle": "Jeder Agent hat eigene Anweisungen, Wissen, Werkzeuge und ein eigenes Modell.",
-      "threadsCount": "{{count}} Konversationen",
-      "title": "Deine Agenten"
+      "title": "Deine Agenten",
+      "filesCount_one": "{{count}} Dateien",
+      "filesCount_other": "{{count}} Dateien",
+      "threadsCount_one": "{{count}} Konversationen",
+      "threadsCount_other": "{{count}} Konversationen"
     },
     "studio": {
       "advanced": "Erweitert",
@@ -4682,7 +4705,6 @@
       "availability": "Verfügbarkeit",
       "backToAgents": "Zurück zu den Agenten",
       "changesNote": "Änderungen gelten nur für neue Konversationen. Offene Konversationen behalten ihren Kontext.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Farbe",
       "colors": {
         "amber": "Bernstein",
@@ -4731,7 +4753,9 @@
       "temperatureInvalid": "Die Temperatur muss eine Zahl zwischen 0 und 2 sein.",
       "toolsSubtitle": "Wähle, welche Werkzeuge dieser Agent aufrufen darf. Vorschläge warten immer auf deine Freigabe.",
       "toolsTitle": "Werkzeuge",
-      "usageOf": "{{current}} von {{maximum}}"
+      "usageOf": "{{current}} von {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4760,9 +4784,7 @@
         "defaultTag": "Standard",
         "dismissed": "Verworfen",
         "dismissedNote": "Es wurden keine Änderungen vorgenommen.",
-        "enabledTools": "{{count}} aktiviert",
         "file": "1 Datei",
-        "files": "{{count}} Dateien",
         "knowledge": "Wissen",
         "label": "Konversationskontext",
         "lastAnswer": "Letzte Antwort",
@@ -4774,13 +4796,11 @@
         "none": "Keine",
         "notSetUp": "Nicht eingerichtet:",
         "note": "1 Notiz",
-        "notes": "{{count}} Notizen",
         "pageContext": "Seitenkontext",
         "proposal": "Vorschlag",
         "proposalTitle": "Vorschlag: {{kind}}",
         "resets": "Zurücksetzung am {{date}}",
         "routine": "1 Routine",
-        "routines": "{{count}} Routinen",
         "routinesLabel": "Routinen",
         "runsInBackground": "Läuft im Hintergrund",
         "setUp": "Einrichten",
@@ -4796,12 +4816,21 @@
         "today": "Heute",
         "tools": "Werkzeuge",
         "usage": "Nutzung",
-        "usageCount": "{{current}} von {{maximum}} Nachrichten",
         "waitingForYou": "Wartet auf dich",
         "waitingNote": "Eine Entscheidung wartet in der Konversation.",
         "work": "Arbeit",
         "yes": "Ja",
-        "yesterday": "Gestern"
+        "yesterday": "Gestern",
+        "enabledTools_one": "{{count}} aktiviert",
+        "enabledTools_other": "{{count}} aktiviert",
+        "files_one": "{{count}} Dateien",
+        "files_other": "{{count}} Dateien",
+        "notes_one": "{{count}} Notizen",
+        "notes_other": "{{count}} Notizen",
+        "routines_one": "{{count}} Routinen",
+        "routines_other": "{{count}} Routinen",
+        "usageCount_one": "{{current}} von {{maximum}} Nachrichten",
+        "usageCount_other": "{{current}} von {{maximum}} Nachrichten"
       },
       "draft": {
         "chooseAgent": "Agent wählen: {{name}}",
@@ -4875,14 +4904,18 @@
         "dismissed": "Verworfen",
         "stopped": "Gestoppt",
         "waiting": "Wartet auf dich",
-        "working": "Läuft · {{time}}"
+        "working": "Läuft · {{time}}",
+        "undone": "Rückgängig gemacht"
       },
       "time": {
         "day": "1 T",
-        "days": "{{count}} T",
-        "hours": "{{count}} Std.",
-        "minutes": "{{count}} Min.",
-        "now": "jetzt"
+        "now": "jetzt",
+        "days_one": "{{count}} T",
+        "days_other": "{{count}} T",
+        "hours_one": "{{count}} Std.",
+        "hours_other": "{{count}} Std.",
+        "minutes_one": "{{count}} Min.",
+        "minutes_other": "{{count}} Min."
       },
       "timeline": {
         "copied": "Antwort kopiert",
@@ -4898,14 +4931,17 @@
           "remember": "Gedächtnisnotiz wird gespeichert…",
           "showPage": "Seite wird geöffnet…",
           "step": "1 Schritt",
-          "steps": "{{count}} Schritte",
+          "stepStatus": "Arbeitet an: {{step}}",
           "stop": "Stoppen",
           "stopAria": "Diese Arbeit stoppen",
           "stoppedAfter": "Nach {{time}} gestoppt",
           "thinking": "Denkt nach",
           "worked": "Gearbeitet",
           "workedFor": "{{time}} gearbeitet",
-          "workingFor": "Läuft seit {{time}}"
+          "workingFor": "Läuft seit {{time}}",
+          "steps_one": "{{count}} Schritte",
+          "steps_other": "{{count}} Schritte",
+          "working": "Arbeitet"
         },
         "tokens": {
           "compactBoth": "{{input}} rein · {{output}} raus",
@@ -4921,7 +4957,8 @@
         },
         "feedbackFailed": "Deine Bewertung konnte nicht gespeichert werden. Versuche es erneut.",
         "regenerate": "Antwort neu generieren",
-        "followUps": "Vorschläge für Folgefragen"
+        "followUps": "Vorschläge für Folgefragen",
+        "regenerateAttachments": "Diese Frage hatte angehängte Dateien, die nicht gespeichert werden. Stelle die Frage mit den angehängten Dateien erneut, um die Antwort neu zu generieren."
       }
     },
     "off": {

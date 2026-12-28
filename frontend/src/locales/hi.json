@@ -3916,7 +3916,6 @@
       "unpinTitle": "अनपिन करें",
       "ready": "तैयार",
       "failed": "विफल",
-      "chunks": "{{count}} चंक",
       "addedOn": "{{date}} को जोड़ा गया",
       "emptyQuiet": "अभी कोई ज्ञान फ़ाइल नहीं। इस एजेंट को संदर्भ देने के लिए PDF, Markdown या टेक्स्ट फ़ाइल अपलोड करें।",
       "pin": "पिन करें (हमेशा संदर्भ में रखें)",
@@ -3932,7 +3931,9 @@
       "statusProcessing": "प्रोसेस हो रहा है",
       "statusReady": "तैयार",
       "unpin": "अनपिन करें",
-      "unpinAria": "{{title}} अनपिन करें"
+      "unpinAria": "{{title}} अनपिन करें",
+      "chunks_one": "{{count}} चंक",
+      "chunks_other": "{{count}} चंक"
     },
     "tools": {
       "title": "टूल",
@@ -3952,11 +3953,12 @@
       "emptyQuiet": "कोई टूल नहीं मिला। इस एजेंट को Securo की और सुविधाएँ इस्तेमाल करने देने के लिए MCP सर्वर जोड़ें।",
       "filter": "टूल फ़िल्टर करें",
       "footNote": "टूल आपके MCP सर्वर से आते हैं। प्रस्ताव वाले टूल सिर्फ़ बदलाव का मसौदा बनाते हैं, जब तक आप उसे मंज़ूर न करें।",
-      "groupCount": "{{count}} टूल",
       "loadFailed": "टूल लोड नहीं हो सके।",
       "noMatches": "इस फ़िल्टर से कोई टूल मेल नहीं खाता।",
       "proposeTag": "प्रस्ताव",
-      "reset": "रीसेट करें"
+      "reset": "रीसेट करें",
+      "groupCount_one": "{{count}} टूल",
+      "groupCount_other": "{{count}} टूल"
     },
     "chat": {
       "placeholder": "{{name}} से बात करें...",
@@ -4030,7 +4032,6 @@
         "update_transaction": "लेन-देन संपादित करें"
       },
       "summary": {
-        "categorize": "{{count}} लेन-देन → {{category}}",
         "createCategory": "“{{name}}”",
         "createBudget": "{{category}}: {{month}} के लिए {{amount}}",
         "createPayeeRule": "“{{pattern}}” से मेल खाता है → {{category}}",
@@ -4060,12 +4061,17 @@
         "runRoutine": "\"{{name}}\" अभी चलाएँ; रिपोर्ट सूचना के रूप में आएगी",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "{{count}} संपत्ति(याँ) संग्रहीत करें: {{names}}",
-        "unarchiveAssets": "{{count}} संपत्ति(याँ) पुनर्स्थापित करें: {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "{{date}} को {{amount}} की खरीद",
-        "assetBackfillValues": "{{count}} मूल्य स्नैपशॉट",
-        "regenerateGrowth": "वृद्धि इतिहास पुनः बनाएँ"
+        "regenerateGrowth": "वृद्धि इतिहास पुनः बनाएँ",
+        "categorize_one": "{{count}} लेन-देन → {{category}}",
+        "categorize_other": "{{count}} लेन-देन → {{category}}",
+        "archiveAssets_one": "{{count}} संपत्ति(याँ) संग्रहीत करें: {{names}}",
+        "archiveAssets_other": "{{count}} संपत्ति(याँ) संग्रहीत करें: {{names}}",
+        "unarchiveAssets_one": "{{count}} संपत्ति(याँ) पुनर्स्थापित करें: {{names}}",
+        "unarchiveAssets_other": "{{count}} संपत्ति(याँ) पुनर्स्थापित करें: {{names}}",
+        "assetBackfillValues_one": "{{count}} मूल्य स्नैपशॉट",
+        "assetBackfillValues_other": "{{count}} मूल्य स्नैपशॉट"
       },
       "routineChange": {
         "pause": "रोकें",
@@ -4074,8 +4080,6 @@
         "instructions": "नए निर्देश: {{instructions}}"
       },
       "stale": "पुराना",
-      "staleTargets": "{{count}} लक्ष्य संपत्ति(यां) अब मौजूद नहीं हैं; नया प्रस्ताव मांगें",
-      "staleTargetsPartial": "{{updated}} संपत्ति(यां) अपडेट की गईं, लेकिन {{missing}} लक्ष्य संपत्ति(यां) अब मौजूद नहीं हैं; नया प्रस्ताव मांगें",
       "yes": "हाँ",
       "no": "नहीं",
       "favorite": "पसंदीदा",
@@ -4170,7 +4174,13 @@
       "undoneDetail": "बदलाव वापस किए गए",
       "undoneToast": "बदलाव पूर्ववत हुआ",
       "undoFailed": "यह बदलाव पूर्ववत नहीं किया जा सका",
-      "undoPersistFailed": "वापस किया गया, लेकिन फैसला सहेजा नहीं जा सका।"
+      "undoPersistFailed": "वापस किया गया, लेकिन फैसला सहेजा नहीं जा सका।",
+      "staleTargets_one": "{{count}} लक्ष्य संपत्ति(यां) अब मौजूद नहीं हैं; नया प्रस्ताव मांगें",
+      "staleTargets_other": "{{count}} लक्ष्य संपत्ति(यां) अब मौजूद नहीं हैं; नया प्रस्ताव मांगें",
+      "conflictApplied": "बदलाव लागू हुआ, लेकिन इस प्रस्ताव के लिए पहले ही कोई दूसरा निर्णय दर्ज था।",
+      "conflictUndone": "बदलाव वापस किया गया, लेकिन इस प्रस्ताव के लिए पहले ही कोई दूसरा निर्णय दर्ज था।",
+      "staleTargetsPartial_one": "{{updated}} संपत्ति(यां) अपडेट की गईं, लेकिन {{missing}} लक्ष्य संपत्ति(यां) अब मौजूद नहीं हैं; नया प्रस्ताव मांगें",
+      "staleTargetsPartial_other": "{{updated}} संपत्ति(यां) अपडेट की गईं, लेकिन {{missing}} लक्ष्य संपत्ति(यां) अब मौजूद नहीं हैं; नया प्रस्ताव मांगें"
     },
     "conversation": {
       "rename": "नाम बदलें",
@@ -4250,7 +4260,8 @@
         "documents": "दस्तावेज़",
         "voice": "आवाज़",
         "inUse": "इस वर्कस्पेस में इस्तेमाल में",
-        "agentsUsing": "इस प्रदाता को इस्तेमाल करने वाले एजेंट: {{count}}"
+        "agentsUsing_one": "इस प्रदाता को इस्तेमाल करने वाले एजेंट: {{count}}",
+        "agentsUsing_other": "इस प्रदाता को इस्तेमाल करने वाले एजेंट: {{count}}"
       }
     },
     "voice": {
@@ -4312,17 +4323,21 @@
       "preview": "{{name}} का पूर्वावलोकन"
     },
     "working": {
-      "title": "अभी काम कर रहा है ({{count}})",
-      "buttonBusy": "काम पर: {{count}}",
       "writing": "जवाब लिख रहा है",
       "thinking": "सोच रहा है",
       "tool": "{{tool}} इस्तेमाल कर रहा है",
       "untitled": "बिना शीर्षक",
-      "hint": "चैट बंद होने पर भी चलता रहता है। खोलने के लिए क्लिक करें।"
+      "hint": "चैट बंद होने पर भी चलता रहता है। खोलने के लिए क्लिक करें।",
+      "title_one": "अभी काम कर रहा है ({{count}})",
+      "title_other": "अभी काम कर रहा है ({{count}})",
+      "buttonBusy_one": "काम पर: {{count}}",
+      "buttonBusy_other": "काम पर: {{count}}"
     },
     "unread": {
-      "title": "नए जवाब ({{count}})",
-      "count": "बिना पढ़े जवाब: {{count}}"
+      "title_one": "नए जवाब ({{count}})",
+      "title_other": "नए जवाब ({{count}})",
+      "count_one": "बिना पढ़े जवाब: {{count}}",
+      "count_other": "बिना पढ़े जवाब: {{count}}"
     },
     "mcpServers": {
       "title": "MCP सर्वर",
@@ -4352,8 +4367,9 @@
       "status": {
         "off": "बंद",
         "needsSetup": "सेट अप ज़रूरी",
-        "tools": "टूल: {{count}}",
-        "unchecked": "अभी जाँचा नहीं गया"
+        "unchecked": "अभी जाँचा नहीं गया",
+        "tools_one": "टूल: {{count}}",
+        "tools_other": "टूल: {{count}}"
       },
       "editTitle": "MCP सर्वर संपादित करें",
       "addTitle": "MCP सर्वर जोड़ें",
@@ -4362,7 +4378,9 @@
         "label": "नाम",
         "url": "पता",
         "header": "हेडर",
-        "headerValue": "हेडर का मान"
+        "headerValue": "हेडर का मान",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "मौजूदा पता रखने के लिए खाली छोड़ें।",
       "kept": "भरा हुआ, जैसा है वैसा",
@@ -4411,12 +4429,13 @@
         "failed": "विफल"
       },
       "schedule": {
-        "hourly": "हर {{count}} घंटे",
         "daily": "हर दिन {{time}} बजे",
         "weekly": "हर हफ़्ते ({{days}}) {{time}} बजे",
         "monthly": "हर महीने {{day}} तारीख को {{time}} बजे",
         "once": "एक बार, {{when}}",
-        "weekdays": "हर कार्यदिवस {{time}} बजे"
+        "weekdays": "हर कार्यदिवस {{time}} बजे",
+        "hourly_one": "हर {{count}} घंटे",
+        "hourly_other": "हर {{count}} घंटे"
       },
       "frequency": {
         "hourly": "हर कुछ घंटे",
@@ -4514,7 +4533,8 @@
       "scopePerson": "आपके बारे में",
       "sourceAgent": "सीखा",
       "sourcePerson": "आपने जोड़ा",
-      "usageEntries": "{{max}} में से {{used}} प्रविष्टियाँ"
+      "usageEntries_one": "{{max}} में से {{used}} प्रविष्टियाँ",
+      "usageEntries_other": "{{max}} में से {{used}} प्रविष्टियाँ"
     },
     "navigate": {
       "open": "खोलें",
@@ -4612,7 +4632,8 @@
           "unreachable": "पहुँच से बाहर"
         },
         "subtitle": "Securo के अपने टूल के अलावा अन्य टूल, अंतर्निहित या इस वर्कस्पेस में जोड़े गए।",
-        "tools": "{{count}} टूल"
+        "tools_one": "{{count}} टूल",
+        "tools_other": "{{count}} टूल"
       },
       "modelProviders": "मॉडल प्रदाता",
       "modelProvidersHint": "जवाब कहाँ से आते हैं। हर सेवा को एक बार जोड़ें, फिर हर एजेंट के लिए मॉडल चुनें।",
@@ -4659,7 +4680,6 @@
       "deleteAgent": "एजेंट हटाएँ",
       "editAgent": "एजेंट संपादित करें",
       "emptyLine": "अभी कोई एजेंट नहीं। ऊपर किसी टेम्पलेट से शुरू करें या शून्य से एक बनाएँ।",
-      "filesCount": "{{count}} फ़ाइलें",
       "listTitle": "एजेंट",
       "loadFailed": "आपके एजेंट लोड नहीं हो सके।",
       "moreActions": "{{name}} के लिए और कार्रवाइयाँ",
@@ -4672,8 +4692,11 @@
       "settings": "सेटिंग्स",
       "settingsAria": "{{name}} की सेटिंग्स",
       "subtitle": "हर एजेंट के अपने निर्देश, ज्ञान, टूल और मॉडल होते हैं।",
-      "threadsCount": "{{count}} थ्रेड",
-      "title": "आपके एजेंट"
+      "title": "आपके एजेंट",
+      "filesCount_one": "{{count}} फ़ाइलें",
+      "filesCount_other": "{{count}} फ़ाइलें",
+      "threadsCount_one": "{{count}} थ्रेड",
+      "threadsCount_other": "{{count}} थ्रेड"
     },
     "studio": {
       "advanced": "विस्तृत",
@@ -4681,7 +4704,6 @@
       "availability": "उपलब्धता",
       "backToAgents": "एजेंट पर वापस जाएँ",
       "changesNote": "बदलाव सिर्फ़ नए थ्रेड पर लागू होते हैं। खुले थ्रेड अपना संदर्भ बनाए रखते हैं।",
-      "charCount": "{{count}} / {{max}}",
       "color": "रंग",
       "colors": {
         "amber": "अंबर",
@@ -4730,7 +4752,9 @@
       "temperatureInvalid": "तापमान 0 और 2 के बीच एक संख्या होना चाहिए।",
       "toolsSubtitle": "चुनें कि यह एजेंट कौन-से टूल बुला सकता है। प्रस्ताव हमेशा आपकी मंज़ूरी का इंतज़ार करते हैं।",
       "toolsTitle": "टूल",
-      "usageOf": "{{maximum}} में से {{current}}"
+      "usageOf": "{{maximum}} में से {{current}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4759,9 +4783,7 @@
         "defaultTag": "डिफ़ॉल्ट",
         "dismissed": "खारिज हुआ",
         "dismissedNote": "कोई बदलाव नहीं किया गया।",
-        "enabledTools": "{{count}} चालू",
         "file": "1 फ़ाइल",
-        "files": "{{count}} फ़ाइलें",
         "knowledge": "ज्ञान",
         "label": "थ्रेड संदर्भ",
         "lastAnswer": "आखिरी जवाब",
@@ -4773,13 +4795,11 @@
         "none": "कोई नहीं",
         "notSetUp": "सेट नहीं है:",
         "note": "1 नोट",
-        "notes": "{{count}} नोट्स",
         "pageContext": "पृष्ठ संदर्भ",
         "proposal": "प्रस्ताव",
         "proposalTitle": "{{kind}} प्रस्ताव",
         "resets": "{{date}} को रीसेट होगा",
         "routine": "1 रूटीन",
-        "routines": "{{count}} रूटीन",
         "routinesLabel": "रूटीन",
         "runsInBackground": "बैकग्राउंड में चलता है",
         "setUp": "सेट करें",
@@ -4795,12 +4815,21 @@
         "today": "आज",
         "tools": "टूल",
         "usage": "उपयोग",
-        "usageCount": "{{maximum}} में से {{current}} संदेश",
         "waitingForYou": "आपकी प्रतीक्षा में",
         "waitingNote": "थ्रेड में एक फैसला आपका इंतज़ार कर रहा है।",
         "work": "काम",
         "yes": "हाँ",
-        "yesterday": "कल"
+        "yesterday": "कल",
+        "enabledTools_one": "{{count}} चालू",
+        "enabledTools_other": "{{count}} चालू",
+        "files_one": "{{count}} फ़ाइलें",
+        "files_other": "{{count}} फ़ाइलें",
+        "notes_one": "{{count}} नोट्स",
+        "notes_other": "{{count}} नोट्स",
+        "routines_one": "{{count}} रूटीन",
+        "routines_other": "{{count}} रूटीन",
+        "usageCount_one": "{{maximum}} में से {{current}} संदेश",
+        "usageCount_other": "{{maximum}} में से {{current}} संदेश"
       },
       "draft": {
         "chooseAgent": "एजेंट चुनें: {{name}}",
@@ -4874,14 +4903,18 @@
         "dismissed": "खारिज हुआ",
         "stopped": "रुक गया",
         "waiting": "आपकी प्रतीक्षा में",
-        "working": "काम कर रहा है · {{time}}"
+        "working": "काम कर रहा है · {{time}}",
+        "undone": "पूर्ववत किया गया"
       },
       "time": {
         "day": "1 दिन",
-        "days": "{{count}} दिन",
-        "hours": "{{count}} घंटे",
-        "minutes": "{{count}} मिनट",
-        "now": "अभी"
+        "now": "अभी",
+        "days_one": "{{count}} दिन",
+        "days_other": "{{count}} दिन",
+        "hours_one": "{{count}} घंटे",
+        "hours_other": "{{count}} घंटे",
+        "minutes_one": "{{count}} मिनट",
+        "minutes_other": "{{count}} मिनट"
       },
       "timeline": {
         "copied": "जवाब कॉपी हो गया",
@@ -4897,14 +4930,17 @@
           "remember": "मेमोरी नोट सहेजा जा रहा है…",
           "showPage": "पृष्ठ खोला जा रहा है…",
           "step": "1 चरण",
-          "steps": "{{count}} चरण",
+          "stepStatus": "{{step}} पर काम कर रहा है",
           "stop": "रोकें",
           "stopAria": "यह काम रोकें",
           "stoppedAfter": "{{time}} बाद रुका",
           "thinking": "सोच रहा है",
           "worked": "काम पूरा",
           "workedFor": "{{time}} में काम पूरा",
-          "workingFor": "{{time}} से काम कर रहा है"
+          "workingFor": "{{time}} से काम कर रहा है",
+          "steps_one": "{{count}} चरण",
+          "steps_other": "{{count}} चरण",
+          "working": "काम कर रहा है"
         },
         "tokens": {
           "compactBoth": "{{input}} इनपुट · {{output}} आउटपुट",
@@ -4920,7 +4956,8 @@
         },
         "feedbackFailed": "आपकी रेटिंग सहेजी नहीं जा सकी। फिर से कोशिश करें।",
         "regenerate": "नया जवाब बनाएँ",
-        "followUps": "अगले सवालों के सुझाव"
+        "followUps": "अगले सवालों के सुझाव",
+        "regenerateAttachments": "इस सवाल में संलग्न फ़ाइलें थीं जो सहेजी नहीं जातीं। जवाब फिर से बनाने के लिए फ़ाइलें संलग्न करके फिर से पूछें।"
       }
     },
     "off": {

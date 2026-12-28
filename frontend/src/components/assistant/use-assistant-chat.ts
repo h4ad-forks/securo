@@ -91,6 +91,7 @@ export function useAssistantChat({
 
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
+  const [scrollToBottomSignal, setScrollToBottomSignal] = useState(0)
   const [regenerating, setRegenerating] = useState(false)
   const [feedbackBusyId, setFeedbackBusyId] = useState<string | null>(null)
   const streamingRef = useRef(false)
@@ -119,7 +120,7 @@ export function useAssistantChat({
     queryFn: () => agents.voiceInput.status(),
     staleTime: 1000 * 60,
   })
-  const voiceInputEnabled = !!voiceStatus?.enabled && isVoiceRecordingSupported()
+  const voiceInputEnabled = !readOnly && !!voiceStatus?.enabled && isVoiceRecordingSupported()
   const voiceState: VoiceRecorderState = voiceInputEnabled ? recorderState : 'idle'
 
   const historyQuery = useQuery({
@@ -203,20 +204,21 @@ export function useAssistantChat({
     [],
   )
 
-  const send = async (text?: string) => {
-    if (!agent) return
+  const send = async (text?: string): Promise<boolean> => {
+    if (!agent) return false
     const trimmed = (text ?? input).trim()
     const files = text === undefined ? attachments : []
-    if ((!trimmed && files.length === 0) || streaming) return
-    if (text === undefined && voiceState !== 'idle') return
+    if ((!trimmed && files.length === 0) || streaming || streamingRef.current) return false
+    if (text === undefined && voiceState !== 'idle') return false
     if (text === undefined) {
       setInput('')
       setAttachments([])
     }
+    setScrollToBottomSignal((value) => value + 1)
     setLastError(null)
     setStopped(null)
-    setStreaming(true)
     streamingRef.current = true
+    setStreaming(true)
     const startedAt = Date.now()
     setTurnStartedAtMs(startedAt)
     const startedFresh = !conversationId
@@ -263,15 +265,17 @@ export function useAssistantChat({
     } finally {
       await finishTurn(turn, startedFresh)
     }
+    return true
   }
 
   const regenerate = async () => {
-    if (!conversationId || streaming) return
+    if (!conversationId || streaming || streamingRef.current) return
+    setScrollToBottomSignal((value) => value + 1)
     setLastError(null)
     setStopped(null)
     setRegenerating(true)
-    setStreaming(true)
     streamingRef.current = true
+    setStreaming(true)
     const startedAt = Date.now()
     setTurnStartedAtMs(startedAt)
     // No optimistic user bubble: the question is already in the thread and
@@ -441,6 +445,7 @@ export function useAssistantChat({
       }
       qc.invalidateQueries({ queryKey: ['agent-proposals', turn.convId] })
     }
+    if (newestTurnRef.current !== turn) return
     qc.invalidateQueries({ queryKey: ['agent-conversations'] })
     qc.invalidateQueries({ queryKey: MY_QUOTAS_KEY })
     qc.invalidateQueries({ queryKey: ['agent-pending-proposals'] })
@@ -467,8 +472,11 @@ export function useAssistantChat({
   // Opening another conversation lets go of the turn being followed: the run
   // goes on, and the new conversation may have one of its own.
   useEffect(() => {
+    const newest = newestTurnRef.current
+    if (newest && newest.convId !== conversationId) newestTurnRef.current = null
     const turn = turnRef.current
     if (!turn || turn.convId === conversationId) return
+    newestTurnRef.current = null
     turn.aborted = true
     turnRef.current = null
     abortRef.current?.abort()
@@ -621,6 +629,7 @@ export function useAssistantChat({
     pendingUser,
     draft,
     streaming,
+    scrollToBottomSignal,
     runId,
     turnStartedAtMs,
     lastError,

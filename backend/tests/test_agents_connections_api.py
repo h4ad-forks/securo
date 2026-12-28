@@ -297,3 +297,44 @@ async def test_test_connection_persists_failure_health(client, auth_headers, tes
 async def test_unauthenticated_connections_rejected(client):
     r = await client.get("/api/agents/connections")
     assert r.status_code == 401
+
+@pytest.mark.asyncio
+async def test_editing_connection_config_clears_stored_health_but_rename_keeps_it(
+    client, auth_headers, test_user
+):
+    r = await client.post(
+        "/api/agents/connections",
+        json={"name": "A", "kind": "ollama", "default_model": "llama3"},
+        headers=auth_headers,
+    )
+    cid = r.json()["id"]
+
+    async def fake_probe(conn):
+        return {"ok": True, "detail": "reachable (1 models)", "models": ["llama3"]}
+
+    with patch(
+        "app.agents.api.connections.connection_service.test_connection",
+        side_effect=fake_probe,
+    ):
+        tested = await client.post(f"/api/agents/connections/{cid}/test", headers=auth_headers)
+    assert tested.status_code == 200
+    tested_body = (await client.get(f"/api/agents/connections/{cid}", headers=auth_headers)).json()
+    assert tested_body["last_test_ok"] is True
+    assert tested_body["last_tested_at"] is not None
+
+    renamed = await client.patch(
+        f"/api/agents/connections/{cid}", json={"name": "Renamed"}, headers=auth_headers,
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["last_test_ok"] is True
+
+    edited = await client.patch(
+        f"/api/agents/connections/{cid}",
+        json={"default_model": "qwen3:8b"},
+        headers=auth_headers,
+    )
+    assert edited.status_code == 200
+    body = edited.json()
+    assert body["last_test_ok"] is None
+    assert body["last_test_detail"] is None
+    assert body["last_tested_at"] is None

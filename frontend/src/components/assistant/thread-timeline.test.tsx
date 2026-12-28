@@ -447,6 +447,9 @@ describe('ThreadTimeline', () => {
       canStop: true,
     })
     expect(screen.getByTestId('work-live')).toHaveTextContent('Working for 0:05')
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Working on Checking your budgets…')
+    expect(status).not.toHaveTextContent('0:05')
     const steps = screen.getByTestId('work-live-steps')
     expect(within(steps).getByText('Looking through your transactions…')).toBeInTheDocument()
     expect(within(steps).getByText('Checking your budgets…')).toBeInTheDocument()
@@ -562,6 +565,20 @@ describe('ThreadTimeline', () => {
         activity: 'writing',
         started_at: Date.now() / 1000,
       },
+    })
+    expect(screen.queryByRole('button', { name: 'Regenerate answer' })).not.toBeInTheDocument()
+  })
+
+  it('does not offer Regenerate when the latest question had attachments', () => {
+    const question = message({
+      role: 'user',
+      content: 'Read this receipt',
+      created_at: t0,
+      attachments: [{ name: 'receipt.pdf', kind: 'pdf', size: 2048 }],
+    })
+    setupHistory({
+      history: [question, message({ role: 'assistant', content: 'It says R$ 42,00.', created_at: at(2) })],
+      onRegenerate: vi.fn(),
     })
     expect(screen.queryByRole('button', { name: 'Regenerate answer' })).not.toBeInTheDocument()
   })

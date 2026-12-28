@@ -168,7 +168,7 @@ export function AssistantWorkspace({
 
   const agentsQuery = useQuery({
     queryKey: ['agents'],
-    queryFn: () => agents.list(false),
+    queryFn: () => agents.list(true),
     enabled: !managedInstance,
     staleTime: 30_000,
   })
@@ -179,24 +179,28 @@ export function AssistantWorkspace({
     retry: false,
     staleTime: 60_000,
   })
-  const agentsList = useMemo<Agent[]>(() => {
+  const allAgents = useMemo<Agent[]>(() => {
     if (managedInstance) return defaultAgentQuery.data ? [defaultAgentQuery.data] : []
     return agentsQuery.data ?? []
   }, [managedInstance, defaultAgentQuery.data, agentsQuery.data])
+  const agentsList = useMemo<Agent[]>(
+    () => allAgents.filter((agent) => !agent.is_archived),
+    [allAgents],
+  )
   const agentsLoading = managedInstance ? defaultAgentQuery.isLoading : agentsQuery.isLoading
   const agentsError = managedInstance
     ? defaultAgentQuery.isError && !isNotFound(defaultAgentQuery.error)
     : agentsQuery.isError
   const agentsById = useMemo(() => {
     const map: Record<string, Agent> = {}
-    for (const agent of agentsList) map[agent.id] = agent
+    for (const agent of allAgents) map[agent.id] = agent
     return map
-  }, [agentsList])
+  }, [allAgents])
 
   const conversationsQuery = useQuery({
     queryKey: ['agent-conversations', 'list', debouncedSearch],
     queryFn: () => agents.conversations.list(undefined, 50, debouncedSearch || undefined),
-    enabled: !agentsLoading && agentsList.length > 0,
+    enabled: !agentsLoading && allAgents.length > 0,
     staleTime: 10_000,
   })
   const conversations = useMemo(() => conversationsQuery.data ?? [], [conversationsQuery.data])
@@ -209,11 +213,11 @@ export function AssistantWorkspace({
     retry: (count, err) => !isNotFound(err) && count < 1,
   })
 
-  const activeRuns = useActiveRuns(!agentsLoading && agentsList.length > 0)
+  const activeRuns = useActiveRuns(!agentsLoading && allAgents.length > 0)
   const pendingQuery = useQuery({
     queryKey: ['agent-pending-proposals'],
     queryFn: () => agents.proposals.pending(),
-    enabled: !agentsLoading && agentsList.length > 0,
+    enabled: !agentsLoading && allAgents.length > 0,
     staleTime: 15_000,
   })
   const resolutionsQuery = useQuery({
@@ -225,7 +229,7 @@ export function AssistantWorkspace({
   const connectionsQuery = useQuery({
     queryKey: ['agent-connections'],
     queryFn: () => agents.connections.list(),
-    enabled: !managedInstance && agentsList.length > 0,
+    enabled: !managedInstance && allAgents.length > 0,
     staleTime: 60_000,
   })
   const { data: quotas } = useMyQuotas()
@@ -237,21 +241,21 @@ export function AssistantWorkspace({
   }, [threadId, threadQuery.data, conversations])
 
   const activeAgent = useMemo<Agent | null>(() => {
-    if (agentsList.length === 0) return null
+    if (allAgents.length === 0) return null
     if (threadId && activeConversation) {
-      const threadAgent = agentsList.find((agent) => agent.id === activeConversation.agent_id)
+      const threadAgent = allAgents.find((agent) => agent.id === activeConversation.agent_id)
       if (threadAgent) return threadAgent
     }
     if (agentId) {
-      const picked = agentsList.find((agent) => agent.id === agentId)
+      const picked = allAgents.find((agent) => agent.id === agentId)
       if (picked) return picked
     }
     if (threadId && agentId) {
-      const picked = agentsList.find((agent) => agent.id === agentId)
+      const picked = allAgents.find((agent) => agent.id === agentId)
       if (picked) return picked
     }
-    return agentsList.find((agent) => agent.is_default) ?? agentsList[0]
-  }, [agentsList, threadId, activeConversation, agentId])
+    return agentsList.find((agent) => agent.is_default) ?? agentsList[0] ?? null
+  }, [allAgents, agentsList, threadId, activeConversation, agentId])
 
   const reportMissingThread = useCallback(
     (id: string) => {
@@ -351,7 +355,9 @@ export function AssistantWorkspace({
   const pendingCandidate: ProposalCandidate | null =
     proposalState.state === 'pending' ? proposalState.candidate : null
   const latestResolution =
-    proposalState.state === 'applied' || proposalState.state === 'dismissed'
+    proposalState.state === 'applied' ||
+    proposalState.state === 'dismissed' ||
+    proposalState.state === 'undone'
       ? proposalState
       : null
   const pendingConversationIds = useMemo(() => {
@@ -398,14 +404,16 @@ export function AssistantWorkspace({
           ? { tone: 'ok', label: t('agents.workspace.status.applied', { defaultValue: 'Applied' }), icon: 'check' }
           : proposalState.state === 'dismissed'
             ? { tone: 'neutral', label: t('agents.workspace.status.dismissed', { defaultValue: 'Dismissed' }), icon: 'x' }
-            : lastAnswer && (lastAnswer.seconds != null || lastAnswer.steps > 0)
+            : proposalState.state === 'undone'
+              ? { tone: 'neutral', label: t('agents.workspace.status.undone', { defaultValue: 'Undone' }), icon: 'x' }
+              : lastAnswer && (lastAnswer.seconds != null || lastAnswer.steps > 0)
               ? {
                   tone: 'ok',
                   label:
                     lastAnswer.seconds != null
                       ? t('agents.workspace.status.answered', {
-                          time: formatWorkedDuration(lastAnswer.seconds),
-                          defaultValue: `Answered in ${formatWorkedDuration(lastAnswer.seconds)}`,
+                          time: formatWorkedDuration(lastAnswer.seconds, displayLocale),
+                          defaultValue: `Answered in ${formatWorkedDuration(lastAnswer.seconds, displayLocale)}`,
                         })
                       : t('agents.workspace.status.answeredShort', { defaultValue: 'Answered' }),
                   icon: 'check',
@@ -485,6 +493,12 @@ export function AssistantWorkspace({
     if (isAtBottomRef.current) scrollToBottom()
   }, [chat.history, chat.draft, chat.pendingUser, chat.stopped, scrollToBottom])
 
+  useEffect(() => {
+    if (chat.scrollToBottomSignal === 0) return
+    isAtBottomRef.current = true
+    scrollToBottom()
+  }, [chat.scrollToBottomSignal, scrollToBottom])
+
   const handleScroll = () => {
     const element = scrollRef.current
     if (!element) return
@@ -549,7 +563,7 @@ export function AssistantWorkspace({
     setSearchInput('')
     setDebouncedSearch('')
     setRailOpen(false)
-    onNewThread(activeAgent?.id)
+    onNewThread(activeAgent && !activeAgent.is_archived ? activeAgent.id : undefined)
   }
 
   const toggleContext = () => {

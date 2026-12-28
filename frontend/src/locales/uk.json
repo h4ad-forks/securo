@@ -3975,7 +3975,6 @@
       "unpinTitle": "Відкріпити",
       "ready": "готово",
       "failed": "помилка",
-      "chunks": "{{count}} фрагментів",
       "addedOn": "Додано {{date}}",
       "emptyQuiet": "Файлів знань ще немає. Завантажте PDF, Markdown або текстовий файл, щоб цей агент мав довідковий матеріал.",
       "pin": "Закріпити (завжди включати в контекст)",
@@ -3991,7 +3990,11 @@
       "statusProcessing": "Обробка",
       "statusReady": "Готово",
       "unpin": "Відкріпити",
-      "unpinAria": "Відкріпити {{title}}"
+      "unpinAria": "Відкріпити {{title}}",
+      "chunks_one": "{{count}} фрагментів",
+      "chunks_few": "{{count}} фрагментів",
+      "chunks_many": "{{count}} фрагментів",
+      "chunks_other": "{{count}} фрагментів"
     },
     "tools": {
       "title": "Інструменти",
@@ -4011,11 +4014,14 @@
       "emptyQuiet": "Інструментів не знайдено. Підключіть MCP-сервер, щоб цей агент міг використовувати більше можливостей Securo.",
       "filter": "Фільтрувати інструменти",
       "footNote": "Інструменти надходять із ваших MCP-серверів. Інструменти пропозицій лише готують зміну, доки ви її не схвалите.",
-      "groupCount": "{{count}} інструментів",
       "loadFailed": "Не вдалося завантажити інструменти.",
       "noMatches": "Немає інструментів, що відповідають цьому фільтру.",
       "proposeTag": "Пропозиція",
-      "reset": "Скинути"
+      "reset": "Скинути",
+      "groupCount_one": "{{count}} інструментів",
+      "groupCount_few": "{{count}} інструментів",
+      "groupCount_many": "{{count}} інструментів",
+      "groupCount_other": "{{count}} інструментів"
     },
     "chat": {
       "placeholder": "Поговорити з {{name}}...",
@@ -4089,7 +4095,6 @@
         "update_transaction": "Змінити транзакцію"
       },
       "summary": {
-        "categorize": "{{count}} транзакцій → {{category}}",
         "createCategory": "«{{name}}»",
         "createBudget": "{{category}}: {{amount}} на {{month}}",
         "createPayeeRule": "збігається з «{{pattern}}» → {{category}}",
@@ -4119,12 +4124,25 @@
         "runRoutine": "Запустити «{{name}}» зараз; звіт прийде сповіщенням",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "Архівувати {{count}} актив(ів): {{names}}",
-        "unarchiveAssets": "Відновити {{count}} актив(ів): {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "купівля {{amount}} від {{date}}",
-        "assetBackfillValues": "{{count}} знімок(ів) вартості",
-        "regenerateGrowth": "перерахувати історію зростання"
+        "regenerateGrowth": "перерахувати історію зростання",
+        "categorize_one": "{{count}} транзакцій → {{category}}",
+        "categorize_few": "{{count}} транзакцій → {{category}}",
+        "categorize_many": "{{count}} транзакцій → {{category}}",
+        "categorize_other": "{{count}} транзакцій → {{category}}",
+        "archiveAssets_one": "Архівувати {{count}} актив(ів): {{names}}",
+        "archiveAssets_few": "Архівувати {{count}} актив(ів): {{names}}",
+        "archiveAssets_many": "Архівувати {{count}} актив(ів): {{names}}",
+        "archiveAssets_other": "Архівувати {{count}} актив(ів): {{names}}",
+        "unarchiveAssets_one": "Відновити {{count}} актив(ів): {{names}}",
+        "unarchiveAssets_few": "Відновити {{count}} актив(ів): {{names}}",
+        "unarchiveAssets_many": "Відновити {{count}} актив(ів): {{names}}",
+        "unarchiveAssets_other": "Відновити {{count}} актив(ів): {{names}}",
+        "assetBackfillValues_one": "{{count}} знімок(ів) вартості",
+        "assetBackfillValues_few": "{{count}} знімок(ів) вартості",
+        "assetBackfillValues_many": "{{count}} знімок(ів) вартості",
+        "assetBackfillValues_other": "{{count}} знімок(ів) вартості"
       },
       "routineChange": {
         "pause": "призупинити",
@@ -4133,8 +4151,6 @@
         "instructions": "нові інструкції: {{instructions}}"
       },
       "stale": "застаріло",
-      "staleTargets": "{{count}} цільових активів більше не існують — запросіть нову пропозицію",
-      "staleTargetsPartial": "Оновлено активів: {{updated}}, але {{missing}} цільових активів більше не існують — запросіть нову пропозицію",
       "yes": "Так",
       "no": "Ні",
       "favorite": "Обране",
@@ -4229,7 +4245,17 @@
       "undoneDetail": "Зміни скасовано",
       "undoneToast": "Зміну скасовано",
       "undoFailed": "Не вдалося скасувати цю зміну",
-      "undoPersistFailed": "Зміни скасовано, але не вдалося зберегти рішення."
+      "undoPersistFailed": "Зміни скасовано, але не вдалося зберегти рішення.",
+      "staleTargets_one": "{{count}} цільових активів більше не існують — запросіть нову пропозицію",
+      "staleTargets_few": "{{count}} цільових активів більше не існують — запросіть нову пропозицію",
+      "staleTargets_many": "{{count}} цільових активів більше не існують — запросіть нову пропозицію",
+      "staleTargets_other": "{{count}} цільових активів більше не існують — запросіть нову пропозицію",
+      "conflictApplied": "Зміну застосовано, але для цієї пропозиції вже було записано інше рішення.",
+      "conflictUndone": "Зміну скасовано, але для цієї пропозиції вже було записано інше рішення.",
+      "staleTargetsPartial_one": "Оновлено активів: {{updated}}, але {{missing}} цільових активів більше не існують — запросіть нову пропозицію",
+      "staleTargetsPartial_other": "Оновлено активів: {{updated}}, але {{missing}} цільових активів більше не існують — запросіть нову пропозицію",
+      "staleTargetsPartial_few": "Оновлено активів: {{updated}}, але {{missing}} цільових активів більше не існують — запросіть нову пропозицію",
+      "staleTargetsPartial_many": "Оновлено активів: {{updated}}, але {{missing}} цільових активів більше не існують — запросіть нову пропозицію"
     },
     "conversation": {
       "rename": "Перейменувати",
@@ -4309,7 +4335,10 @@
         "documents": "Документи",
         "voice": "Голос",
         "inUse": "Використовується в цьому робочому просторі",
-        "agentsUsing": "Агентів із цим провайдером: {{count}}"
+        "agentsUsing_one": "Агентів із цим провайдером: {{count}}",
+        "agentsUsing_few": "Агентів із цим провайдером: {{count}}",
+        "agentsUsing_many": "Агентів із цим провайдером: {{count}}",
+        "agentsUsing_other": "Агентів із цим провайдером: {{count}}"
       }
     },
     "voice": {
@@ -4371,17 +4400,29 @@
       "preview": "Перегляд {{name}}"
     },
     "working": {
-      "title": "Працює зараз ({{count}})",
-      "buttonBusy": "Працює: {{count}}",
       "writing": "Пише відповідь",
       "thinking": "Думає",
       "tool": "Використовує {{tool}}",
       "untitled": "Без назви",
-      "hint": "Продовжує із закритим чатом. Натисніть, щоб відкрити."
+      "hint": "Продовжує із закритим чатом. Натисніть, щоб відкрити.",
+      "title_one": "Працює зараз ({{count}})",
+      "title_few": "Працює зараз ({{count}})",
+      "title_many": "Працює зараз ({{count}})",
+      "title_other": "Працює зараз ({{count}})",
+      "buttonBusy_one": "Працює: {{count}}",
+      "buttonBusy_few": "Працює: {{count}}",
+      "buttonBusy_many": "Працює: {{count}}",
+      "buttonBusy_other": "Працює: {{count}}"
     },
     "unread": {
-      "title": "Нові відповіді ({{count}})",
-      "count": "Непрочитаних відповідей: {{count}}"
+      "title_one": "Нові відповіді ({{count}})",
+      "title_few": "Нові відповіді ({{count}})",
+      "title_many": "Нові відповіді ({{count}})",
+      "title_other": "Нові відповіді ({{count}})",
+      "count_one": "Непрочитаних відповідей: {{count}}",
+      "count_few": "Непрочитаних відповідей: {{count}}",
+      "count_many": "Непрочитаних відповідей: {{count}}",
+      "count_other": "Непрочитаних відповідей: {{count}}"
     },
     "mcpServers": {
       "title": "MCP-сервери",
@@ -4411,8 +4452,11 @@
       "status": {
         "off": "Вимкнено",
         "needsSetup": "Потрібне налаштування",
-        "tools": "Інструментів: {{count}}",
-        "unchecked": "Ще не перевірено"
+        "unchecked": "Ще не перевірено",
+        "tools_one": "Інструментів: {{count}}",
+        "tools_few": "Інструментів: {{count}}",
+        "tools_many": "Інструментів: {{count}}",
+        "tools_other": "Інструментів: {{count}}"
       },
       "editTitle": "Змінити MCP-сервер",
       "addTitle": "Додати MCP-сервер",
@@ -4421,7 +4465,9 @@
         "label": "Назва",
         "url": "Адреса",
         "header": "Заголовок",
-        "headerValue": "Значення заголовка"
+        "headerValue": "Значення заголовка",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Залиште порожнім, щоб зберегти поточну адресу.",
       "kept": "Заповнено, без змін",
@@ -4470,12 +4516,15 @@
         "failed": "Збій"
       },
       "schedule": {
-        "hourly": "Кожні {{count}} год",
         "daily": "Щодня о {{time}}",
         "weekly": "Щотижня ({{days}}) о {{time}}",
         "monthly": "Щомісяця {{day}}-го о {{time}}",
         "once": "Один раз, {{when}}",
-        "weekdays": "Щобудня о {{time}}"
+        "weekdays": "Щобудня о {{time}}",
+        "hourly_one": "Кожні {{count}} год",
+        "hourly_few": "Кожні {{count}} год",
+        "hourly_many": "Кожні {{count}} год",
+        "hourly_other": "Кожні {{count}} год"
       },
       "frequency": {
         "hourly": "Кожні кілька годин",
@@ -4573,7 +4622,10 @@
       "scopePerson": "Про вас",
       "sourceAgent": "Вивчено",
       "sourcePerson": "Додано вами",
-      "usageEntries": "{{used}} з {{max}} записів"
+      "usageEntries_one": "{{used}} з {{max}} записів",
+      "usageEntries_few": "{{used}} з {{max}} записів",
+      "usageEntries_many": "{{used}} з {{max}} записів",
+      "usageEntries_other": "{{used}} з {{max}} записів"
     },
     "navigate": {
       "open": "Відкрити",
@@ -4671,7 +4723,10 @@
           "unreachable": "Недоступний"
         },
         "subtitle": "Інструменти понад власні інструменти Securo, вбудовані або додані до цього робочого простору.",
-        "tools": "{{count}} інструментів"
+        "tools_one": "{{count}} інструментів",
+        "tools_few": "{{count}} інструментів",
+        "tools_many": "{{count}} інструментів",
+        "tools_other": "{{count}} інструментів"
       },
       "modelProviders": "Провайдери моделей",
       "modelProvidersHint": "Звідки надходять відповіді. Додайте кожен сервіс один раз, потім виберіть модель для кожного агента.",
@@ -4718,7 +4773,6 @@
       "deleteAgent": "Видалити агента",
       "editAgent": "Редагувати агента",
       "emptyLine": "Агентів ще немає. Почніть із шаблону вище або створіть агента з нуля.",
-      "filesCount": "{{count}} файлів",
       "listTitle": "Агенти",
       "loadFailed": "Не вдалося завантажити ваших агентів.",
       "moreActions": "Більше дій для {{name}}",
@@ -4731,8 +4785,15 @@
       "settings": "Налаштування",
       "settingsAria": "Налаштування {{name}}",
       "subtitle": "Кожен агент має власні інструкції, знання, інструменти та модель.",
-      "threadsCount": "{{count}} гілок",
-      "title": "Ваші агенти"
+      "title": "Ваші агенти",
+      "filesCount_one": "{{count}} файлів",
+      "filesCount_few": "{{count}} файлів",
+      "filesCount_many": "{{count}} файлів",
+      "filesCount_other": "{{count}} файлів",
+      "threadsCount_one": "{{count}} гілок",
+      "threadsCount_few": "{{count}} гілок",
+      "threadsCount_many": "{{count}} гілок",
+      "threadsCount_other": "{{count}} гілок"
     },
     "studio": {
       "advanced": "Додатково",
@@ -4740,7 +4801,6 @@
       "availability": "Доступність",
       "backToAgents": "Назад до агентів",
       "changesNote": "Зміни застосовуються лише до нових гілок. Відкриті гілки зберігають свій контекст.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Колір",
       "colors": {
         "amber": "Бурштиновий",
@@ -4789,7 +4849,11 @@
       "temperatureInvalid": "Температура має бути числом від 0 до 2.",
       "toolsSubtitle": "Виберіть, які інструменти може викликати цей агент. Пропозиції завжди чекають на ваше схвалення.",
       "toolsTitle": "Інструменти",
-      "usageOf": "{{current}} з {{maximum}}"
+      "usageOf": "{{current}} з {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_few": "{{count}} / {{max}}",
+      "charCount_many": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4818,9 +4882,7 @@
         "defaultTag": "За замовчуванням",
         "dismissed": "Відхилено",
         "dismissedNote": "Змін не внесено.",
-        "enabledTools": "{{count}} увімкнено",
         "file": "1 файл",
-        "files": "{{count}} файлів",
         "knowledge": "Знання",
         "label": "Контекст гілки",
         "lastAnswer": "Остання відповідь",
@@ -4832,13 +4894,11 @@
         "none": "Немає",
         "notSetUp": "Не налаштовано:",
         "note": "1 нотатка",
-        "notes": "{{count}} нотаток",
         "pageContext": "Контекст сторінки",
         "proposal": "Пропозиція",
         "proposalTitle": "Пропозиція: {{kind}}",
         "resets": "Скидання {{date}}",
         "routine": "1 рутина",
-        "routines": "{{count}} рутин",
         "routinesLabel": "Рутини",
         "runsInBackground": "Працює у фоновому режимі",
         "setUp": "Налаштувати",
@@ -4854,12 +4914,31 @@
         "today": "Сьогодні",
         "tools": "Інструменти",
         "usage": "Використання",
-        "usageCount": "{{current}} з {{maximum}} повідомлень",
         "waitingForYou": "Чекає на вас",
         "waitingNote": "У гілці одне рішення чекає на вас.",
         "work": "Робота",
         "yes": "Так",
-        "yesterday": "Вчора"
+        "yesterday": "Вчора",
+        "enabledTools_one": "{{count}} увімкнено",
+        "enabledTools_few": "{{count}} увімкнено",
+        "enabledTools_many": "{{count}} увімкнено",
+        "enabledTools_other": "{{count}} увімкнено",
+        "files_one": "{{count}} файлів",
+        "files_few": "{{count}} файлів",
+        "files_many": "{{count}} файлів",
+        "files_other": "{{count}} файлів",
+        "notes_one": "{{count}} нотаток",
+        "notes_few": "{{count}} нотаток",
+        "notes_many": "{{count}} нотаток",
+        "notes_other": "{{count}} нотаток",
+        "routines_one": "{{count}} рутин",
+        "routines_few": "{{count}} рутин",
+        "routines_many": "{{count}} рутин",
+        "routines_other": "{{count}} рутин",
+        "usageCount_one": "{{current}} з {{maximum}} повідомлень",
+        "usageCount_few": "{{current}} з {{maximum}} повідомлень",
+        "usageCount_many": "{{current}} з {{maximum}} повідомлень",
+        "usageCount_other": "{{current}} з {{maximum}} повідомлень"
       },
       "draft": {
         "chooseAgent": "Вибрати агента: {{name}}",
@@ -4933,14 +5012,24 @@
         "dismissed": "Відхилено",
         "stopped": "Зупинено",
         "waiting": "Чекає на вас",
-        "working": "Працює · {{time}}"
+        "working": "Працює · {{time}}",
+        "undone": "Скасовано"
       },
       "time": {
         "day": "1 д",
-        "days": "{{count}} д",
-        "hours": "{{count}} год",
-        "minutes": "{{count}} хв",
-        "now": "зараз"
+        "now": "зараз",
+        "days_one": "{{count}} д",
+        "days_few": "{{count}} д",
+        "days_many": "{{count}} д",
+        "days_other": "{{count}} д",
+        "hours_one": "{{count}} год",
+        "hours_few": "{{count}} год",
+        "hours_many": "{{count}} год",
+        "hours_other": "{{count}} год",
+        "minutes_one": "{{count}} хв",
+        "minutes_few": "{{count}} хв",
+        "minutes_many": "{{count}} хв",
+        "minutes_other": "{{count}} хв"
       },
       "timeline": {
         "copied": "Відповідь скопійовано",
@@ -4956,14 +5045,19 @@
           "remember": "Збереження нотатки в пам'яті…",
           "showPage": "Відкриття сторінки…",
           "step": "1 крок",
-          "steps": "{{count}} кроків",
+          "stepStatus": "Працює над: {{step}}",
           "stop": "Зупинити",
           "stopAria": "Зупинити цю роботу",
           "stoppedAfter": "Зупинено через {{time}}",
           "thinking": "Думає",
           "worked": "Працював",
           "workedFor": "Працював: {{time}}",
-          "workingFor": "Працює: {{time}}"
+          "workingFor": "Працює: {{time}}",
+          "steps_one": "{{count}} кроків",
+          "steps_few": "{{count}} кроків",
+          "steps_many": "{{count}} кроків",
+          "steps_other": "{{count}} кроків",
+          "working": "Працює"
         },
         "tokens": {
           "compactBoth": "{{input}} вхід · {{output}} вихід",
@@ -4979,7 +5073,8 @@
         },
         "feedbackFailed": "Не вдалося зберегти оцінку. Спробуйте ще раз.",
         "regenerate": "Згенерувати відповідь заново",
-        "followUps": "Підказки для наступного запитання"
+        "followUps": "Підказки для наступного запитання",
+        "regenerateAttachments": "Це питання мало вкладені файли, які не зберігаються. Задайте питання знову з вкладеними файлами, щоб згенерувати відповідь заново."
       }
     },
     "off": {

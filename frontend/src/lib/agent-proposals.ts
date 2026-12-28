@@ -114,5 +114,6 @@ export function isProposalData(data: unknown): data is ProposalData {
  * a proposal that failed validation should still render a small error card
  * instead of a generic tool-debug chip. */
 export function isProposalToolName(name: string): boolean {
-  return name.includes('propose_')
+  const bare = name.includes('__') ? name.slice(name.lastIndexOf('__') + 2) : name
+  return bare.startsWith('propose_')
 }

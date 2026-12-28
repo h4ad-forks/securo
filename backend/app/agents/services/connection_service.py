@@ -119,14 +119,26 @@ async def update_connection(
         raise ValueError("openai_compatible requires base_url")
     if name is not None:
         conn.name = name.strip()
+    config_changed = False
     if base_url is not None:
-        conn.base_url = base_url or None
+        new_base_url = base_url or None
+        config_changed = config_changed or new_base_url != conn.base_url
+        conn.base_url = new_base_url
     if api_key is not None:
+        # The stored value is encrypted, so a new secret is a config change.
+        config_changed = True
         conn.api_key_encrypted = encrypt(api_key) if api_key else None
     if default_model is not None:
-        conn.default_model = default_model or None
+        new_model = default_model or None
+        config_changed = config_changed or new_model != conn.default_model
+        conn.default_model = new_model
     if extra is not None:
+        config_changed = config_changed or extra != conn.extra
         conn.extra = extra
+    if config_changed:
+        conn.last_test_ok = None
+        conn.last_test_detail = None
+        conn.last_tested_at = None
     if is_default is True:
         await _clear_default(session, user_id, except_id=conn.id)
         conn.is_default = True

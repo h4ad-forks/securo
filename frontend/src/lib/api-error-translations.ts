@@ -20,6 +20,8 @@ const KNOWN_MESSAGES: Record<string, string> = {
   'Stopped.': 'agents.chat.stopped',
   'The answer was interrupted when the server restarted. Ask again to continue.': 'agents.chat.interrupted',
   'The agent is still answering in this conversation': 'agents.chat.stillAnswering',
+  'This question had attached files that are not stored. Ask again with the files attached to regenerate the answer.':
+    'agents.workspace.timeline.regenerateAttachments',
   'The recording is empty.': 'agents.voice.errors.empty',
   'The recording is too long.': 'agents.voice.errors.tooLong',
   'This audio format is not supported.': 'agents.voice.errors.format',

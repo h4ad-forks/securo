@@ -91,16 +91,21 @@ describe('ContextCard', () => {
     expect(onFocusProposal).toHaveBeenCalled()
   })
 
-  it('reports an applied or dismissed resolution and no longer waits', () => {
+  it('reports an applied, dismissed or undone resolution and no longer waits', () => {
     const { unmount } = renderCard({ latestResolution: { status: 'applied', detail: 'Dining · R$ 900,00' } })
     expect(screen.queryByTestId('context-waiting')).not.toBeInTheDocument()
     expect(screen.getByTestId('context-resolution')).toHaveTextContent('Change applied')
     expect(screen.getByText('The change was applied.')).toBeInTheDocument()
     unmount()
 
-    renderCard({ latestResolution: { status: 'dismissed' } })
+    const dismissed = renderCard({ latestResolution: { status: 'dismissed' } })
     expect(screen.getByTestId('context-resolution')).toHaveTextContent('Dismissed')
     expect(screen.getByText('No changes were made.')).toBeInTheDocument()
+    dismissed.unmount()
+
+    renderCard({ latestResolution: { status: 'undone', detail: 'Dining · R$ 900,00' } })
+    expect(screen.getByTestId('context-resolution')).toHaveTextContent('Undone')
+    expect(screen.getByText('Changes reversed')).toBeInTheDocument()
   })
 
   it('renders the new-thread variant with what the agent can use, or the quiet not-set-up line', () => {
@@ -125,6 +130,25 @@ describe('ContextCard', () => {
 
     renderCard({ pageContextLabel: null })
     expect(screen.getByTestId('context-page-context')).toHaveTextContent('None')
+  })
+
+  it('links a managed assistant knowledge and memory to the dedicated page', () => {
+    const managed = { ...agent, id: 'agent-managed', is_managed: true, is_default: false }
+    renderCard({
+      agent: managed,
+      knowledgeCount: 0,
+      memoryCount: 0,
+      toolsEnabled: 1,
+      routinesCount: 1,
+    })
+    expect(screen.getByRole('link', { name: 'Knowledge' })).toHaveAttribute(
+      'href',
+      '/assistant/knowledge',
+    )
+    expect(screen.getByRole('link', { name: 'Memory' })).toHaveAttribute(
+      'href',
+      '/assistant/knowledge',
+    )
   })
 
   it('adds a quiet read-only note for a viewer', () => {
