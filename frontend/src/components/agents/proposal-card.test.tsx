@@ -2213,7 +2213,7 @@ describe('ProposalCard undo', () => {
   })
 })
 
-describe('ProposalCard in a thread (Inbox only)', () => {
+describe('ProposalCard in a thread', () => {
   const data: ProposalData = {
     kind: 'create_budget',
     proposed: {
@@ -2226,37 +2226,20 @@ describe('ProposalCard in a thread (Inbox only)', () => {
     },
   }
 
-  it('shows Waiting in Inbox with a direct link and no decision buttons', async () => {
+  it('shows decision buttons instead of redirecting to Inbox', async () => {
     listProposals.mockResolvedValue([])
-    pendingProposals.mockResolvedValue([
-      {
-        conversation_id: 'conv-1',
-        tool_call_id: 'call-budget',
-        agent_id: 'agent-1',
-        proposal_id: 'proposal-uuid-1',
-      },
-    ])
     renderWithProviders(
-      <ProposalCard
-        toolCallId="call-budget"
-        data={data}
-        conversationId="conv-1"
-        inboxOnly
-      />,
+      <ProposalCard toolCallId="call-budget" data={data} conversationId="conv-1" />,
     )
 
-    expect(await screen.findByText('Waiting in Inbox')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
-    const link = screen.getByTestId('proposal-inbox-link')
-    expect(link).toHaveAttribute(
-      'href',
-      `/inbox/${encodeURIComponent('proposal:proposal-uuid-1')}`,
-    )
+    expect(await screen.findByText('Waiting for you')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: applyChangeText() })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: dismissText() })).toBeInTheDocument()
+    expect(screen.queryByTestId('proposal-inbox-link')).not.toBeInTheDocument()
+    expect(screen.queryByText('Review in Inbox')).not.toBeInTheDocument()
   })
 
-  it('hides Undo when applied and reads the server resolution', async () => {
-    pendingProposals.mockResolvedValue([])
+  it('offers Undo when an applied proposal is reversible', async () => {
     listProposals.mockResolvedValue([
       {
         tool_call_id: 'call-budget',
@@ -2267,20 +2250,14 @@ describe('ProposalCard in a thread (Inbox only)', () => {
       },
     ])
     renderWithProviders(
-      <ProposalCard
-        toolCallId="call-budget"
-        data={data}
-        conversationId="conv-1"
-        inboxOnly
-      />,
+      <ProposalCard toolCallId="call-budget" data={data} conversationId="conv-1" />,
     )
 
     expect(await screen.findByText(appliedText())).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: undoText() })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: undoText() })).toBeInTheDocument()
   })
 
-  it('hides Ask again when dismissed in a thread', async () => {
-    pendingProposals.mockResolvedValue([])
+  it('offers Ask again when dismissed in a thread', async () => {
     listProposals.mockResolvedValue([
       {
         tool_call_id: 'call-budget',
@@ -2296,15 +2273,12 @@ describe('ProposalCard in a thread (Inbox only)', () => {
         data={data}
         conversationId="conv-1"
         onAskAgain={vi.fn()}
-        inboxOnly
       />,
     )
 
     expect(
       await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' })),
     ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Ask for a different amount' }),
-    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask for a different amount' })).toBeInTheDocument()
   })
 })

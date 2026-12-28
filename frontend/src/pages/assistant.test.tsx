@@ -100,7 +100,6 @@ vi.mock('@/components/agents/proposal-card', () => ({
     onResolved,
     onAskAgain,
     readOnly,
-    inboxOnly,
   }: {
     toolCallId: string
     data: { kind?: string }
@@ -108,7 +107,6 @@ vi.mock('@/components/agents/proposal-card', () => ({
     onResolved?: (status: 'applied' | 'dismissed', ref?: string) => void
     onAskAgain?: (prompt: string) => void
     readOnly?: boolean
-    inboxOnly?: boolean
   }) => (
     <div
       data-testid="proposal-card"
@@ -116,7 +114,6 @@ vi.mock('@/components/agents/proposal-card', () => ({
       data-conversation={conversationId ?? ''}
       data-kind={data.kind ?? ''}
       data-read-only={String(readOnly)}
-      data-inbox-only={String(!!inboxOnly)}
     >
       <button type="button" onClick={() => onResolved?.('applied')}>
         stub-resolved
@@ -482,7 +479,7 @@ describe('Assistant workspace page', () => {
     expect(waiting).toHaveTextContent('Create budget proposal')
     expect(waiting).toHaveTextContent(/Dining/)
     expect(screen.getByTestId('proposal-card')).toHaveAttribute('data-conversation', 'conv-1')
-    expect(screen.getByTestId('proposal-card')).toHaveAttribute('data-inbox-only', 'true')
+    expect(screen.getByTestId('proposal-card')).not.toHaveAttribute('data-inbox-only')
 
     api.agents.proposals.list.mockResolvedValue([
       {

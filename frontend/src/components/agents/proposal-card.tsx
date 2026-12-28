@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
@@ -62,9 +62,6 @@ interface Props {
   onAskAgain?: (prompt: string) => void
   /** A viewer sees the proposal and its state without the write controls. */
   readOnly?: boolean
-  /** In a thread the proposal is decided in Inbox only: no Apply, Dismiss or
-   *  Undo here, just a link to the Inbox item. */
-  inboxOnly?: boolean
 }
 
 type ResolutionStatus = 'applied' | 'dismissed' | 'undone'
@@ -409,7 +406,6 @@ export function ProposalCard({
   onResolved,
   onAskAgain,
   readOnly = false,
-  inboxOnly = false,
 }: Props) {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
@@ -462,23 +458,6 @@ export function ProposalCard({
   }, [conversationId, readOnly, resolutionsQuery.isSuccess, serverResolution, storedResolution, toolCallId, qc])
 
   const resolution = localResolution ?? serverResolution ?? storedResolution
-
-  // The direct Inbox link, when the persisted proposal exists. Several cards
-  // share this query key, so it costs one request per thread.
-  const pendingQuery = useQuery({
-    queryKey: ['agent-pending-proposals'],
-    queryFn: async () => (agents.proposals?.pending ? agents.proposals.pending() : []),
-    enabled: inboxOnly && Boolean(conversationId) && !resolution,
-    staleTime: 15_000,
-  })
-  const inboxProposalId = inboxOnly && conversationId
-    ? pendingQuery.data?.find(
-        (item) => item.conversation_id === conversationId && item.tool_call_id === toolCallId,
-      )?.proposal_id ?? null
-    : null
-  const inboxHref = inboxProposalId
-    ? `/inbox/${encodeURIComponent(`proposal:${inboxProposalId}`)}`
-    : '/inbox'
 
   const apply = useMutation({
     mutationFn: async (): Promise<{
@@ -848,7 +827,7 @@ export function ProposalCard({
   if (resolution?.status === 'applied') {
     const outcome = appliedOutcome(kind, data, t)
     const link = createdObjectLink(kind, data, resolution.createdRef, t)
-    const undoable = !inboxOnly && !readOnly && canUndoProposal(data, resolution.createdRef)
+    const undoable = !readOnly && canUndoProposal(data, resolution.createdRef)
     return (
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-emerald-300/50 bg-emerald-50/60 px-3 py-2.5 text-[13px] dark:border-emerald-400/30 dark:bg-emerald-950/20">
@@ -939,7 +918,7 @@ export function ProposalCard({
             </span>
           </span>
         </div>
-        {onAskAgain && !inboxOnly && (
+        {onAskAgain && (
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             <button
               type="button"
@@ -999,9 +978,7 @@ export function ProposalCard({
             ) : (
               <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-200">
                 <Clock className="h-3 w-3" aria-hidden />
-                {inboxOnly
-                  ? t('agents.proposal.waitingInInbox', { defaultValue: 'Waiting in Inbox' })
-                  : t('agents.proposal.waiting', { defaultValue: 'Waiting for you' })}
+                {t('agents.proposal.waiting', { defaultValue: 'Waiting for you' })}
               </span>
             )}
           </div>
@@ -1058,25 +1035,7 @@ export function ProposalCard({
         )}
 
         {!isStale && (
-          inboxOnly ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <p className="min-w-0 flex-1 px-1 text-[11.5px] leading-snug text-muted-foreground">
-                {readOnly
-                  ? t('agents.proposal.readOnlyNotice', {
-                      defaultValue: 'View only. Ask an editor to apply or dismiss this proposal.',
-                    })
-                  : t('agents.proposal.inboxOnlyNote', {
-                      defaultValue: 'Decide this proposal in Inbox. Nothing changes from this thread.',
-                    })}
-              </p>
-              <Button asChild size="sm" variant="outline" data-testid="proposal-inbox-link">
-                <Link to={inboxHref}>
-                  {t('agents.proposal.reviewInInbox', { defaultValue: 'Review in Inbox' })}
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                </Link>
-              </Button>
-            </div>
-          ) : readOnly ? (
+          readOnly ? (
             <p
               className="px-1 pt-0.5 text-[11.5px] leading-snug text-muted-foreground"
               data-testid="proposal-read-only"
