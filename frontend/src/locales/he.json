@@ -4014,7 +4014,6 @@
       "unpinTitle": "ביטול הצמדה",
       "ready": "מוכן",
       "failed": "נכשל",
-      "chunks": "{{count}} מקטעים",
       "addedOn": "נוסף ב-{{date}}",
       "emptyQuiet": "אין עדיין קובצי ידע. העלו PDF, Markdown או קובץ טקסט כדי לתת לסוכן הזה חומר עיון.",
       "pin": "הצמדה (תמיד בהקשר)",
@@ -4030,7 +4029,10 @@
       "statusProcessing": "מעבד",
       "statusReady": "מוכן",
       "unpin": "ביטול הצמדה",
-      "unpinAria": "ביטול הצמדת {{title}}"
+      "unpinAria": "ביטול הצמדת {{title}}",
+      "chunks_one": "{{count}} מקטעים",
+      "chunks_two": "{{count}} מקטעים",
+      "chunks_other": "{{count}} מקטעים"
     },
     "tools": {
       "title": "כלים",
@@ -4050,11 +4052,13 @@
       "emptyQuiet": "לא נמצאו כלים. חברו שרת MCP כדי לאפשר לסוכן הזה להשתמש בעוד חלקים של Securo.",
       "filter": "סינון כלים",
       "footNote": "הכלים מגיעים משרתי ה-MCP שלכם. כלי הצעות רק מנסחים שינוי עד שתאשרו אותו.",
-      "groupCount": "{{count}} כלים",
       "loadFailed": "לא ניתן היה לטעון את הכלים.",
       "noMatches": "אין כלים שמתאימים לסינון הזה.",
       "proposeTag": "הצעה",
-      "reset": "איפוס"
+      "reset": "איפוס",
+      "groupCount_one": "{{count}} כלים",
+      "groupCount_two": "{{count}} כלים",
+      "groupCount_other": "{{count}} כלים"
     },
     "chat": {
       "placeholder": "דברו עם {{name}}...",
@@ -4128,7 +4132,6 @@
         "update_transaction": "עריכת תנועה"
       },
       "summary": {
-        "categorize": "{{count}} תנועות ← {{category}}",
         "createCategory": "“{{name}}”",
         "createBudget": "{{category}}: {{amount}} ל{{month}}",
         "createPayeeRule": "תואם “{{pattern}}” ← {{category}}",
@@ -4158,12 +4161,21 @@
         "runRoutine": "הרצת \"{{name}}\" עכשיו; הדוח יגיע כהתראה",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "העברה לארכיון של {{count}} נכס(ים): {{names}}",
-        "unarchiveAssets": "שחזור של {{count}} נכס(ים): {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "רכישה של {{amount}} בתאריך {{date}}",
-        "assetBackfillValues": "{{count}} תיעוד(י) שווי",
-        "regenerateGrowth": "יצירה מחדש של היסטוריית צמיחה"
+        "regenerateGrowth": "יצירה מחדש של היסטוריית צמיחה",
+        "categorize_one": "{{count}} תנועות ← {{category}}",
+        "categorize_two": "{{count}} תנועות ← {{category}}",
+        "categorize_other": "{{count}} תנועות ← {{category}}",
+        "archiveAssets_one": "העברה לארכיון של {{count}} נכס(ים): {{names}}",
+        "archiveAssets_two": "העברה לארכיון של {{count}} נכס(ים): {{names}}",
+        "archiveAssets_other": "העברה לארכיון של {{count}} נכס(ים): {{names}}",
+        "unarchiveAssets_one": "שחזור של {{count}} נכס(ים): {{names}}",
+        "unarchiveAssets_two": "שחזור של {{count}} נכס(ים): {{names}}",
+        "unarchiveAssets_other": "שחזור של {{count}} נכס(ים): {{names}}",
+        "assetBackfillValues_one": "{{count}} תיעוד(י) שווי",
+        "assetBackfillValues_two": "{{count}} תיעוד(י) שווי",
+        "assetBackfillValues_other": "{{count}} תיעוד(י) שווי"
       },
       "routineChange": {
         "pause": "השהיה",
@@ -4172,8 +4184,6 @@
         "instructions": "הוראות חדשות: {{instructions}}"
       },
       "stale": "לא עדכנית",
-      "staleTargets": "{{count}} נכסי יעד אינם קיימים עוד; בקשו הצעה חדשה",
-      "staleTargetsPartial": "{{updated}} נכסים עודכנו, אך {{missing}} נכסי יעד אינם קיימים עוד; בקשו הצעה חדשה",
       "yes": "כן",
       "no": "לא",
       "favorite": "מועדף",
@@ -4271,7 +4281,15 @@
       "undoPersistFailed": "השינוי הוחזר, אבל לא ניתן היה לשמור את ההחלטה.",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} נכסי יעד אינם קיימים עוד; בקשו הצעה חדשה",
+      "staleTargets_two": "{{count}} נכסי יעד אינם קיימים עוד; בקשו הצעה חדשה",
+      "staleTargets_other": "{{count}} נכסי יעד אינם קיימים עוד; בקשו הצעה חדשה",
+      "conflictApplied": "השינוי הוחל, אך כבר נרשמה החלטה אחרת להצעה זו.",
+      "conflictUndone": "השינוי בוטל, אך כבר נרשמה החלטה אחרת להצעה זו.",
+      "staleTargetsPartial_one": "{{updated}} נכסים עודכנו, אך {{missing}} נכסי יעד אינם קיימים עוד; בקשו הצעה חדשה",
+      "staleTargetsPartial_other": "{{updated}} נכסים עודכנו, אך {{missing}} נכסי יעד אינם קיימים עוד; בקשו הצעה חדשה",
+      "staleTargetsPartial_two": "{{updated}} נכסים עודכנו, אך {{missing}} נכסי יעד אינם קיימים עוד; בקשו הצעה חדשה"
     },
     "conversation": {
       "rename": "שינוי שם",
@@ -4351,7 +4369,9 @@
         "documents": "מסמכים",
         "voice": "קול",
         "inUse": "בשימוש במרחב העבודה הזה",
-        "agentsUsing": "סוכנים שמשתמשים בספק הזה: {{count}}"
+        "agentsUsing_one": "סוכנים שמשתמשים בספק הזה: {{count}}",
+        "agentsUsing_two": "סוכנים שמשתמשים בספק הזה: {{count}}",
+        "agentsUsing_other": "סוכנים שמשתמשים בספק הזה: {{count}}"
       }
     },
     "voice": {
@@ -4413,17 +4433,25 @@
       "preview": "תצוגה מקדימה של {{name}}"
     },
     "working": {
-      "title": "עובד עכשיו ({{count}})",
-      "buttonBusy": "עובד: {{count}}",
       "writing": "כותב את התשובה",
       "thinking": "חושב",
       "tool": "משתמש ב-{{tool}}",
       "untitled": "ללא כותרת",
-      "hint": "ממשיך גם כשהצ'אט סגור. לחצו כדי לפתוח."
+      "hint": "ממשיך גם כשהצ'אט סגור. לחצו כדי לפתוח.",
+      "title_one": "עובד עכשיו ({{count}})",
+      "title_two": "עובד עכשיו ({{count}})",
+      "title_other": "עובד עכשיו ({{count}})",
+      "buttonBusy_one": "עובד: {{count}}",
+      "buttonBusy_two": "עובד: {{count}}",
+      "buttonBusy_other": "עובד: {{count}}"
     },
     "unread": {
-      "title": "תשובות חדשות ({{count}})",
-      "count": "תשובות שלא נקראו: {{count}}"
+      "title_one": "תשובות חדשות ({{count}})",
+      "title_two": "תשובות חדשות ({{count}})",
+      "title_other": "תשובות חדשות ({{count}})",
+      "count_one": "תשובות שלא נקראו: {{count}}",
+      "count_two": "תשובות שלא נקראו: {{count}}",
+      "count_other": "תשובות שלא נקראו: {{count}}"
     },
     "mcpServers": {
       "title": "שרתי MCP",
@@ -4453,8 +4481,10 @@
       "status": {
         "off": "כבוי",
         "needsSetup": "דורש הגדרה",
-        "tools": "כלים: {{count}}",
-        "unchecked": "טרם נבדק"
+        "unchecked": "טרם נבדק",
+        "tools_one": "כלים: {{count}}",
+        "tools_two": "כלים: {{count}}",
+        "tools_other": "כלים: {{count}}"
       },
       "editTitle": "עריכת שרת MCP",
       "addTitle": "הוספת שרת MCP",
@@ -4463,7 +4493,9 @@
         "label": "שם",
         "url": "כתובת",
         "header": "כותרת",
-        "headerValue": "ערך הכותרת"
+        "headerValue": "ערך הכותרת",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "השאירו ריק כדי לשמור את הכתובת הנוכחית.",
       "kept": "מולא, נשמר כפי שהוא",
@@ -4512,12 +4544,14 @@
         "failed": "נכשלה"
       },
       "schedule": {
-        "hourly": "כל {{count}} שעות",
         "daily": "כל יום ב-{{time}}",
         "weekly": "כל שבוע ({{days}}) ב-{{time}}",
         "monthly": "כל חודש ב-{{day}} ב-{{time}}",
         "once": "פעם אחת, {{when}}",
-        "weekdays": "כל יום עבודה ב-{{time}}"
+        "weekdays": "כל יום עבודה ב-{{time}}",
+        "hourly_one": "כל {{count}} שעות",
+        "hourly_two": "כל {{count}} שעות",
+        "hourly_other": "כל {{count}} שעות"
       },
       "frequency": {
         "hourly": "כל כמה שעות",
@@ -4617,7 +4651,9 @@
       "scopePerson": "עליך",
       "sourceAgent": "למד",
       "sourcePerson": "נוסף על ידך",
-      "usageEntries": "{{used}} מתוך {{max}} פריטים"
+      "usageEntries_one": "{{used}} מתוך {{max}} פריטים",
+      "usageEntries_two": "{{used}} מתוך {{max}} פריטים",
+      "usageEntries_other": "{{used}} מתוך {{max}} פריטים"
     },
     "navigate": {
       "open": "פתיחה",
@@ -4715,7 +4751,9 @@
           "unreachable": "לא ניתן להגיע"
         },
         "subtitle": "כלים מעבר לכלים של Securo, מובנים או שנוספו למרחב העבודה הזה.",
-        "tools": "{{count}} כלים"
+        "tools_one": "{{count}} כלים",
+        "tools_two": "{{count}} כלים",
+        "tools_other": "{{count}} כלים"
       },
       "modelProviders": "ספקי מודלים",
       "modelProvidersHint": "מהיכן מגיעות התשובות. הוסיפו כל שירות פעם אחת, ואז בחרו מודל לכל סוכן.",
@@ -4762,7 +4800,6 @@
       "deleteAgent": "מחיקת הסוכן",
       "editAgent": "עריכת הסוכן",
       "emptyLine": "אין עדיין סוכנים. התחילו מתבנית למעלה או צרו סוכן מאפס.",
-      "filesCount": "{{count}} קבצים",
       "listTitle": "סוכנים",
       "loadFailed": "לא ניתן היה לטעון את הסוכנים שלכם.",
       "moreActions": "פעולות נוספות עבור {{name}}",
@@ -4775,8 +4812,13 @@
       "settings": "הגדרות",
       "settingsAria": "הגדרות עבור {{name}}",
       "subtitle": "לכל סוכן יש הנחיות, ידע, כלים ומודל משלו.",
-      "threadsCount": "{{count}} שיחות",
-      "title": "הסוכנים שלכם"
+      "title": "הסוכנים שלכם",
+      "filesCount_one": "{{count}} קבצים",
+      "filesCount_two": "{{count}} קבצים",
+      "filesCount_other": "{{count}} קבצים",
+      "threadsCount_one": "{{count}} שיחות",
+      "threadsCount_two": "{{count}} שיחות",
+      "threadsCount_other": "{{count}} שיחות"
     },
     "studio": {
       "advanced": "מתקדם",
@@ -4784,7 +4826,6 @@
       "availability": "זמינות",
       "backToAgents": "חזרה לסוכנים",
       "changesNote": "השינויים חלים על שיחות חדשות בלבד. שיחות פתוחות שומרות על ההקשר שלהן.",
-      "charCount": "{{count}} / {{max}}",
       "color": "צבע",
       "colors": {
         "amber": "ענבר",
@@ -4833,7 +4874,10 @@
       "temperatureInvalid": "הטמפרטורה חייבת להיות מספר בין 0 ל-2.",
       "toolsSubtitle": "בחרו אילו כלים הסוכן הזה רשאי לקרוא. הצעות תמיד ממתינות לאישורכם.",
       "toolsTitle": "כלים",
-      "usageOf": "{{current}} מתוך {{maximum}}"
+      "usageOf": "{{current}} מתוך {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_two": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4862,9 +4906,7 @@
         "defaultTag": "ברירת מחדל",
         "dismissed": "נדחה",
         "dismissedNote": "לא בוצעו שינויים.",
-        "enabledTools": "{{count}} פעילים",
         "file": "קובץ אחד",
-        "files": "{{count}} קבצים",
         "knowledge": "ידע",
         "label": "הקשר השיחה",
         "lastAnswer": "התשובה האחרונה",
@@ -4876,13 +4918,11 @@
         "none": "אין",
         "notSetUp": "לא הוגדר:",
         "note": "הערה אחת",
-        "notes": "{{count}} הערות",
         "pageContext": "הקשר העמוד",
         "proposal": "הצעה",
         "proposalTitle": "הצעת {{kind}}",
         "resets": "מתאפס ב-{{date}}",
         "routine": "שגרה אחת",
-        "routines": "{{count}} שגרות",
         "routinesLabel": "שגרות",
         "runsInBackground": "רץ ברקע",
         "setUp": "הגדרה",
@@ -4898,12 +4938,26 @@
         "today": "היום",
         "tools": "כלים",
         "usage": "שימוש",
-        "usageCount": "{{current}} מתוך {{maximum}} הודעות",
         "waitingForYou": "ממתין לך",
         "waitingNote": "החלטה אחת ממתינה בשיחה.",
         "work": "עבודה",
         "yes": "כן",
-        "yesterday": "אתמול"
+        "yesterday": "אתמול",
+        "enabledTools_one": "{{count}} פעילים",
+        "enabledTools_two": "{{count}} פעילים",
+        "enabledTools_other": "{{count}} פעילים",
+        "files_one": "{{count}} קבצים",
+        "files_two": "{{count}} קבצים",
+        "files_other": "{{count}} קבצים",
+        "notes_one": "{{count}} הערות",
+        "notes_two": "{{count}} הערות",
+        "notes_other": "{{count}} הערות",
+        "routines_one": "{{count}} שגרות",
+        "routines_two": "{{count}} שגרות",
+        "routines_other": "{{count}} שגרות",
+        "usageCount_one": "{{current}} מתוך {{maximum}} הודעות",
+        "usageCount_two": "{{current}} מתוך {{maximum}} הודעות",
+        "usageCount_other": "{{current}} מתוך {{maximum}} הודעות"
       },
       "draft": {
         "chooseAgent": "בחירת סוכן: {{name}}",
@@ -4977,14 +5031,21 @@
         "dismissed": "נדחה",
         "stopped": "נעצר",
         "waiting": "ממתין לך",
-        "working": "עובד · {{time}}"
+        "working": "עובד · {{time}}",
+        "undone": "בוטל"
       },
       "time": {
         "day": "יום",
-        "days": "{{count}} ימים",
-        "hours": "{{count}} ש׳",
-        "minutes": "{{count}} דק׳",
-        "now": "עכשיו"
+        "now": "עכשיו",
+        "days_one": "{{count}} ימים",
+        "days_two": "{{count}} ימים",
+        "days_other": "{{count}} ימים",
+        "hours_one": "{{count}} ש׳",
+        "hours_two": "{{count}} ש׳",
+        "hours_other": "{{count}} ש׳",
+        "minutes_one": "{{count}} דק׳",
+        "minutes_two": "{{count}} דק׳",
+        "minutes_other": "{{count}} דק׳"
       },
       "timeline": {
         "copied": "התשובה הועתקה",
@@ -5000,14 +5061,18 @@
           "remember": "שומר הערת זיכרון…",
           "showPage": "פותח עמוד…",
           "step": "שלב אחד",
-          "steps": "{{count}} שלבים",
           "stop": "עצירה",
           "stopAria": "עצירת העבודה הזו",
           "stoppedAfter": "נעצר אחרי {{time}}",
           "thinking": "חושב",
           "worked": "עבד",
           "workedFor": "עבד במשך {{time}}",
-          "workingFor": "עובד במשך {{time}}"
+          "workingFor": "עובד במשך {{time}}",
+          "stepStatus": "עובד על: {{step}}",
+          "steps_one": "{{count}} שלבים",
+          "steps_two": "{{count}} שלבים",
+          "steps_other": "{{count}} שלבים",
+          "working": "עובד"
         },
         "tokens": {
           "compactBoth": "{{input}} נכנס · {{output}} יוצא",
@@ -5023,7 +5088,8 @@
         },
         "feedbackFailed": "לא ניתן היה לשמור את הדירוג. נסו שוב.",
         "regenerate": "יצירת תשובה חדשה",
-        "followUps": "הצעות לשאלות המשך"
+        "followUps": "הצעות לשאלות המשך",
+        "regenerateAttachments": "לשאלה זו היו קבצים מצורפים שאינם נשמרים. שאל שוב עם הקבצים המצורפים כדי ליצור את התשובה מחדש."
       }
     },
     "off": {

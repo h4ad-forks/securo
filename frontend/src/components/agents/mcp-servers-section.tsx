@@ -194,9 +194,7 @@ export function McpServersSection() {
                               <span aria-hidden="true" className="text-muted-foreground/60">·</span>
                             )}
                             <span className="tabular-nums">
-                              {s.tool_count === 1
-                                ? t('agents.providers.mcp.oneTool', '1 tool')
-                                : t('agents.providers.mcp.tools', '{{count}} tools', { count: s.tool_count })}
+                              {t('agents.providers.mcp.tools', '{{count}} tools', { count: s.tool_count })}
                             </span>
                           </>
                         )}
@@ -336,7 +334,10 @@ function ToolList({ tools }: { tools: { name: string; description: string }[] })
     <ul className="mt-2 flex flex-wrap gap-1.5" data-testid="mcp-server-tools">
       {tools.map((tool) => (
         <Hint key={tool.name} label={tool.description}>
-          <li className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+          <li
+            tabIndex={0}
+            className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <Wrench aria-hidden="true" className="size-3" /> {tool.name}
           </li>
         </Hint>
@@ -446,7 +447,7 @@ function ManualServerDialog({
                 id="mcp-header"
                 value={headerName}
                 onChange={(e) => setHeaderName(e.target.value)}
-                placeholder="Authorization"
+                placeholder={t('agents.mcpServers.fields.headerPlaceholder', 'Authorization')}
                 dir="ltr"
               />
             </div>
@@ -458,7 +459,7 @@ function ManualServerDialog({
                 autoComplete="off"
                 value={headerValue}
                 onChange={(e) => setHeaderValue(e.target.value)}
-                placeholder={server?.has_secret ? t('agents.mcpServers.kept', 'Filled in, kept as is') : 'Bearer …'}
+                placeholder={server?.has_secret ? t('agents.mcpServers.kept', 'Filled in, kept as is') : t('agents.mcpServers.fields.headerValuePlaceholder', 'Bearer …')}
                 disabled={!headerName.trim()}
                 dir="ltr"
               />

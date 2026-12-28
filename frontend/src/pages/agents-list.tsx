@@ -158,14 +158,10 @@ export default function AgentsListPage() {
   }
 
   const threadsLabel = (count: number) =>
-    count === 1
-      ? t('agents.directory.oneThread', '1 thread')
-      : t('agents.directory.threadsCount', '{{count}} threads', { count })
+    t('agents.directory.threadsCount', '{{count}} threads', { count })
 
   const filesLabel = (count: number) =>
-    count === 1
-      ? t('agents.directory.oneFile', '1 file')
-      : t('agents.directory.filesCount', '{{count}} files', { count })
+    t('agents.directory.filesCount', '{{count}} files', { count })
 
   const statusFor = (agent: Agent): { tone: 'ok' | 'neutral'; label: string } => {
     const latest = latestByAgent.get(agent.id)

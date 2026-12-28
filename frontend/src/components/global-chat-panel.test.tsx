@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Agent, AgentConversation, AgentMessage } from '@/lib/api'
@@ -31,6 +31,7 @@ const api = vi.hoisted(() => ({
   proposalsPending: vi.fn(),
   proposalsMarkApplied: vi.fn(),
   proposalsDismiss: vi.fn(),
+  knowledgeList: vi.fn(),
 }))
 
 const flags = vi.hoisted(() => ({ managedInstance: false }))
@@ -64,6 +65,7 @@ vi.mock('@/lib/api', () => ({
       markApplied: api.proposalsMarkApplied,
       dismiss: api.proposalsDismiss,
     },
+    knowledge: { list: api.knowledgeList },
   },
   quotas: { mine: api.quotaMine },
 }))
@@ -213,6 +215,7 @@ beforeEach(() => {
   api.proposalsPending.mockResolvedValue([])
   api.proposalsMarkApplied.mockResolvedValue({})
   api.proposalsDismiss.mockResolvedValue({})
+  api.knowledgeList.mockResolvedValue({ items: [], total: 0 })
 })
 
 afterEach(() => {
@@ -839,6 +842,14 @@ describe('Ask panel (GlobalChatPanel)', () => {
     expect(api.proposalsDismiss).not.toHaveBeenCalled()
   })
 
+  it('hides the voice button from a viewer even when voice input is enabled', async () => {
+    workspaceState.canWrite = false
+    api.voiceStatus.mockResolvedValue({ enabled: true, connection_name: 'OpenAI', model: 'whisper-1' })
+    renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+    await screen.findByRole('textbox', { name: messageLabel })
+    expect(screen.queryByRole('button', { name: t('agents.voice.start') })).not.toBeInTheDocument()
+  })
+
   it('lets a viewer stop a run and keeps history, new and expand available', async () => {
     workspaceState.canWrite = false
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ agentId: financeAgent.id }))
@@ -860,6 +871,78 @@ describe('Ask panel (GlobalChatPanel)', () => {
     await waitFor(() => expect(stop).toBeEnabled())
     await user.click(stop)
     expect(api.cancelRun).toHaveBeenCalledWith('run-viewer')
+  })
+
+  it('keeps a conversation with an archived agent on that agent and sends with it', async () => {
+    const archived = {
+      ...financeAgent,
+      id: 'agent-archived',
+      name: 'Old assistant',
+      is_archived: true,
+      is_default: false,
+    }
+    api.list.mockImplementation((includeArchived?: boolean) =>
+      Promise.resolve(includeArchived ? [financeAgent, archived] : [financeAgent]),
+    )
+    api.conversations.mockResolvedValue([
+      {
+        id: 'conv-old',
+        agent_id: archived.id,
+        channel: 'web',
+        title: 'Old thread',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+    ])
+    api.messages.mockResolvedValue([])
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ agentId: archived.id, conversationByAgent: { [archived.id]: 'conv-old' } }),
+    )
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+
+    expect(api.list).toHaveBeenCalledWith(true)
+    const input = await screen.findByRole('textbox', { name: 'Message Old assistant' })
+    await user.type(input, 'Follow up{Enter}')
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalled())
+    expect(api.streamChat).toHaveBeenCalledWith(
+      expect.objectContaining({ agentId: archived.id, conversationId: 'conv-old' }),
+    )
+  })
+
+  it('shows the managed assistant knowledge view from the Ask panel header', async () => {
+    flags.managedInstance = true
+    const managed = { ...financeAgent, id: 'agent-managed', name: 'Assistant', is_managed: true, is_default: false }
+    api.getDefault.mockResolvedValue(managed)
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Knowledge base' }))
+    expect(await screen.findByTestId('ask-knowledge')).toBeInTheDocument()
+    expect(api.knowledgeList).toHaveBeenCalledWith(managed.id)
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('forces the thread to the bottom when sending after the person scrolled up', async () => {
+    let finish: (() => void) | null = null
+    api.streamChat.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve }))
+    renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+    const input = await screen.findByRole('textbox', { name: messageLabel })
+    const scroller = document.querySelector<HTMLElement>('.assistant-scroll')!
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1200 })
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 300 })
+    scroller.scrollTop = 0
+    fireEvent.scroll(scroller)
+
+    fireEvent.change(input, { target: { value: 'Summarize my month' } })
+    const send = screen.getByRole('button', { name: sendLabel })
+    fireEvent.click(send)
+    fireEvent.click(send)
+
+    await waitFor(() => expect(scroller.scrollTop).toBe(1200))
+    expect(api.streamChat).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      finish?.()
+    })
   })
 
   it('closes from the close button and skips the slide animation when instant', async () => {

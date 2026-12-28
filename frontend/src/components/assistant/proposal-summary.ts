@@ -77,7 +77,7 @@ export function proposalSummaryLine(data: ProposalData, locale: string): string 
 }
 
 export type SettledProposalResolution = ConversationProposalResolution & {
-  status: 'applied' | 'dismissed'
+  status: 'applied' | 'dismissed' | 'undone'
 }
 
 export type LatestProposalState =
@@ -85,6 +85,7 @@ export type LatestProposalState =
   | { state: 'pending'; candidate: ProposalCandidate }
   | { state: 'applied'; candidate: ProposalCandidate; resolution: SettledProposalResolution }
   | { state: 'dismissed'; candidate: ProposalCandidate; resolution: SettledProposalResolution }
+  | { state: 'undone'; candidate: ProposalCandidate; resolution: SettledProposalResolution }
 
 /**
  * What the thread's latest proposal is waiting on. A resolution list is
@@ -110,6 +111,9 @@ export function latestProposalState(
     }
     if (resolution?.status === 'dismissed') {
       return { state: 'dismissed', candidate: latest, resolution: resolution as SettledProposalResolution }
+    }
+    if (resolution?.status === 'undone') {
+      return { state: 'undone', candidate: latest, resolution: resolution as SettledProposalResolution }
     }
     return { state: 'none' }
   }

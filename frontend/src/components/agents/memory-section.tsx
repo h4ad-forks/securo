@@ -286,7 +286,6 @@ export function MemorySection({ agentId, canEditAgent }: { agentId: string; canE
     onError: (err) => toast.error(errorText(err, t('agents.memory.saveFailed', "Couldn't save that"))),
   })
 
-  const totalUsed = data ? data.mine_used + data.general_used : 0
   const hasAny = !!data && (data.mine.length > 0 || data.general.length > 0)
 
   return (
@@ -304,13 +303,26 @@ export function MemorySection({ agentId, canEditAgent }: { agentId: string; canE
         {data && (
           <div className="flex shrink-0 flex-wrap items-center gap-3">
             <span
-              className="whitespace-nowrap text-[11.5px] tabular-nums text-muted-foreground"
+              className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] tabular-nums text-muted-foreground"
               data-testid="memory-usage"
             >
-              {t('agents.memory.usageEntries', '{{used}} of {{max}} entries', {
-                used: totalUsed,
-                max: data.max_entries,
-              })}
+              <span data-testid="memory-usage-mine">
+                {t('agents.memory.person.title', 'About you')}:{' '}
+                {t('agents.memory.usageEntries', '{{used}} of {{max}} entries', {
+                  used: data.mine_used,
+                  max: data.max_entries,
+                  count: data.max_entries,
+                })}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span data-testid="memory-usage-general">
+                {t('agents.memory.general.title', 'What it knows')}:{' '}
+                {t('agents.memory.usageEntries', '{{used}} of {{max}} entries', {
+                  used: data.general_used,
+                  max: data.max_entries,
+                  count: data.max_entries,
+                })}
+              </span>
             </span>
             <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
               <span id={`memory-toggle-${agentId}`} className="sr-only">

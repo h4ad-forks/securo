@@ -3925,7 +3925,6 @@
       "unpinTitle": "取消置頂",
       "ready": "就緒",
       "failed": "失敗",
-      "chunks": "{{count}} 個片段",
       "addedOn": "新增於 {{date}}",
       "emptyQuiet": "還沒有知識庫檔案。上傳 PDF、Markdown 或文字檔案，為這個智能體提供參考資料。",
       "pin": "置頂（始終包含在上下文中）",
@@ -3941,7 +3940,9 @@
       "statusProcessing": "處理中",
       "statusReady": "就緒",
       "unpin": "取消置頂",
-      "unpinAria": "取消置頂 {{title}}"
+      "unpinAria": "取消置頂 {{title}}",
+      "chunks_one": "{{count}} 個片段",
+      "chunks_other": "{{count}} 個片段"
     },
     "tools": {
       "title": "工具",
@@ -3961,11 +3962,12 @@
       "emptyQuiet": "未發現工具。連接 MCP 伺服器，讓這個智能體使用更多 Securo 功能。",
       "filter": "篩選工具",
       "footNote": "工具來自你的 MCP 伺服器。提議工具只會起草更改，直到你批准。",
-      "groupCount": "{{count}} 個工具",
       "loadFailed": "無法載入工具。",
       "noMatches": "沒有符合此篩選條件的工具。",
       "proposeTag": "提議",
-      "reset": "重設"
+      "reset": "重設",
+      "groupCount_one": "{{count}} 個工具",
+      "groupCount_other": "{{count}} 個工具"
     },
     "chat": {
       "placeholder": "與 {{name}} 對話…",
@@ -4039,7 +4041,6 @@
         "update_transaction": "編輯交易"
       },
       "summary": {
-        "categorize": "{{count}} 筆交易 → {{category}}",
         "createCategory": "“{{name}}”",
         "createBudget": "{{category}}：{{month}} 預算 {{amount}}",
         "createPayeeRule": "匹配“{{pattern}}” → {{category}}",
@@ -4069,12 +4070,17 @@
         "runRoutine": "立即運行“{{name}}”；報告將以通知形式送達",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "歸檔 {{count}} 項資產：{{names}}",
-        "unarchiveAssets": "還原 {{count}} 項資產：{{names}}",
         "assetPurchaseBackfill": "{{name}}：{{details}}",
         "assetBackfillPurchase": "於 {{date}} 買入 {{amount}}",
-        "assetBackfillValues": "{{count}} 條估值快照",
-        "regenerateGrowth": "重新生成增長歷史"
+        "regenerateGrowth": "重新生成增長歷史",
+        "categorize_one": "{{count}} 筆交易 → {{category}}",
+        "categorize_other": "{{count}} 筆交易 → {{category}}",
+        "archiveAssets_one": "歸檔 {{count}} 項資產：{{names}}",
+        "archiveAssets_other": "歸檔 {{count}} 項資產：{{names}}",
+        "unarchiveAssets_one": "還原 {{count}} 項資產：{{names}}",
+        "unarchiveAssets_other": "還原 {{count}} 項資產：{{names}}",
+        "assetBackfillValues_one": "{{count}} 條估值快照",
+        "assetBackfillValues_other": "{{count}} 條估值快照"
       },
       "routineChange": {
         "pause": "暫停",
@@ -4083,8 +4089,6 @@
         "instructions": "新的說明：{{instructions}}"
       },
       "stale": "已過期",
-      "staleTargets": "{{count}} 項目標資產已不存在，請請求新的提議",
-      "staleTargetsPartial": "已更新 {{updated}} 項資產，但 {{missing}} 項目標資產已不存在，請請求新的提議",
       "yes": "是",
       "no": "否",
       "favorite": "收藏",
@@ -4182,7 +4186,13 @@
       "undoPersistFailed": "已還原，但無法儲存該決定。",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} 項目標資產已不存在，請請求新的提議",
+      "staleTargets_other": "{{count}} 項目標資產已不存在，請請求新的提議",
+      "conflictApplied": "變更已套用，但此建議已有另一項決定。",
+      "conflictUndone": "變更已復原，但此建議已有另一項決定。",
+      "staleTargetsPartial_one": "已更新 {{updated}} 項資產，但 {{missing}} 項目標資產已不存在，請請求新的提議",
+      "staleTargetsPartial_other": "已更新 {{updated}} 項資產，但 {{missing}} 項目標資產已不存在，請請求新的提議"
     },
     "conversation": {
       "rename": "重命名",
@@ -4262,7 +4272,8 @@
         "documents": "文件",
         "voice": "語音",
         "inUse": "在此工作區使用中",
-        "agentsUsing": "使用此提供方的智能體：{{count}}"
+        "agentsUsing_one": "使用此提供方的智能體：{{count}}",
+        "agentsUsing_other": "使用此提供方的智能體：{{count}}"
       }
     },
     "voice": {
@@ -4324,17 +4335,21 @@
       "preview": "預覽 {{name}}"
     },
     "working": {
-      "title": "正在工作 ({{count}})",
-      "buttonBusy": "工作中：{{count}}",
       "writing": "正在撰寫回答",
       "thinking": "正在思考",
       "tool": "正在使用 {{tool}}",
       "untitled": "無標題",
-      "hint": "關閉聊天也會繼續。點擊打開。"
+      "hint": "關閉聊天也會繼續。點擊打開。",
+      "title_one": "正在工作 ({{count}})",
+      "title_other": "正在工作 ({{count}})",
+      "buttonBusy_one": "工作中：{{count}}",
+      "buttonBusy_other": "工作中：{{count}}"
     },
     "unread": {
-      "title": "新回答 ({{count}})",
-      "count": "未讀回答：{{count}}"
+      "title_one": "新回答 ({{count}})",
+      "title_other": "新回答 ({{count}})",
+      "count_one": "未讀回答：{{count}}",
+      "count_other": "未讀回答：{{count}}"
     },
     "mcpServers": {
       "title": "MCP 伺服器",
@@ -4364,8 +4379,9 @@
       "status": {
         "off": "已關閉",
         "needsSetup": "需要設定",
-        "tools": "工具：{{count}}",
-        "unchecked": "尚未檢查"
+        "unchecked": "尚未檢查",
+        "tools_one": "工具：{{count}}",
+        "tools_other": "工具：{{count}}"
       },
       "editTitle": "編輯 MCP 伺服器",
       "addTitle": "新增 MCP 伺服器",
@@ -4374,7 +4390,9 @@
         "label": "名稱",
         "url": "地址",
         "header": "請求頭",
-        "headerValue": "請求頭的值"
+        "headerValue": "請求頭的值",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "留空以保留目前地址。",
       "kept": "已填寫，保持不變",
@@ -4423,12 +4441,13 @@
         "failed": "失敗"
       },
       "schedule": {
-        "hourly": "每 {{count}} 小時",
         "daily": "每天 {{time}}",
         "weekly": "每周（{{days}}）{{time}}",
         "monthly": "每月 {{day}} 日 {{time}}",
         "once": "一次，{{when}}",
-        "weekdays": "每個工作日 {{time}}"
+        "weekdays": "每個工作日 {{time}}",
+        "hourly_one": "每 {{count}} 小時",
+        "hourly_other": "每 {{count}} 小時"
       },
       "frequency": {
         "hourly": "每隔幾小時",
@@ -4528,7 +4547,8 @@
       "scopePerson": "關於你",
       "sourceAgent": "已學習",
       "sourcePerson": "由你新增",
-      "usageEntries": "已用 {{used}} / {{max}} 條"
+      "usageEntries_one": "已用 {{used}} / {{max}} 條",
+      "usageEntries_other": "已用 {{used}} / {{max}} 條"
     },
     "navigate": {
       "open": "打開",
@@ -4626,7 +4646,8 @@
           "unreachable": "無法訪問"
         },
         "subtitle": "除 Securo 自帶工具外，內置或新增到此工作區的工具。",
-        "tools": "{{count}} 個工具"
+        "tools_one": "{{count}} 個工具",
+        "tools_other": "{{count}} 個工具"
       },
       "modelProviders": "模型提供方",
       "modelProvidersHint": "回答的來源。每個服務只需新增一次，再為每個智能體選擇模型。",
@@ -4673,7 +4694,6 @@
       "deleteAgent": "刪除智能體",
       "editAgent": "編輯智能體",
       "emptyLine": "還沒有智能體。可從上方模板開始，或從頭建立。",
-      "filesCount": "{{count}} 個檔案",
       "listTitle": "智能體",
       "loadFailed": "無法載入你的智能體。",
       "moreActions": "{{name}} 的更多操作",
@@ -4686,8 +4706,11 @@
       "settings": "設定",
       "settingsAria": "{{name}} 的設定",
       "subtitle": "每個智能體都有自己的說明、知識、工具和模型。",
-      "threadsCount": "{{count}} 個對話",
-      "title": "你的智能體"
+      "title": "你的智能體",
+      "filesCount_one": "{{count}} 個檔案",
+      "filesCount_other": "{{count}} 個檔案",
+      "threadsCount_one": "{{count}} 個對話",
+      "threadsCount_other": "{{count}} 個對話"
     },
     "studio": {
       "advanced": "高級",
@@ -4695,7 +4718,6 @@
       "availability": "可用性",
       "backToAgents": "返回智能體",
       "changesNote": "更改僅應用於新對話。已打開的對話會保留其上下文。",
-      "charCount": "{{count}} / {{max}}",
       "color": "顏色",
       "colors": {
         "amber": "琥珀色",
@@ -4744,7 +4766,9 @@
       "temperatureInvalid": "溫度系數必須是 0 到 2 之間的數字。",
       "toolsSubtitle": "選擇此智能體可調用的工具。提議始終會等待你的批准。",
       "toolsTitle": "工具",
-      "usageOf": "{{current}} / {{maximum}}"
+      "usageOf": "{{current}} / {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4773,9 +4797,7 @@
         "defaultTag": "預設",
         "dismissed": "已忽略",
         "dismissedNote": "未做任何更改。",
-        "enabledTools": "已啓用 {{count}} 個",
         "file": "1 個檔案",
-        "files": "{{count}} 個檔案",
         "knowledge": "知識",
         "label": "對話上下文",
         "lastAnswer": "最近回答",
@@ -4787,13 +4809,11 @@
         "none": "無",
         "notSetUp": "尚未設定：",
         "note": "1 條備注",
-        "notes": "{{count}} 條備注",
         "pageContext": "頁面上下文",
         "proposal": "提議",
         "proposalTitle": "{{kind}}提議",
         "resets": "{{date}} 重設",
         "routine": "1 個例行任務",
-        "routines": "{{count}} 個例行任務",
         "routinesLabel": "例行任務",
         "runsInBackground": "在後台運行",
         "setUp": "設定",
@@ -4809,12 +4829,21 @@
         "today": "今天",
         "tools": "工具",
         "usage": "使用情況",
-        "usageCount": "已用 {{current}} / {{maximum}} 條訊息",
         "waitingForYou": "等待你處理",
         "waitingNote": "對話中有一項決定等待你處理。",
         "work": "工作",
         "yes": "是",
-        "yesterday": "昨天"
+        "yesterday": "昨天",
+        "enabledTools_one": "已啓用 {{count}} 個",
+        "enabledTools_other": "已啓用 {{count}} 個",
+        "files_one": "{{count}} 個檔案",
+        "files_other": "{{count}} 個檔案",
+        "notes_one": "{{count}} 條備注",
+        "notes_other": "{{count}} 條備注",
+        "routines_one": "{{count}} 個例行任務",
+        "routines_other": "{{count}} 個例行任務",
+        "usageCount_one": "已用 {{current}} / {{maximum}} 條訊息",
+        "usageCount_other": "已用 {{current}} / {{maximum}} 條訊息"
       },
       "draft": {
         "chooseAgent": "選擇智能體：{{name}}",
@@ -4888,14 +4917,18 @@
         "dismissed": "已忽略",
         "stopped": "已停止",
         "waiting": "等待你處理",
-        "working": "正在工作 · {{time}}"
+        "working": "正在工作 · {{time}}",
+        "undone": "已撤銷"
       },
       "time": {
         "day": "1天",
-        "days": "{{count}}天",
-        "hours": "{{count}}小時",
-        "minutes": "{{count}}分鐘",
-        "now": "剛剛"
+        "now": "剛剛",
+        "days_one": "{{count}}天",
+        "days_other": "{{count}}天",
+        "hours_one": "{{count}}小時",
+        "hours_other": "{{count}}小時",
+        "minutes_one": "{{count}}分鐘",
+        "minutes_other": "{{count}}分鐘"
       },
       "timeline": {
         "copied": "回答已複製",
@@ -4911,14 +4944,17 @@
           "remember": "正在儲存記憶…",
           "showPage": "正在打開頁面…",
           "step": "1 個步驟",
-          "steps": "{{count}} 個步驟",
           "stop": "停止",
           "stopAria": "停止此工作",
           "stoppedAfter": "於 {{time}} 後停止",
           "thinking": "正在思考",
           "worked": "已完成工作",
           "workedFor": "工作了 {{time}}",
-          "workingFor": "已工作 {{time}}"
+          "workingFor": "已工作 {{time}}",
+          "stepStatus": "正在處理：{{step}}",
+          "steps_one": "{{count}} 個步驟",
+          "steps_other": "{{count}} 個步驟",
+          "working": "正在處理"
         },
         "tokens": {
           "compactBoth": "輸入 {{input}} · 輸出 {{output}}",
@@ -4934,7 +4970,8 @@
         },
         "feedbackFailed": "無法儲存你的評價，請重試。",
         "regenerate": "重新生成回答",
-        "followUps": "後續問題建議"
+        "followUps": "後續問題建議",
+        "regenerateAttachments": "此問題包含未儲存的附件。請重新提問並附上檔案，以重新產生回答。"
       }
     },
     "off": {

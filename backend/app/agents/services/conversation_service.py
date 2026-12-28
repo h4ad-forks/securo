@@ -8,7 +8,7 @@ from typing import Any, Optional
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.models.conversation import Conversation, Message
+from app.agents.models.conversation import AgentProposalResolution, Conversation, Message
 
 PAGE_CONTEXT_LABEL_MAX_CHARS = 120
 
@@ -195,6 +195,28 @@ async def prepare_regenerate_turn(
     message = await get_message(session, conversation_id, message_id)
     if message is None:
         return None
+    stale_messages = list((await session.execute(
+        select(Message).where(
+            Message.conversation_id == conversation_id,
+            Message.ordinal > message.ordinal,
+            Message.role.in_(("assistant", "tool")),
+        )
+    )).scalars().all())
+    stale_tool_ids: set[str] = set()
+    for stale in stale_messages:
+        for call in stale.tool_calls or []:
+            if isinstance(call, dict) and isinstance(call.get("id"), str):
+                stale_tool_ids.add(call["id"])
+        result = stale.tool_result if isinstance(stale.tool_result, dict) else None
+        if result and isinstance(result.get("tool_call_id"), str):
+            stale_tool_ids.add(result["tool_call_id"])
+    if stale_tool_ids:
+        await session.execute(
+            delete(AgentProposalResolution).where(
+                AgentProposalResolution.conversation_id == conversation_id,
+                AgentProposalResolution.tool_call_id.in_(stale_tool_ids),
+            )
+        )
     await session.execute(
         delete(Message).where(
             Message.conversation_id == conversation_id,
@@ -202,6 +224,11 @@ async def prepare_regenerate_turn(
             Message.role.in_(("assistant", "tool")),
         )
     )
+    # The new answer will reuse the ordinals after the question, so the old
+    # read mark would sit past it and make the regenerated answer look read.
+    conv = await session.get(Conversation, conversation_id)
+    if conv is not None and conv.last_read_ordinal > message.ordinal:
+        conv.last_read_ordinal = message.ordinal
     message.turn_duration_ms = None
     message.turn_stopped = None
     message.feedback = None

@@ -18,6 +18,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowUpRight,
+  BookOpen,
   Check,
   ChevronDown,
   History,
@@ -52,6 +53,7 @@ import { StatusChip } from '@/components/assistant/status-chip'
 import { AssistantComposer } from '@/components/assistant/composer'
 import { ThreadTimeline } from '@/components/assistant/thread-timeline'
 import { useAssistantChat } from '@/components/assistant/use-assistant-chat'
+import { KnowledgeSection } from '@/components/agents/knowledge-section'
 import {
   agentModelLabel,
   formatRailTime,
@@ -407,6 +409,12 @@ function AskChat({
     if (isAtBottomRef.current) scrollToBottom()
   }, [chat.history, chat.draft, chat.pendingUser, chat.stopped, scrollToBottom])
 
+  useEffect(() => {
+    if (chat.scrollToBottomSignal === 0) return
+    isAtBottomRef.current = true
+    scrollToBottom()
+  }, [chat.scrollToBottomSignal, scrollToBottom])
+
   const handleScroll = () => {
     const element = scrollRef.current
     if (!element) return
@@ -414,20 +422,23 @@ function AskChat({
     isAtBottomRef.current = distance < 80
   }
 
-  // A message typed elsewhere goes out once, after the agent is settled.
+  // A message typed elsewhere goes out once, after the agent is settled and
+  // not while a run is already streaming or being followed.
   const initialSent = useRef(false)
   useEffect(() => {
     if (!initialMessage) {
       initialSent.current = false
       return
     }
-    if (initialSent.current) return
+    if (initialSent.current || chat.streaming || activeStreaming) return
     initialSent.current = true
-    onInitialMessageSent?.()
-    void chat.send(initialMessage)
+    void chat.send(initialMessage).then((sent) => {
+      if (sent) onInitialMessageSent?.()
+      else initialSent.current = false
+    })
     // send closes over this render's state, which is what the first message needs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialMessage])
+  }, [initialMessage, chat.streaming, activeStreaming])
 
   const reportResolved = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ['agent-pending-proposals'] })
@@ -622,7 +633,7 @@ export function AskPanel({
   const { canWrite } = useWorkspace()
   const readOnly = !canWrite
 
-  const [view, setView] = useState<'chat' | 'history'>('chat')
+  const [view, setView] = useState<'chat' | 'history' | 'knowledge'>('chat')
   // Bumped on every new-thread click, agent switch and thread pick so the
   // composer refocuses even when conversationId itself doesn't change.
   const [focusBump, setFocusBump] = useState(0)
@@ -630,7 +641,7 @@ export function AskPanel({
 
   const agentsQuery = useQuery({
     queryKey: ['agents'],
-    queryFn: () => agents.list(false),
+    queryFn: () => agents.list(true),
     enabled: open && !managedInstance,
     staleTime: 1000 * 30,
   })
@@ -657,7 +668,11 @@ export function AskPanel({
     () => (defaultAgent ? [defaultAgent] : EMPTY_AGENTS),
     [defaultAgent],
   )
-  const agentsList = managedInstance ? managedAgents : (nonManagedList ?? EMPTY_AGENTS)
+  const allAgents = managedInstance ? managedAgents : (nonManagedList ?? EMPTY_AGENTS)
+  const agentsList = useMemo(
+    () => allAgents.filter((item) => !item.is_archived),
+    [allAgents],
+  )
   const loadingAgents = managedInstance ? false : agentsQuery.isLoading
   const loading = managedInstance ? open && !defaultChecked : loadingAgents
   const agentsError = managedInstance
@@ -665,22 +680,22 @@ export function AskPanel({
     : agentsQuery.isError
   const noAgent = managedInstance
     ? defaultChecked && !defaultAgent
-    : Boolean(nonManagedList && nonManagedList.length === 0)
+    : Boolean(nonManagedList && allAgents.length === 0)
 
   // Resolve which agent is active: persisted choice, default, first in list.
   const activeAgent = useMemo<Agent | undefined>(() => {
     if (managedInstance) return defaultAgent
-    if (agentsList.length === 0) return undefined
+    if (allAgents.length === 0) return undefined
     if (persisted.agentId) {
-      const hit = agentsList.find((item) => item.id === persisted.agentId)
+      const hit = allAgents.find((item) => item.id === persisted.agentId)
       if (hit) return hit
     }
     if (defaultAgent) {
-      const hit = agentsList.find((item) => item.id === defaultAgent.id)
+      const hit = allAgents.find((item) => item.id === defaultAgent.id)
       if (hit) return hit
     }
-    return agentsList[0]
-  }, [managedInstance, agentsList, persisted.agentId, defaultAgent])
+    return agentsList[0] ?? allAgents[0]
+  }, [managedInstance, allAgents, agentsList, persisted.agentId, defaultAgent])
 
   const conversationId = activeAgent
     ? persisted.conversationByAgent?.[activeAgent.id] ?? null
@@ -688,9 +703,9 @@ export function AskPanel({
 
   const agentsById = useMemo(() => {
     const map: Record<string, Agent> = {}
-    for (const item of agentsList) map[item.id] = item
+    for (const item of allAgents) map[item.id] = item
     return map
-  }, [agentsList])
+  }, [allAgents])
 
   const connectionsQuery = useQuery({
     queryKey: ['agent-connections'],
@@ -764,8 +779,12 @@ export function AskPanel({
     void qc.invalidateQueries({ queryKey: ['agent-conversations'] })
   }
 
+  function openKnowledge() {
+    setView((current) => (current === 'knowledge' ? 'chat' : 'knowledge'))
+  }
+
   function pickConversation(conversation: AgentConversation) {
-    const knownAgent = agentsList.some((item) => item.id === conversation.agent_id)
+    const knownAgent = allAgents.some((item) => item.id === conversation.agent_id)
     const targetAgentId = knownAgent ? conversation.agent_id : activeAgent?.id
     if (!targetAgentId) return
     setPersisted((prev) => {
@@ -979,6 +998,20 @@ export function AskPanel({
                     <Plus className="size-4" aria-hidden="true" />
                   </button>
                 </Hint>
+                {managedInstance ? (
+                  <Hint label={t('agents.knowledge.title', { defaultValue: 'Knowledge base' })}>
+                    <button
+                      type="button"
+                      onClick={openKnowledge}
+                      aria-label={t('agents.knowledge.title', { defaultValue: 'Knowledge base' })}
+                      aria-expanded={view === 'knowledge'}
+                      data-testid="ask-knowledge-button"
+                      className={cn(HEADER_BUTTON, view === 'knowledge' && 'bg-muted text-foreground')}
+                    >
+                      <BookOpen className="size-4" aria-hidden="true" />
+                    </button>
+                  </Hint>
+                ) : null}
                 <Hint label={expandLabel}>
                   <button
                     type="button"
@@ -1070,6 +1103,10 @@ export function AskPanel({
               activeConversationId={conversationId}
               onPick={pickConversation}
             />
+          ) : activeAgent && view === 'knowledge' ? (
+            <div className="flex-1 overflow-y-auto p-4" data-testid="ask-knowledge">
+              <KnowledgeSection agentId={activeAgent.id} />
+            </div>
           ) : activeAgent ? (
             <AskChat
               key={activeAgent.id}

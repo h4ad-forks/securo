@@ -132,6 +132,7 @@ export function WorkLive({
   const { t } = useTranslation()
   const now = useNowSeconds(true)
   const elapsed = Math.max(0, Math.floor((now - startedAtMs) / 1000))
+  const activeStep = steps.find((step) => step.state !== 'done')
   return (
     <div className="flex flex-col gap-2.5 border-b border-border pb-3" data-testid="work-live">
       <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
@@ -139,7 +140,15 @@ export function WorkLive({
           className="size-3.5 shrink-0 animate-spin text-sky-600 motion-reduce:animate-none dark:text-sky-400"
           aria-hidden="true"
         />
-        <span className="assistant-shimmer" role="status" aria-live="polite">
+        <span className="sr-only" role="status" aria-live="polite">
+          {activeStep
+            ? t('agents.workspace.timeline.work.stepStatus', {
+                step: activeStep.label,
+                defaultValue: 'Working on {{step}}',
+              })
+            : t('agents.workspace.timeline.work.working', { defaultValue: 'Working' })}
+        </span>
+        <span className="assistant-shimmer">
           {t('agents.workspace.timeline.work.workingFor', {
             time: formatClock(elapsed),
             defaultValue: 'Working for {{time}}',

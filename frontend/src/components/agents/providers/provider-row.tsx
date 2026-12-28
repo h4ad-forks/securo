@@ -168,7 +168,6 @@ export function ProviderRow({
       <StatusChip tone={status.tone}>{status.label}</StatusChip>
     </span>
   )
-  const detailsHint = [testDetail, lastChecked].filter(Boolean).join(' · ')
 
   const modelText = c.default_model || t('agents.providers.noDefaultModel', 'No default model')
   const readingLabel = readingDocuments
@@ -236,24 +235,32 @@ export function ProviderRow({
             </span>
           </p>
         )}
-        {c.last_test_ok !== false && lastChecked && (
-          <p className="mt-1 text-[11.5px] text-muted-foreground">{lastChecked}</p>
+        {c.last_test_ok !== false && (testDetail || lastChecked) && (
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-muted-foreground">
+            {testDetail && <span>{testDetail}</span>}
+            {testDetail && lastChecked && <span aria-hidden="true">·</span>}
+            {lastChecked && <span>{lastChecked}</span>}
+          </p>
         )}
       </div>
 
       <div className="col-span-2 ms-auto flex flex-wrap items-center justify-end gap-1 sm:col-span-1 sm:ms-0">
-        {detailsHint && c.last_test_ok === true ? <Hint label={detailsHint}>{statusChip}</Hint> : statusChip}
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="h-11 gap-1.5 px-3 text-xs sm:h-8"
-          disabled={testing}
-          onClick={onTest}
-        >
-          {testing && <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />}
-          {testing ? t('agents.providers.testing', 'Testing…') : t('agents.connections.test', 'Test')}
-        </Button>
+        {statusChip}
+        {canWrite && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-11 gap-1.5 px-3 text-xs sm:h-8"
+            disabled={testing}
+            aria-busy={testing || undefined}
+            aria-label={`${t('agents.connections.test', 'Test')}: ${c.name}`}
+            onClick={onTest}
+          >
+            {testing && <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />}
+            {testing ? t('agents.providers.testing', 'Testing…') : t('agents.connections.test', 'Test')}
+          </Button>
+        )}
         {canManage && (
           <Hint label={readingLabel}>
             <Button

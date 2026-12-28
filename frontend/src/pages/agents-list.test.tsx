@@ -79,7 +79,9 @@ describe('agents page templates', () => {
     expect(await screen.findByText('Monthly review')).toBeInTheDocument()
     expect(await screen.findByText('Budget watcher')).toBeInTheDocument()
     expect(await screen.findByText('Recurring auditor')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Use template' })).toHaveLength(AGENT_TEMPLATES.length)
+    const templateButtons = screen.getAllByRole('button', { name: /Use template/ })
+    expect(templateButtons).toHaveLength(AGENT_TEMPLATES.length)
+    expect(templateButtons[0]).toHaveAccessibleName('Use template: Savings advisor')
   })
 
   it('creates the agent in one click using the default connection and the template tools', async () => {
@@ -87,7 +89,7 @@ describe('agents page templates', () => {
     const user = userEvent.setup()
     renderWithProviders(<AgentsListPage />)
     await screen.findByText('Savings advisor')
-    const createButtons = screen.getAllByRole('button', { name: 'Use template' })
+    const createButtons = screen.getAllByRole('button', { name: /Use template/ })
     expect(createButtons).toHaveLength(AGENT_TEMPLATES.length)
     await user.click(createButtons[0])
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1))
@@ -110,7 +112,7 @@ describe('agents page templates', () => {
     const user = userEvent.setup()
     renderWithProviders(<AgentsListPage />)
     await screen.findByText('Savings advisor')
-    await user.click(screen.getAllByRole('button', { name: 'Use template' })[0])
+    await user.click(screen.getAllByRole('button', { name: /Use template/ })[0])
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1))
     // A single request carries the agent and its tools: when it fails there
     // is nothing to follow up with, and no separate tool call is attempted.
@@ -123,7 +125,7 @@ describe('agents page templates', () => {
     const user = userEvent.setup()
     renderWithProviders(<AgentsListPage />)
     await screen.findByText('Savings advisor')
-    await user.click(screen.getAllByRole('button', { name: 'Use template' })[0])
+    await user.click(screen.getAllByRole('button', { name: /Use template/ })[0])
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByDisplayValue('Savings advisor')).toBeInTheDocument()
     // testing-library normalizes the element value but not the expected

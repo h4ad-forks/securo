@@ -484,7 +484,7 @@ def _read_only_tool_allowed(handle: ToolHandle) -> bool:
         return False
     if any(tag in {"propose", "write", "memory"} for tag in handle.tags):
         return False
-    if handle.tags and "read" not in handle.tags:
+    if "read" not in handle.tags:
         return False
     return True
 

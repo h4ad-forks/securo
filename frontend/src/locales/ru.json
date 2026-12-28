@@ -4040,7 +4040,6 @@
       "unpinTitle": "Открепить",
       "ready": "готово",
       "failed": "ошибка",
-      "chunks": "{{count}} фрагментов",
       "addedOn": "Добавлено {{date}}",
       "emptyQuiet": "Файлов знаний пока нет. Загрузите PDF, Markdown или текстовый файл, чтобы у этого агента был справочный материал.",
       "pin": "Закрепить (всегда включать в контекст)",
@@ -4056,7 +4055,11 @@
       "statusProcessing": "Обработка",
       "statusReady": "Готово",
       "unpin": "Открепить",
-      "unpinAria": "Открепить {{title}}"
+      "unpinAria": "Открепить {{title}}",
+      "chunks_one": "{{count}} фрагментов",
+      "chunks_few": "{{count}} фрагментов",
+      "chunks_many": "{{count}} фрагментов",
+      "chunks_other": "{{count}} фрагментов"
     },
     "tools": {
       "title": "Инструменты",
@@ -4076,11 +4079,14 @@
       "emptyQuiet": "Инструменты не найдены. Подключите MCP-сервер, чтобы этот агент мог использовать больше возможностей Securo.",
       "filter": "Фильтр инструментов",
       "footNote": "Инструменты берутся с ваших MCP-серверов. Инструменты предложений лишь готовят изменение, пока вы его не одобрите.",
-      "groupCount": "{{count}} инструментов",
       "loadFailed": "Не удалось загрузить инструменты.",
       "noMatches": "Нет инструментов, подходящих под этот фильтр.",
       "proposeTag": "Предложение",
-      "reset": "Сбросить"
+      "reset": "Сбросить",
+      "groupCount_one": "{{count}} инструментов",
+      "groupCount_few": "{{count}} инструментов",
+      "groupCount_many": "{{count}} инструментов",
+      "groupCount_other": "{{count}} инструментов"
     },
     "chat": {
       "placeholder": "Поговорить с {{name}}...",
@@ -4154,7 +4160,6 @@
         "update_transaction": "Изменить транзакцию"
       },
       "summary": {
-        "categorize": "{{count}} транзакций → {{category}}",
         "createCategory": "«{{name}}»",
         "createBudget": "{{category}}: {{amount}} на {{month}}",
         "createPayeeRule": "совпадает с «{{pattern}}» → {{category}}",
@@ -4184,12 +4189,25 @@
         "runRoutine": "Запустить «{{name}}» сейчас; отчёт придёт уведомлением",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "Архивировать {{count}} актив(ов): {{names}}",
-        "unarchiveAssets": "Восстановить {{count}} актив(ов): {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "покупка {{amount}} от {{date}}",
-        "assetBackfillValues": "{{count}} снимок(ов) стоимости",
-        "regenerateGrowth": "пересчитать историю роста"
+        "regenerateGrowth": "пересчитать историю роста",
+        "categorize_one": "{{count}} транзакций → {{category}}",
+        "categorize_few": "{{count}} транзакций → {{category}}",
+        "categorize_many": "{{count}} транзакций → {{category}}",
+        "categorize_other": "{{count}} транзакций → {{category}}",
+        "archiveAssets_one": "Архивировать {{count}} актив(ов): {{names}}",
+        "archiveAssets_few": "Архивировать {{count}} актив(ов): {{names}}",
+        "archiveAssets_many": "Архивировать {{count}} актив(ов): {{names}}",
+        "archiveAssets_other": "Архивировать {{count}} актив(ов): {{names}}",
+        "unarchiveAssets_one": "Восстановить {{count}} актив(ов): {{names}}",
+        "unarchiveAssets_few": "Восстановить {{count}} актив(ов): {{names}}",
+        "unarchiveAssets_many": "Восстановить {{count}} актив(ов): {{names}}",
+        "unarchiveAssets_other": "Восстановить {{count}} актив(ов): {{names}}",
+        "assetBackfillValues_one": "{{count}} снимок(ов) стоимости",
+        "assetBackfillValues_few": "{{count}} снимок(ов) стоимости",
+        "assetBackfillValues_many": "{{count}} снимок(ов) стоимости",
+        "assetBackfillValues_other": "{{count}} снимок(ов) стоимости"
       },
       "routineChange": {
         "pause": "приостановить",
@@ -4198,8 +4216,6 @@
         "instructions": "новые инструкции: {{instructions}}"
       },
       "stale": "устарело",
-      "staleTargets": "{{count}} целевых активов больше не существуют — запросите новое предложение",
-      "staleTargetsPartial": "Обновлено активов: {{updated}}, но {{missing}} целевых активов больше не существуют — запросите новое предложение",
       "yes": "Да",
       "no": "Нет",
       "favorite": "Избранное",
@@ -4297,7 +4313,17 @@
       "undoPersistFailed": "Изменения отменены, но не удалось сохранить решение.",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} целевых активов больше не существуют — запросите новое предложение",
+      "staleTargets_few": "{{count}} целевых активов больше не существуют — запросите новое предложение",
+      "staleTargets_many": "{{count}} целевых активов больше не существуют — запросите новое предложение",
+      "staleTargets_other": "{{count}} целевых активов больше не существуют — запросите новое предложение",
+      "conflictApplied": "Изменение применено, но для этого предложения уже было записано другое решение.",
+      "conflictUndone": "Изменение отменено, но для этого предложения уже было записано другое решение.",
+      "staleTargetsPartial_one": "Обновлено активов: {{updated}}, но {{missing}} целевых активов больше не существуют — запросите новое предложение",
+      "staleTargetsPartial_other": "Обновлено активов: {{updated}}, но {{missing}} целевых активов больше не существуют — запросите новое предложение",
+      "staleTargetsPartial_few": "Обновлено активов: {{updated}}, но {{missing}} целевых активов больше не существуют — запросите новое предложение",
+      "staleTargetsPartial_many": "Обновлено активов: {{updated}}, но {{missing}} целевых активов больше не существуют — запросите новое предложение"
     },
     "conversation": {
       "rename": "Переименовать",
@@ -4377,7 +4403,10 @@
         "documents": "Документы",
         "voice": "Голос",
         "inUse": "Используется в этом рабочем пространстве",
-        "agentsUsing": "Агентов с этим провайдером: {{count}}"
+        "agentsUsing_one": "Агентов с этим провайдером: {{count}}",
+        "agentsUsing_few": "Агентов с этим провайдером: {{count}}",
+        "agentsUsing_many": "Агентов с этим провайдером: {{count}}",
+        "agentsUsing_other": "Агентов с этим провайдером: {{count}}"
       }
     },
     "voice": {
@@ -4439,17 +4468,29 @@
       "preview": "Просмотр {{name}}"
     },
     "working": {
-      "title": "Работает сейчас ({{count}})",
-      "buttonBusy": "Работает: {{count}}",
       "writing": "Пишет ответ",
       "thinking": "Думает",
       "tool": "Использует {{tool}}",
       "untitled": "Без названия",
-      "hint": "Продолжает при закрытом чате. Нажмите, чтобы открыть."
+      "hint": "Продолжает при закрытом чате. Нажмите, чтобы открыть.",
+      "title_one": "Работает сейчас ({{count}})",
+      "title_few": "Работает сейчас ({{count}})",
+      "title_many": "Работает сейчас ({{count}})",
+      "title_other": "Работает сейчас ({{count}})",
+      "buttonBusy_one": "Работает: {{count}}",
+      "buttonBusy_few": "Работает: {{count}}",
+      "buttonBusy_many": "Работает: {{count}}",
+      "buttonBusy_other": "Работает: {{count}}"
     },
     "unread": {
-      "title": "Новые ответы ({{count}})",
-      "count": "Непрочитанных ответов: {{count}}"
+      "title_one": "Новые ответы ({{count}})",
+      "title_few": "Новые ответы ({{count}})",
+      "title_many": "Новые ответы ({{count}})",
+      "title_other": "Новые ответы ({{count}})",
+      "count_one": "Непрочитанных ответов: {{count}}",
+      "count_few": "Непрочитанных ответов: {{count}}",
+      "count_many": "Непрочитанных ответов: {{count}}",
+      "count_other": "Непрочитанных ответов: {{count}}"
     },
     "mcpServers": {
       "title": "MCP-серверы",
@@ -4479,8 +4520,11 @@
       "status": {
         "off": "Выключен",
         "needsSetup": "Нужна настройка",
-        "tools": "Инструментов: {{count}}",
-        "unchecked": "Ещё не проверен"
+        "unchecked": "Ещё не проверен",
+        "tools_one": "Инструментов: {{count}}",
+        "tools_few": "Инструментов: {{count}}",
+        "tools_many": "Инструментов: {{count}}",
+        "tools_other": "Инструментов: {{count}}"
       },
       "editTitle": "Изменить MCP-сервер",
       "addTitle": "Добавить MCP-сервер",
@@ -4489,7 +4533,9 @@
         "label": "Название",
         "url": "Адрес",
         "header": "Заголовок",
-        "headerValue": "Значение заголовка"
+        "headerValue": "Значение заголовка",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Оставьте пустым, чтобы сохранить текущий адрес.",
       "kept": "Заполнено, без изменений",
@@ -4538,12 +4584,15 @@
         "failed": "Сбой"
       },
       "schedule": {
-        "hourly": "Каждые {{count}} ч",
         "daily": "Каждый день в {{time}}",
         "weekly": "Каждую неделю ({{days}}) в {{time}}",
         "monthly": "Каждый месяц {{day}}-го в {{time}}",
         "once": "Один раз, {{when}}",
-        "weekdays": "Каждый будний день в {{time}}"
+        "weekdays": "Каждый будний день в {{time}}",
+        "hourly_one": "Каждые {{count}} ч",
+        "hourly_few": "Каждые {{count}} ч",
+        "hourly_many": "Каждые {{count}} ч",
+        "hourly_other": "Каждые {{count}} ч"
       },
       "frequency": {
         "hourly": "Каждые несколько часов",
@@ -4643,7 +4692,10 @@
       "scopePerson": "О вас",
       "sourceAgent": "Выучено",
       "sourcePerson": "Добавлено вами",
-      "usageEntries": "{{used}} из {{max}} записей"
+      "usageEntries_one": "{{used}} из {{max}} записей",
+      "usageEntries_few": "{{used}} из {{max}} записей",
+      "usageEntries_many": "{{used}} из {{max}} записей",
+      "usageEntries_other": "{{used}} из {{max}} записей"
     },
     "navigate": {
       "open": "Открыть",
@@ -4741,7 +4793,10 @@
           "unreachable": "Недоступен"
         },
         "subtitle": "Инструменты сверх собственных инструментов Securo, встроенные или добавленные в это рабочее пространство.",
-        "tools": "{{count}} инструментов"
+        "tools_one": "{{count}} инструментов",
+        "tools_few": "{{count}} инструментов",
+        "tools_many": "{{count}} инструментов",
+        "tools_other": "{{count}} инструментов"
       },
       "modelProviders": "Провайдеры моделей",
       "modelProvidersHint": "Откуда берутся ответы. Добавьте каждый сервис один раз, затем выберите модель для каждого агента.",
@@ -4788,7 +4843,6 @@
       "deleteAgent": "Удалить агента",
       "editAgent": "Изменить агента",
       "emptyLine": "Агентов пока нет. Начните с шаблона выше или создайте агента с нуля.",
-      "filesCount": "{{count}} файлов",
       "listTitle": "Агенты",
       "loadFailed": "Не удалось загрузить ваших агентов.",
       "moreActions": "Дополнительные действия для {{name}}",
@@ -4801,8 +4855,15 @@
       "settings": "Настройки",
       "settingsAria": "Настройки {{name}}",
       "subtitle": "У каждого агента свои инструкции, знания, инструменты и модель.",
-      "threadsCount": "{{count}} веток",
-      "title": "Ваши агенты"
+      "title": "Ваши агенты",
+      "filesCount_one": "{{count}} файлов",
+      "filesCount_few": "{{count}} файлов",
+      "filesCount_many": "{{count}} файлов",
+      "filesCount_other": "{{count}} файлов",
+      "threadsCount_one": "{{count}} веток",
+      "threadsCount_few": "{{count}} веток",
+      "threadsCount_many": "{{count}} веток",
+      "threadsCount_other": "{{count}} веток"
     },
     "studio": {
       "advanced": "Дополнительно",
@@ -4810,7 +4871,6 @@
       "availability": "Доступность",
       "backToAgents": "Назад к агентам",
       "changesNote": "Изменения применяются только к новым веткам. Открытые ветки сохраняют свой контекст.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Цвет",
       "colors": {
         "amber": "Янтарный",
@@ -4859,7 +4919,11 @@
       "temperatureInvalid": "Температура должна быть числом от 0 до 2.",
       "toolsSubtitle": "Выберите, какие инструменты может вызывать этот агент. Предложения всегда ждут вашего одобрения.",
       "toolsTitle": "Инструменты",
-      "usageOf": "{{current}} из {{maximum}}"
+      "usageOf": "{{current}} из {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_few": "{{count}} / {{max}}",
+      "charCount_many": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4888,9 +4952,7 @@
         "defaultTag": "По умолчанию",
         "dismissed": "Отклонено",
         "dismissedNote": "Изменения не вносились.",
-        "enabledTools": "{{count}} включено",
         "file": "1 файл",
-        "files": "{{count}} файлов",
         "knowledge": "Знания",
         "label": "Контекст ветки",
         "lastAnswer": "Последний ответ",
@@ -4902,13 +4964,11 @@
         "none": "Нет",
         "notSetUp": "Не настроено:",
         "note": "1 заметка",
-        "notes": "{{count}} заметок",
         "pageContext": "Контекст страницы",
         "proposal": "Предложение",
         "proposalTitle": "Предложение: {{kind}}",
         "resets": "Сброс {{date}}",
         "routine": "1 рутина",
-        "routines": "{{count}} рутин",
         "routinesLabel": "Рутины",
         "runsInBackground": "Работает в фоне",
         "setUp": "Настроить",
@@ -4924,12 +4984,31 @@
         "today": "Сегодня",
         "tools": "Инструменты",
         "usage": "Использование",
-        "usageCount": "{{current}} из {{maximum}} сообщений",
         "waitingForYou": "Ждёт вас",
         "waitingNote": "В ветке одно решение ждёт вас.",
         "work": "Работа",
         "yes": "Да",
-        "yesterday": "Вчера"
+        "yesterday": "Вчера",
+        "enabledTools_one": "{{count}} включено",
+        "enabledTools_few": "{{count}} включено",
+        "enabledTools_many": "{{count}} включено",
+        "enabledTools_other": "{{count}} включено",
+        "files_one": "{{count}} файлов",
+        "files_few": "{{count}} файлов",
+        "files_many": "{{count}} файлов",
+        "files_other": "{{count}} файлов",
+        "notes_one": "{{count}} заметок",
+        "notes_few": "{{count}} заметок",
+        "notes_many": "{{count}} заметок",
+        "notes_other": "{{count}} заметок",
+        "routines_one": "{{count}} рутин",
+        "routines_few": "{{count}} рутин",
+        "routines_many": "{{count}} рутин",
+        "routines_other": "{{count}} рутин",
+        "usageCount_one": "{{current}} из {{maximum}} сообщений",
+        "usageCount_few": "{{current}} из {{maximum}} сообщений",
+        "usageCount_many": "{{current}} из {{maximum}} сообщений",
+        "usageCount_other": "{{current}} из {{maximum}} сообщений"
       },
       "draft": {
         "chooseAgent": "Выбрать агента: {{name}}",
@@ -5003,14 +5082,24 @@
         "dismissed": "Отклонено",
         "stopped": "Остановлено",
         "waiting": "Ждёт вас",
-        "working": "Работает · {{time}}"
+        "working": "Работает · {{time}}",
+        "undone": "Отменено"
       },
       "time": {
         "day": "1 д",
-        "days": "{{count}} д",
-        "hours": "{{count}} ч",
-        "minutes": "{{count}} мин",
-        "now": "сейчас"
+        "now": "сейчас",
+        "days_one": "{{count}} д",
+        "days_few": "{{count}} д",
+        "days_many": "{{count}} д",
+        "days_other": "{{count}} д",
+        "hours_one": "{{count}} ч",
+        "hours_few": "{{count}} ч",
+        "hours_many": "{{count}} ч",
+        "hours_other": "{{count}} ч",
+        "minutes_one": "{{count}} мин",
+        "minutes_few": "{{count}} мин",
+        "minutes_many": "{{count}} мин",
+        "minutes_other": "{{count}} мин"
       },
       "timeline": {
         "copied": "Ответ скопирован",
@@ -5026,14 +5115,19 @@
           "remember": "Сохранение заметки в памяти…",
           "showPage": "Открытие страницы…",
           "step": "1 шаг",
-          "steps": "{{count}} шагов",
           "stop": "Остановить",
           "stopAria": "Остановить эту работу",
           "stoppedAfter": "Остановлено через {{time}}",
           "thinking": "Думает",
           "worked": "Работал",
           "workedFor": "Работал: {{time}}",
-          "workingFor": "Работает: {{time}}"
+          "workingFor": "Работает: {{time}}",
+          "stepStatus": "Работает над: {{step}}",
+          "steps_one": "{{count}} шагов",
+          "steps_few": "{{count}} шагов",
+          "steps_many": "{{count}} шагов",
+          "steps_other": "{{count}} шагов",
+          "working": "Работает"
         },
         "tokens": {
           "compactBoth": "{{input}} вход · {{output}} выход",
@@ -5049,7 +5143,8 @@
         },
         "feedbackFailed": "Не удалось сохранить оценку. Попробуйте ещё раз.",
         "regenerate": "Сгенерировать ответ заново",
-        "followUps": "Подсказки для следующего вопроса"
+        "followUps": "Подсказки для следующего вопроса",
+        "regenerateAttachments": "У этого вопроса были вложенные файлы, которые не сохраняются. Задайте вопрос снова с вложенными файлами, чтобы заново сгенерировать ответ."
       }
     },
     "off": {

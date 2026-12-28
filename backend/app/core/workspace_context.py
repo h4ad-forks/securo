@@ -75,19 +75,25 @@ class WorkspaceContext:
         # Workspace managers get effective owner rights for permission gates.
         return self.role in ("owner", "manager")
 
-    def require_write(self) -> None:
-        if not self.can_write:
-            raise HTTPException(status_code=403, detail="Read-only role")
-        # Outlives the role: not even the owner writes into a suspended
-        # workspace (ADR 0052), or one of an account the operator suspended
-        # (ADR 0060).
+    def require_not_held(self) -> None:
+        """Refuse writes into a suspended workspace or closing account.
+
+        Outlives the role: not even the owner writes into a suspended
+        workspace (ADR 0052), or one of an account the operator suspended
+        (ADR 0060). An account the operator is closing writes nowhere
+        (ADR 0059).
+        """
         held = write_hold(self.workspace, self.user)
         if held is not None:
             raise HTTPException(status_code=403, detail=held)
-        # An account the operator is closing writes nowhere (ADR 0059).
         refusal = account_write_refusal(self.user)
         if refusal is not None:
             raise HTTPException(status_code=403, detail=refusal)
+
+    def require_write(self) -> None:
+        if not self.can_write:
+            raise HTTPException(status_code=403, detail="Read-only role")
+        self.require_not_held()
 
     def require_owner(self) -> None:
         if not self.is_owner:

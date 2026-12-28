@@ -10,6 +10,7 @@ import {
   Layers,
   Settings,
   Square,
+  Undo2,
   Wrench,
   X,
 } from 'lucide-react'
@@ -131,9 +132,11 @@ function ContextRow({
 export function NotSetUpLine({
   agentId,
   missing,
+  managed = false,
 }: {
   agentId: string
   missing: ('knowledge' | 'memory' | 'tools' | 'routines')[]
+  managed?: boolean
 }) {
   const { t } = useTranslation()
   const labels: Record<(typeof missing)[number], string> = {
@@ -148,6 +151,10 @@ export function NotSetUpLine({
     tools: 'tools',
     routines: 'routines',
   }
+  const hrefFor = (item: (typeof missing)[number]) =>
+    managed && (item === 'knowledge' || item === 'memory')
+      ? '/assistant/knowledge'
+      : `/agents/${agentId}?tab=${tabFor[item]}`
   return (
     <p className="px-1.5 pb-0.5 text-[12px] leading-relaxed text-muted-foreground" data-testid="context-not-set-up">
       {t('agents.workspace.context.notSetUp', { defaultValue: 'Not set up:' })}{' '}
@@ -155,7 +162,7 @@ export function NotSetUpLine({
         <span key={item}>
           {index > 0 ? ' · ' : null}
           <Link
-            to={`/agents/${agentId}?tab=${tabFor[item]}`}
+            to={hrefFor(item)}
             className="underline decoration-muted-foreground/50 underline-offset-2 hover:text-foreground"
           >
             {labels[item]}
@@ -189,7 +196,7 @@ export interface ContextCardProps {
   activeStepsTotal?: number
   stopped?: boolean
   pendingProposal?: { title: string; detail?: string | null } | null
-  latestResolution?: { status: 'applied' | 'dismissed'; detail?: string | null } | null
+  latestResolution?: { status: 'applied' | 'dismissed' | 'undone'; detail?: string | null } | null
   knowledgeCount?: number
   memoryCount?: number
   toolsEnabled?: number | null
@@ -201,10 +208,14 @@ export interface ContextCardProps {
   className?: string
 }
 
-function countLabel(count: number | undefined, t: (key: string, options?: Record<string, unknown>) => string, oneKey: string, manyKey: string, oneDefault: string, manyDefault: string): string {
+function countLabel(
+  count: number | undefined,
+  t: (key: string, options?: Record<string, unknown>) => string,
+  key: string,
+  manyDefault: string,
+): string {
   if (count === undefined) return '…'
-  if (count === 1) return t(oneKey, { defaultValue: oneDefault })
-  return t(manyKey, { count, defaultValue: manyDefault.replace('{{count}}', String(count)) })
+  return t(key, { count, defaultValue: manyDefault })
 }
 
 /** The quiet card beside the thread: agent, thread facts, context and usage. */
@@ -258,7 +269,7 @@ export function ContextCard({
 
   const diffSeconds = activeRun ? Math.max(0, Math.floor(now / 1000 - activeRun.started_at)) : 0
   const lastAnswerParts: string[] = []
-  if (lastAnswer?.seconds != null) lastAnswerParts.push(formatWorkedDuration(lastAnswer.seconds))
+  if (lastAnswer?.seconds != null) lastAnswerParts.push(formatWorkedDuration(lastAnswer.seconds, locale))
   if (lastAnswer && lastAnswer.steps > 0) lastAnswerParts.push(stepCountLabel(lastAnswer.steps, t))
 
   return (
@@ -342,17 +353,25 @@ export function ContextCard({
       ) : latestResolution ? (
         <ContextSection
           label={
-            latestResolution.status === 'applied'
+            latestResolution.status === 'applied' || latestResolution.status === 'undone'
               ? t('agents.workspace.context.lastChange', { defaultValue: 'Last change' })
               : t('agents.workspace.context.proposal', { defaultValue: 'Proposal' })
           }
         >
           <ContextRow
-            icon={latestResolution.status === 'applied' ? <Check /> : <X />}
+            icon={
+              latestResolution.status === 'applied'
+                ? <Check />
+                : latestResolution.status === 'undone'
+                  ? <Undo2 />
+                  : <X />
+            }
             label={
               latestResolution.status === 'applied'
                 ? t('agents.workspace.context.applied', { defaultValue: 'Change applied' })
-                : t('agents.workspace.context.dismissed', { defaultValue: 'Dismissed' })
+                : latestResolution.status === 'undone'
+                  ? t('agents.proposal.undone', { defaultValue: 'Undone' })
+                  : t('agents.workspace.context.dismissed', { defaultValue: 'Dismissed' })
             }
             right={latestResolution.detail || undefined}
             tone={latestResolution.status === 'applied' ? 'ok' : 'neutral'}
@@ -361,7 +380,9 @@ export function ContextCard({
           <p className="px-1.5 pt-0.5 text-[11.5px] leading-snug text-muted-foreground">
             {latestResolution.status === 'applied'
               ? t('agents.workspace.context.appliedNote', { defaultValue: 'The change was applied.' })
-              : t('agents.workspace.context.dismissedNote', { defaultValue: 'No changes were made.' })}
+              : latestResolution.status === 'undone'
+                ? t('agents.proposal.undoneDetail', { defaultValue: 'Changes reversed' })
+                : t('agents.workspace.context.dismissedNote', { defaultValue: 'No changes were made.' })}
           </p>
         </ContextSection>
       ) : null}
@@ -376,7 +397,7 @@ export function ContextCard({
                 <ContextRow
                   icon={<Book />}
                   label={t('agents.workspace.context.knowledge', { defaultValue: 'Knowledge' })}
-                  href={`/agents/${agent.id}?tab=knowledge`}
+                  href={agent.is_managed ? '/assistant/knowledge' : `/agents/${agent.id}?tab=knowledge`}
                   right={
                     knowledgeCount === undefined
                       ? '…'
@@ -385,9 +406,7 @@ export function ContextCard({
                         : countLabel(
                             knowledgeCount,
                             t,
-                            'agents.workspace.context.file',
                             'agents.workspace.context.files',
-                            '1 file',
                             '{{count}} files',
                           )
                   }
@@ -395,7 +414,7 @@ export function ContextCard({
                 <ContextRow
                   icon={<Brain />}
                   label={t('agents.workspace.context.memory', { defaultValue: 'Memory' })}
-                  href={`/agents/${agent.id}?tab=knowledge`}
+                  href={agent.is_managed ? '/assistant/knowledge' : `/agents/${agent.id}?tab=knowledge`}
                   right={
                     memoryCount === undefined
                       ? '…'
@@ -404,9 +423,7 @@ export function ContextCard({
                         : countLabel(
                             memoryCount,
                             t,
-                            'agents.workspace.context.note',
                             'agents.workspace.context.notes',
-                            '1 note',
                             '{{count}} notes',
                           )
                   }
@@ -438,9 +455,7 @@ export function ContextCard({
                         : countLabel(
                             routinesCount,
                             t,
-                            'agents.workspace.context.routine',
                             'agents.workspace.context.routines',
-                            '1 routine',
                             '{{count}} routines',
                           )
                   }
@@ -536,13 +551,13 @@ export function ContextCard({
 
           <ContextSection label={t('agents.workspace.context.context', { defaultValue: 'Context' })}>
             {notSetUp ? (
-              <NotSetUpLine agentId={agent.id} missing={missingBase} />
+              <NotSetUpLine agentId={agent.id} missing={missingBase} managed={agent.is_managed} />
             ) : (
               <>
                 <ContextRow
                   icon={<Book />}
                   label={t('agents.workspace.context.knowledge', { defaultValue: 'Knowledge' })}
-                  href={`/agents/${agent.id}?tab=knowledge`}
+                  href={agent.is_managed ? '/assistant/knowledge' : `/agents/${agent.id}?tab=knowledge`}
                   right={
                     knowledgeCount === undefined
                       ? '…'
@@ -551,9 +566,7 @@ export function ContextCard({
                         : countLabel(
                             knowledgeCount,
                             t,
-                            'agents.workspace.context.file',
                             'agents.workspace.context.files',
-                            '1 file',
                             '{{count}} files',
                           )
                   }
@@ -561,7 +574,7 @@ export function ContextCard({
                 <ContextRow
                   icon={<Brain />}
                   label={t('agents.workspace.context.memory', { defaultValue: 'Memory' })}
-                  href={`/agents/${agent.id}?tab=knowledge`}
+                  href={agent.is_managed ? '/assistant/knowledge' : `/agents/${agent.id}?tab=knowledge`}
                   right={
                     memoryCount === undefined
                       ? '…'
@@ -570,9 +583,7 @@ export function ContextCard({
                         : countLabel(
                             memoryCount,
                             t,
-                            'agents.workspace.context.note',
                             'agents.workspace.context.notes',
-                            '1 note',
                             '{{count}} notes',
                           )
                   }
@@ -604,6 +615,7 @@ export function ContextCard({
                 {t('agents.workspace.context.usageCount', {
                   current: quotaCounter.current,
                   maximum: quotaCounter.maximum,
+                  count: quotaCounter.maximum,
                   defaultValue: `${quotaCounter.current} of ${quotaCounter.maximum} messages`,
                 })}
               </span>

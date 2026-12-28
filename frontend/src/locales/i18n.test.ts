@@ -312,6 +312,59 @@ describe('i18n locale files', () => {
     }
   })
 
+  it('contains every locale plural form used by agent count labels', () => {
+    const bases = [
+      'agents.knowledge.chunks',
+      'agents.tools.groupCount',
+      'agents.proposal.summary.categorize',
+      'agents.proposal.summary.archiveAssets',
+      'agents.proposal.summary.unarchiveAssets',
+      'agents.proposal.summary.assetBackfillValues',
+      'agents.proposal.staleTargets',
+      'agents.proposal.staleTargetsPartial',
+      'agents.connections.capabilities.agentsUsing',
+      'agents.working.title',
+      'agents.working.buttonBusy',
+      'agents.unread.title',
+      'agents.unread.count',
+      'agents.mcpServers.status.tools',
+      'agents.routines.schedule.hourly',
+      'agents.memory.usageEntries',
+      'agents.providers.mcp.tools',
+      'agents.directory.filesCount',
+      'agents.directory.threadsCount',
+      'agents.studio.charCount',
+      'agents.workspace.context.enabledTools',
+      'agents.workspace.context.files',
+      'agents.workspace.context.notes',
+      'agents.workspace.context.routines',
+      'agents.workspace.context.usageCount',
+      'agents.workspace.time.days',
+      'agents.workspace.time.hours',
+      'agents.workspace.time.minutes',
+      'agents.workspace.timeline.work.steps',
+    ]
+    const lookup = (data: Record<string, unknown>, key: string): unknown =>
+      key.split('.').reduce<unknown>((node, part) => (
+        node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined
+      ), data)
+
+    for (const locale of LOCALES) {
+      const data = JSON.parse(readRaw(locale)) as Record<string, unknown>
+      const categories = new Set([
+        'one',
+        'other',
+        ...new Intl.PluralRules(locale).resolvedOptions().pluralCategories,
+      ])
+      const missing = bases.flatMap((base) =>
+        [...categories]
+          .map((category) => `${base}_${category}`)
+          .filter((key) => typeof lookup(data, key) !== 'string'),
+      )
+      expect(missing, `Agent count plural forms missing in ${locale}:`).toEqual([])
+    }
+  })
+
   // Every screen that offers a language picker reads SUPPORTED_LANGS, so a
   // translation that ships a bundle without landing in that list is offered
   // nowhere. Read the source rather than importing it: the module initialises

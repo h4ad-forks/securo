@@ -3973,7 +3973,6 @@
       "unpinTitle": "Desafixar",
       "ready": "pronto",
       "failed": "falhou",
-      "chunks": "{{count}} trechos",
       "addedOn": "Adicionado em {{date}}",
       "emptyQuiet": "Ainda sem ficheiros de conhecimento. Envia um PDF, Markdown ou ficheiro de texto para dar uma referência a este agente.",
       "pin": "Fixar (sempre incluir no contexto)",
@@ -3989,7 +3988,10 @@
       "statusProcessing": "A processar",
       "statusReady": "Pronto",
       "unpin": "Desafixar",
-      "unpinAria": "Desafixar {{title}}"
+      "unpinAria": "Desafixar {{title}}",
+      "chunks_one": "{{count}} trechos",
+      "chunks_many": "{{count}} trechos",
+      "chunks_other": "{{count}} trechos"
     },
     "tools": {
       "title": "Ferramentas",
@@ -4009,11 +4011,13 @@
       "emptyQuiet": "Nenhuma ferramenta descoberta. Liga um servidor MCP para este agente usar mais do Securo.",
       "filter": "Filtrar ferramentas",
       "footNote": "As ferramentas vêm dos teus servidores MCP. As ferramentas de proposta apenas rascunham uma alteração até a aprovares.",
-      "groupCount": "{{count}} ferramentas",
       "loadFailed": "Não foi possível carregar as ferramentas.",
       "noMatches": "Nenhuma ferramenta corresponde a este filtro.",
       "proposeTag": "Proposta",
-      "reset": "Repor"
+      "reset": "Repor",
+      "groupCount_one": "{{count}} ferramentas",
+      "groupCount_many": "{{count}} ferramentas",
+      "groupCount_other": "{{count}} ferramentas"
     },
     "chat": {
       "placeholder": "Converse com {{name}}...",
@@ -4087,7 +4091,6 @@
         "update_transaction": "Editar transação"
       },
       "summary": {
-        "categorize": "{{count}} transação(ões) → {{category}}",
         "createCategory": "“{{name}}”",
         "createBudget": "{{category}}: {{amount}} para {{month}}",
         "createPayeeRule": "casa “{{pattern}}” → {{category}}",
@@ -4117,12 +4120,21 @@
         "runRoutine": "Executar \"{{name}}\" agora; o relatório chega como notificação",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "Arquivar {{count}} ativo(s): {{names}}",
-        "unarchiveAssets": "Restaurar {{count}} ativo(s): {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "compra de {{amount}} em {{date}}",
-        "assetBackfillValues": "{{count}} registo(s) de valor",
-        "regenerateGrowth": "regenerar histórico de crescimento"
+        "regenerateGrowth": "regenerar histórico de crescimento",
+        "categorize_one": "{{count}} transação(ões) → {{category}}",
+        "categorize_many": "{{count}} transação(ões) → {{category}}",
+        "categorize_other": "{{count}} transação(ões) → {{category}}",
+        "archiveAssets_one": "Arquivar {{count}} ativo(s): {{names}}",
+        "archiveAssets_many": "Arquivar {{count}} ativo(s): {{names}}",
+        "archiveAssets_other": "Arquivar {{count}} ativo(s): {{names}}",
+        "unarchiveAssets_one": "Restaurar {{count}} ativo(s): {{names}}",
+        "unarchiveAssets_many": "Restaurar {{count}} ativo(s): {{names}}",
+        "unarchiveAssets_other": "Restaurar {{count}} ativo(s): {{names}}",
+        "assetBackfillValues_one": "{{count}} registo(s) de valor",
+        "assetBackfillValues_many": "{{count}} registo(s) de valor",
+        "assetBackfillValues_other": "{{count}} registo(s) de valor"
       },
       "routineChange": {
         "pause": "pausar",
@@ -4131,8 +4143,6 @@
         "instructions": "novas instruções: {{instructions}}"
       },
       "stale": "desatualizada",
-      "staleTargets": "{{count}} ativo(s) de destino já não existem; peça uma nova proposta",
-      "staleTargetsPartial": "{{updated}} ativo(s) atualizado(s), mas {{missing}} ativo(s) de destino já não existem; peça uma nova proposta",
       "yes": "Sim",
       "no": "Não",
       "favorite": "Favorito",
@@ -4230,7 +4240,15 @@
       "undoPersistFailed": "Revertido, mas não foi possível guardar a decisão.",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} ativo(s) de destino já não existem; peça uma nova proposta",
+      "staleTargets_many": "{{count}} ativo(s) de destino já não existem; peça uma nova proposta",
+      "staleTargets_other": "{{count}} ativo(s) de destino já não existem; peça uma nova proposta",
+      "conflictApplied": "Alteração aplicada, mas já estava registada outra decisão para esta proposta.",
+      "conflictUndone": "Alteração revertida, mas já estava registada outra decisão para esta proposta.",
+      "staleTargetsPartial_one": "{{updated}} ativo(s) atualizado(s), mas {{missing}} ativo(s) de destino já não existem; peça uma nova proposta",
+      "staleTargetsPartial_other": "{{updated}} ativo(s) atualizado(s), mas {{missing}} ativo(s) de destino já não existem; peça uma nova proposta",
+      "staleTargetsPartial_many": "{{updated}} ativo(s) atualizado(s), mas {{missing}} ativo(s) de destino já não existem; peça uma nova proposta"
     },
     "conversation": {
       "rename": "Renomear",
@@ -4288,7 +4306,9 @@
         "documents": "Documentos",
         "voice": "Voz",
         "inUse": "Em uso neste espaço de trabalho",
-        "agentsUsing": "Agentes que usam este fornecedor: {{count}}"
+        "agentsUsing_one": "Agentes que usam este fornecedor: {{count}}",
+        "agentsUsing_many": "Agentes que usam este fornecedor: {{count}}",
+        "agentsUsing_other": "Agentes que usam este fornecedor: {{count}}"
       }
     },
     "newConversation": "Nova conversa",
@@ -4398,17 +4418,25 @@
       }
     },
     "working": {
-      "title": "A trabalhar agora ({{count}})",
-      "buttonBusy": "A trabalhar: {{count}}",
       "writing": "A escrever a resposta",
       "thinking": "A pensar",
       "tool": "A usar {{tool}}",
       "untitled": "Sem título",
-      "hint": "Continua com o chat fechado. Clique para abrir."
+      "hint": "Continua com o chat fechado. Clique para abrir.",
+      "title_one": "A trabalhar agora ({{count}})",
+      "title_many": "A trabalhar agora ({{count}})",
+      "title_other": "A trabalhar agora ({{count}})",
+      "buttonBusy_one": "A trabalhar: {{count}}",
+      "buttonBusy_many": "A trabalhar: {{count}}",
+      "buttonBusy_other": "A trabalhar: {{count}}"
     },
     "unread": {
-      "title": "Respostas novas ({{count}})",
-      "count": "Respostas por ler: {{count}}"
+      "title_one": "Respostas novas ({{count}})",
+      "title_many": "Respostas novas ({{count}})",
+      "title_other": "Respostas novas ({{count}})",
+      "count_one": "Respostas por ler: {{count}}",
+      "count_many": "Respostas por ler: {{count}}",
+      "count_other": "Respostas por ler: {{count}}"
     },
     "mcpServers": {
       "title": "Servidores MCP",
@@ -4438,8 +4466,10 @@
       "status": {
         "off": "Desligado",
         "needsSetup": "Falta configurar",
-        "tools": "Ferramentas: {{count}}",
-        "unchecked": "Ainda não testado"
+        "unchecked": "Ainda não testado",
+        "tools_one": "Ferramentas: {{count}}",
+        "tools_many": "Ferramentas: {{count}}",
+        "tools_other": "Ferramentas: {{count}}"
       },
       "editTitle": "Editar servidor MCP",
       "addTitle": "Adicionar um servidor MCP",
@@ -4448,7 +4478,9 @@
         "label": "Nome",
         "url": "Endereço",
         "header": "Header",
-        "headerValue": "Valor do header"
+        "headerValue": "Valor do header",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Deixe em branco para manter o endereço atual.",
       "kept": "Preenchido, mantido como está",
@@ -4497,12 +4529,14 @@
         "failed": "Falhou"
       },
       "schedule": {
-        "hourly": "A cada {{count}} h",
         "daily": "Todos os dias às {{time}}",
         "weekly": "Todas as semanas ({{days}}) às {{time}}",
         "monthly": "Todos os meses no dia {{day}} às {{time}}",
         "once": "Uma vez, {{when}}",
-        "weekdays": "Todos os dias úteis às {{time}}"
+        "weekdays": "Todos os dias úteis às {{time}}",
+        "hourly_one": "A cada {{count}} h",
+        "hourly_many": "A cada {{count}} h",
+        "hourly_other": "A cada {{count}} h"
       },
       "frequency": {
         "hourly": "A cada algumas horas",
@@ -4602,7 +4636,9 @@
       "scopePerson": "Sobre ti",
       "sourceAgent": "Aprendido",
       "sourcePerson": "Adicionado por ti",
-      "usageEntries": "{{used}} de {{max}} itens"
+      "usageEntries_one": "{{used}} de {{max}} itens",
+      "usageEntries_many": "{{used}} de {{max}} itens",
+      "usageEntries_other": "{{used}} de {{max}} itens"
     },
     "navigate": {
       "open": "Abrir",
@@ -4700,7 +4736,9 @@
           "unreachable": "Inacessível"
         },
         "subtitle": "Ferramentas além das do Securo, integradas ou adicionadas a este espaço de trabalho.",
-        "tools": "{{count}} ferramentas"
+        "tools_one": "{{count}} ferramentas",
+        "tools_many": "{{count}} ferramentas",
+        "tools_other": "{{count}} ferramentas"
       },
       "modelProviders": "Fornecedores de modelos",
       "modelProvidersHint": "De onde vêm as respostas. Adiciona cada serviço uma vez e escolhe um modelo por agente.",
@@ -4747,7 +4785,6 @@
       "deleteAgent": "Eliminar agente",
       "editAgent": "Editar agente",
       "emptyLine": "Ainda sem agentes. Começa a partir de um modelo acima ou cria um de raiz.",
-      "filesCount": "{{count}} ficheiros",
       "listTitle": "Agentes",
       "loadFailed": "Não foi possível carregar os teus agentes.",
       "moreActions": "Mais ações para {{name}}",
@@ -4760,8 +4797,13 @@
       "settings": "Definições",
       "settingsAria": "Definições de {{name}}",
       "subtitle": "Cada agente tem as suas próprias instruções, conhecimento, ferramentas e modelo.",
-      "threadsCount": "{{count}} conversas",
-      "title": "Os teus agentes"
+      "title": "Os teus agentes",
+      "filesCount_one": "{{count}} ficheiros",
+      "filesCount_many": "{{count}} ficheiros",
+      "filesCount_other": "{{count}} ficheiros",
+      "threadsCount_one": "{{count}} conversas",
+      "threadsCount_many": "{{count}} conversas",
+      "threadsCount_other": "{{count}} conversas"
     },
     "studio": {
       "advanced": "Avançado",
@@ -4769,7 +4811,6 @@
       "availability": "Disponibilidade",
       "backToAgents": "Voltar aos agentes",
       "changesNote": "As alterações aplicam-se apenas a novas conversas. As conversas abertas mantêm o contexto.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Cor",
       "colors": {
         "amber": "Âmbar",
@@ -4818,7 +4859,10 @@
       "temperatureInvalid": "A temperatura tem de ser um número entre 0 e 2.",
       "toolsSubtitle": "Escolhe as ferramentas que este agente pode chamar. As propostas aguardam sempre a tua aprovação.",
       "toolsTitle": "Ferramentas",
-      "usageOf": "{{current}} de {{maximum}}"
+      "usageOf": "{{current}} de {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_many": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4847,9 +4891,7 @@
         "defaultTag": "Padrão",
         "dismissed": "Descartada",
         "dismissedNote": "Não foi feita nenhuma alteração.",
-        "enabledTools": "{{count}} ativas",
         "file": "1 ficheiro",
-        "files": "{{count}} ficheiros",
         "knowledge": "Conhecimento",
         "label": "Contexto da conversa",
         "lastAnswer": "Última resposta",
@@ -4861,13 +4903,11 @@
         "none": "Nenhum",
         "notSetUp": "Não configurado:",
         "note": "1 nota",
-        "notes": "{{count}} notas",
         "pageContext": "Contexto da página",
         "proposal": "Proposta",
         "proposalTitle": "Proposta de {{kind}}",
         "resets": "Reinicia em {{date}}",
         "routine": "1 rotina",
-        "routines": "{{count}} rotinas",
         "routinesLabel": "Rotinas",
         "runsInBackground": "Corre em segundo plano",
         "setUp": "Configurar",
@@ -4883,12 +4923,26 @@
         "today": "Hoje",
         "tools": "Ferramentas",
         "usage": "Utilização",
-        "usageCount": "{{current}} de {{maximum}} mensagens",
         "waitingForYou": "À sua espera",
         "waitingNote": "Há uma decisão à espera nesta conversa.",
         "work": "Trabalho",
         "yes": "Sim",
-        "yesterday": "Ontem"
+        "yesterday": "Ontem",
+        "enabledTools_one": "{{count}} ativas",
+        "enabledTools_many": "{{count}} ativas",
+        "enabledTools_other": "{{count}} ativas",
+        "files_one": "{{count}} ficheiros",
+        "files_many": "{{count}} ficheiros",
+        "files_other": "{{count}} ficheiros",
+        "notes_one": "{{count}} notas",
+        "notes_many": "{{count}} notas",
+        "notes_other": "{{count}} notas",
+        "routines_one": "{{count}} rotinas",
+        "routines_many": "{{count}} rotinas",
+        "routines_other": "{{count}} rotinas",
+        "usageCount_one": "{{current}} de {{maximum}} mensagens",
+        "usageCount_many": "{{current}} de {{maximum}} mensagens",
+        "usageCount_other": "{{current}} de {{maximum}} mensagens"
       },
       "draft": {
         "chooseAgent": "Escolher agente: {{name}}",
@@ -4962,14 +5016,21 @@
         "dismissed": "Descartada",
         "stopped": "Parada",
         "waiting": "À sua espera",
-        "working": "A trabalhar · {{time}}"
+        "working": "A trabalhar · {{time}}",
+        "undone": "Anulado"
       },
       "time": {
         "day": "1d",
-        "days": "{{count}}d",
-        "hours": "{{count}}h",
-        "minutes": "{{count}}m",
-        "now": "agora"
+        "now": "agora",
+        "days_one": "{{count}}d",
+        "days_many": "{{count}}d",
+        "days_other": "{{count}}d",
+        "hours_one": "{{count}}h",
+        "hours_many": "{{count}}h",
+        "hours_other": "{{count}}h",
+        "minutes_one": "{{count}}m",
+        "minutes_many": "{{count}}m",
+        "minutes_other": "{{count}}m"
       },
       "timeline": {
         "copied": "Resposta copiada",
@@ -4985,14 +5046,18 @@
           "remember": "A guardar uma nota de memória…",
           "showPage": "A abrir uma página…",
           "step": "1 passo",
-          "steps": "{{count}} passos",
           "stop": "Parar",
           "stopAria": "Parar este trabalho",
           "stoppedAfter": "Parou após {{time}}",
           "thinking": "A pensar",
           "worked": "Trabalhou",
           "workedFor": "Trabalhou durante {{time}}",
-          "workingFor": "A trabalhar há {{time}}"
+          "workingFor": "A trabalhar há {{time}}",
+          "stepStatus": "A trabalhar em: {{step}}",
+          "steps_one": "{{count}} passos",
+          "steps_many": "{{count}} passos",
+          "steps_other": "{{count}} passos",
+          "working": "A trabalhar"
         },
         "tokens": {
           "compactBoth": "{{input}} entrada · {{output}} saída",
@@ -5008,7 +5073,8 @@
         },
         "feedbackFailed": "Não foi possível guardar a tua avaliação. Tenta novamente.",
         "regenerate": "Regenerar resposta",
-        "followUps": "Sugestões de seguimento"
+        "followUps": "Sugestões de seguimento",
+        "regenerateAttachments": "Esta pergunta tinha ficheiros anexados que não são guardados. Volte a perguntar com os ficheiros anexados para gerar novamente a resposta."
       }
     },
     "off": {

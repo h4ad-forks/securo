@@ -4130,11 +4130,14 @@
       "emptyQuiet": "Nie wykryto narzędzi. Podłącz serwer MCP, aby ten agent mógł korzystać z większej części Securo.",
       "filter": "Filtruj narzędzia",
       "footNote": "Narzędzia pochodzą z Twoich serwerów MCP. Narzędzia propozycji tylko szkicują zmianę, dopóki jej nie zatwierdzisz.",
-      "groupCount": "Narzędzia: {{count}}",
       "loadFailed": "Nie udało się wczytać narzędzi.",
       "noMatches": "Żadne narzędzie nie pasuje do tego filtra.",
       "proposeTag": "Propozycja",
-      "reset": "Resetuj"
+      "reset": "Resetuj",
+      "groupCount_one": "Narzędzia: {{count}}",
+      "groupCount_few": "Narzędzia: {{count}}",
+      "groupCount_many": "Narzędzia: {{count}}",
+      "groupCount_other": "Narzędzia: {{count}}"
     },
     "chat": {
       "placeholder": "Napisz do {{name}}...",
@@ -4241,12 +4244,21 @@
         "runRoutine": "Uruchom „{{name}}” teraz; raport przyjdzie jako powiadomienie",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "Archiwizuj {{count}} aktywów: {{names}}",
-        "unarchiveAssets": "Przywróć {{count}} aktywów: {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "zakup {{amount}} dnia {{date}}",
-        "assetBackfillValues": "{{count}} wycena(y)",
-        "regenerateGrowth": "ponownie wygeneruj historię wzrostu"
+        "regenerateGrowth": "ponownie wygeneruj historię wzrostu",
+        "archiveAssets_one": "Archiwizuj {{count}} aktywów: {{names}}",
+        "archiveAssets_few": "Archiwizuj {{count}} aktywów: {{names}}",
+        "archiveAssets_many": "Archiwizuj {{count}} aktywów: {{names}}",
+        "archiveAssets_other": "Archiwizuj {{count}} aktywów: {{names}}",
+        "unarchiveAssets_one": "Przywróć {{count}} aktywów: {{names}}",
+        "unarchiveAssets_few": "Przywróć {{count}} aktywów: {{names}}",
+        "unarchiveAssets_many": "Przywróć {{count}} aktywów: {{names}}",
+        "unarchiveAssets_other": "Przywróć {{count}} aktywów: {{names}}",
+        "assetBackfillValues_one": "{{count}} wycena(y)",
+        "assetBackfillValues_few": "{{count}} wycena(y)",
+        "assetBackfillValues_many": "{{count}} wycena(y)",
+        "assetBackfillValues_other": "{{count}} wycena(y)"
       },
       "routineChange": {
         "pause": "wstrzymaj",
@@ -4255,8 +4267,6 @@
         "instructions": "nowe instrukcje: {{instructions}}"
       },
       "stale": "nieaktualna",
-      "staleTargets": "{{count}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
-      "staleTargetsPartial": "Zaktualizowano {{updated}} aktywów, ale {{missing}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
       "yes": "Tak",
       "no": "Nie",
       "favorite": "Ulubione",
@@ -4354,7 +4364,17 @@
       "undoPersistFailed": "Cofnięto, ale nie udało się zapisać decyzji.",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
+      "staleTargets_few": "{{count}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
+      "staleTargets_many": "{{count}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
+      "staleTargets_other": "{{count}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
+      "conflictApplied": "Zmiana zastosowana, ale dla tej propozycji zapisano już inną decyzję.",
+      "conflictUndone": "Zmiana cofnięta, ale dla tej propozycji zapisano już inną decyzję.",
+      "staleTargetsPartial_one": "Zaktualizowano {{updated}} aktywów, ale {{missing}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
+      "staleTargetsPartial_other": "Zaktualizowano {{updated}} aktywów, ale {{missing}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
+      "staleTargetsPartial_few": "Zaktualizowano {{updated}} aktywów, ale {{missing}} docelowych aktywów już nie istnieje; poproś o nową propozycję",
+      "staleTargetsPartial_many": "Zaktualizowano {{updated}} aktywów, ale {{missing}} docelowych aktywów już nie istnieje; poproś o nową propozycję"
     },
     "conversation": {
       "rename": "Zmień nazwę",
@@ -4412,7 +4432,10 @@
         "documents": "Dokumenty",
         "voice": "Głos",
         "inUse": "W użyciu w tym obszarze roboczym",
-        "agentsUsing": "Agenci korzystający z tego dostawcy: {{count}}"
+        "agentsUsing_one": "Agenci korzystający z tego dostawcy: {{count}}",
+        "agentsUsing_few": "Agenci korzystający z tego dostawcy: {{count}}",
+        "agentsUsing_many": "Agenci korzystający z tego dostawcy: {{count}}",
+        "agentsUsing_other": "Agenci korzystający z tego dostawcy: {{count}}"
       }
     },
     "newConversation": "Nowa rozmowa",
@@ -4522,17 +4545,29 @@
       }
     },
     "working": {
-      "title": "Pracuje teraz ({{count}})",
-      "buttonBusy": "Pracuje: {{count}}",
       "writing": "Pisze odpowiedź",
       "thinking": "Myśli",
       "tool": "Używa: {{tool}}",
       "untitled": "Bez tytułu",
-      "hint": "Działa dalej przy zamkniętym czacie. Kliknij, aby otworzyć."
+      "hint": "Działa dalej przy zamkniętym czacie. Kliknij, aby otworzyć.",
+      "title_one": "Pracuje teraz ({{count}})",
+      "title_few": "Pracuje teraz ({{count}})",
+      "title_many": "Pracuje teraz ({{count}})",
+      "title_other": "Pracuje teraz ({{count}})",
+      "buttonBusy_one": "Pracuje: {{count}}",
+      "buttonBusy_few": "Pracuje: {{count}}",
+      "buttonBusy_many": "Pracuje: {{count}}",
+      "buttonBusy_other": "Pracuje: {{count}}"
     },
     "unread": {
-      "title": "Nowe odpowiedzi ({{count}})",
-      "count": "Nieprzeczytane odpowiedzi: {{count}}"
+      "title_one": "Nowe odpowiedzi ({{count}})",
+      "title_few": "Nowe odpowiedzi ({{count}})",
+      "title_many": "Nowe odpowiedzi ({{count}})",
+      "title_other": "Nowe odpowiedzi ({{count}})",
+      "count_one": "Nieprzeczytane odpowiedzi: {{count}}",
+      "count_few": "Nieprzeczytane odpowiedzi: {{count}}",
+      "count_many": "Nieprzeczytane odpowiedzi: {{count}}",
+      "count_other": "Nieprzeczytane odpowiedzi: {{count}}"
     },
     "mcpServers": {
       "title": "Serwery MCP",
@@ -4562,8 +4597,11 @@
       "status": {
         "off": "Wyłączony",
         "needsSetup": "Wymaga konfiguracji",
-        "tools": "Narzędzia: {{count}}",
-        "unchecked": "Jeszcze nie sprawdzony"
+        "unchecked": "Jeszcze nie sprawdzony",
+        "tools_one": "Narzędzia: {{count}}",
+        "tools_few": "Narzędzia: {{count}}",
+        "tools_many": "Narzędzia: {{count}}",
+        "tools_other": "Narzędzia: {{count}}"
       },
       "editTitle": "Edytuj serwer MCP",
       "addTitle": "Dodaj serwer MCP",
@@ -4572,7 +4610,9 @@
         "label": "Nazwa",
         "url": "Adres",
         "header": "Nagłówek",
-        "headerValue": "Wartość nagłówka"
+        "headerValue": "Wartość nagłówka",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Zostaw puste, aby zachować obecny adres.",
       "kept": "Wypełnione, bez zmian",
@@ -4621,12 +4661,15 @@
         "failed": "Nieudana"
       },
       "schedule": {
-        "hourly": "Co {{count}} h",
         "daily": "Codziennie o {{time}}",
         "weekly": "Co tydzień ({{days}}) o {{time}}",
         "monthly": "Co miesiąc {{day}}. dnia o {{time}}",
         "once": "Jednorazowo, {{when}}",
-        "weekdays": "W każdy dzień roboczy o {{time}}"
+        "weekdays": "W każdy dzień roboczy o {{time}}",
+        "hourly_one": "Co {{count}} h",
+        "hourly_few": "Co {{count}} h",
+        "hourly_many": "Co {{count}} h",
+        "hourly_other": "Co {{count}} h"
       },
       "frequency": {
         "hourly": "Co kilka godzin",
@@ -4726,7 +4769,10 @@
       "scopePerson": "O Tobie",
       "sourceAgent": "Nauczone",
       "sourcePerson": "Dodane przez Ciebie",
-      "usageEntries": "{{used}} z {{max}} wpisów"
+      "usageEntries_one": "{{used}} z {{max}} wpisów",
+      "usageEntries_few": "{{used}} z {{max}} wpisów",
+      "usageEntries_many": "{{used}} z {{max}} wpisów",
+      "usageEntries_other": "{{used}} z {{max}} wpisów"
     },
     "navigate": {
       "open": "Otwórz",
@@ -4824,7 +4870,10 @@
           "unreachable": "Nieosiągalny"
         },
         "subtitle": "Narzędzia spoza Securo, wbudowane lub dodane do tego obszaru roboczego.",
-        "tools": "Narzędzia: {{count}}"
+        "tools_one": "Narzędzia: {{count}}",
+        "tools_few": "Narzędzia: {{count}}",
+        "tools_many": "Narzędzia: {{count}}",
+        "tools_other": "Narzędzia: {{count}}"
       },
       "modelProviders": "Dostawcy modeli",
       "modelProvidersHint": "Skąd pochodzą odpowiedzi. Dodaj każdą usługę raz, a potem wybierz model dla każdego agenta.",
@@ -4871,7 +4920,6 @@
       "deleteAgent": "Usuń agenta",
       "editAgent": "Edytuj agenta",
       "emptyLine": "Brak agentów. Zacznij od szablonu powyżej lub utwórz agenta od zera.",
-      "filesCount": "Pliki: {{count}}",
       "listTitle": "Agenci",
       "loadFailed": "Nie udało się wczytać Twoich agentów.",
       "moreActions": "Więcej akcji dla {{name}}",
@@ -4884,8 +4932,15 @@
       "settings": "Ustawienia",
       "settingsAria": "Ustawienia dla {{name}}",
       "subtitle": "Każdy agent ma własne instrukcje, wiedzę, narzędzia i model.",
-      "threadsCount": "Wątki: {{count}}",
-      "title": "Twoi agenci"
+      "title": "Twoi agenci",
+      "filesCount_one": "Pliki: {{count}}",
+      "filesCount_few": "Pliki: {{count}}",
+      "filesCount_many": "Pliki: {{count}}",
+      "filesCount_other": "Pliki: {{count}}",
+      "threadsCount_one": "Wątki: {{count}}",
+      "threadsCount_few": "Wątki: {{count}}",
+      "threadsCount_many": "Wątki: {{count}}",
+      "threadsCount_other": "Wątki: {{count}}"
     },
     "studio": {
       "advanced": "Zaawansowane",
@@ -4893,7 +4948,6 @@
       "availability": "Dostępność",
       "backToAgents": "Wróć do agentów",
       "changesNote": "Zmiany dotyczą tylko nowych wątków. Otwarte wątki zachowują swój kontekst.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Kolor",
       "colors": {
         "amber": "Bursztyn",
@@ -4942,7 +4996,11 @@
       "temperatureInvalid": "Temperatura musi być liczbą od 0 do 2.",
       "toolsSubtitle": "Wybierz narzędzia, które ten agent może wywoływać. Propozycje zawsze czekają na Twoją zgodę.",
       "toolsTitle": "Narzędzia",
-      "usageOf": "{{current}} z {{maximum}}"
+      "usageOf": "{{current}} z {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_few": "{{count}} / {{max}}",
+      "charCount_many": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4971,9 +5029,7 @@
         "defaultTag": "Domyślny",
         "dismissed": "Odrzucono",
         "dismissedNote": "Nie wprowadzono żadnych zmian.",
-        "enabledTools": "Włączone: {{count}}",
         "file": "1 plik",
-        "files": "Pliki: {{count}}",
         "knowledge": "Wiedza",
         "label": "Kontekst wątku",
         "lastAnswer": "Ostatnia odpowiedź",
@@ -4985,13 +5041,11 @@
         "none": "Brak",
         "notSetUp": "Nie skonfigurowano:",
         "note": "1 notatka",
-        "notes": "Notatki: {{count}}",
         "pageContext": "Kontekst strony",
         "proposal": "Propozycja",
         "proposalTitle": "Propozycja: {{kind}}",
         "resets": "Reset {{date}}",
         "routine": "1 rutyna",
-        "routines": "Rutyny: {{count}}",
         "routinesLabel": "Rutyny",
         "runsInBackground": "Działa w tle",
         "setUp": "Skonfiguruj",
@@ -5007,12 +5061,31 @@
         "today": "Dzisiaj",
         "tools": "Narzędzia",
         "usage": "Użycie",
-        "usageCount": "{{current}} z {{maximum}} wiadomości",
         "waitingForYou": "Czeka na Ciebie",
         "waitingNote": "W wątku czeka jedna decyzja.",
         "work": "Praca",
         "yes": "Tak",
-        "yesterday": "Wczoraj"
+        "yesterday": "Wczoraj",
+        "enabledTools_one": "Włączone: {{count}}",
+        "enabledTools_few": "Włączone: {{count}}",
+        "enabledTools_many": "Włączone: {{count}}",
+        "enabledTools_other": "Włączone: {{count}}",
+        "files_one": "Pliki: {{count}}",
+        "files_few": "Pliki: {{count}}",
+        "files_many": "Pliki: {{count}}",
+        "files_other": "Pliki: {{count}}",
+        "notes_one": "Notatki: {{count}}",
+        "notes_few": "Notatki: {{count}}",
+        "notes_many": "Notatki: {{count}}",
+        "notes_other": "Notatki: {{count}}",
+        "routines_one": "Rutyny: {{count}}",
+        "routines_few": "Rutyny: {{count}}",
+        "routines_many": "Rutyny: {{count}}",
+        "routines_other": "Rutyny: {{count}}",
+        "usageCount_one": "{{current}} z {{maximum}} wiadomości",
+        "usageCount_few": "{{current}} z {{maximum}} wiadomości",
+        "usageCount_many": "{{current}} z {{maximum}} wiadomości",
+        "usageCount_other": "{{current}} z {{maximum}} wiadomości"
       },
       "draft": {
         "chooseAgent": "Wybierz agenta: {{name}}",
@@ -5086,14 +5159,24 @@
         "dismissed": "Odrzucono",
         "stopped": "Zatrzymano",
         "waiting": "Czeka na Ciebie",
-        "working": "Pracuje · {{time}}"
+        "working": "Pracuje · {{time}}",
+        "undone": "Cofnięto"
       },
       "time": {
         "day": "1 d",
-        "days": "{{count}} d",
-        "hours": "{{count}} godz.",
-        "minutes": "{{count}} min",
-        "now": "teraz"
+        "now": "teraz",
+        "days_one": "{{count}} d",
+        "days_few": "{{count}} d",
+        "days_many": "{{count}} d",
+        "days_other": "{{count}} d",
+        "hours_one": "{{count}} godz.",
+        "hours_few": "{{count}} godz.",
+        "hours_many": "{{count}} godz.",
+        "hours_other": "{{count}} godz.",
+        "minutes_one": "{{count}} min",
+        "minutes_few": "{{count}} min",
+        "minutes_many": "{{count}} min",
+        "minutes_other": "{{count}} min"
       },
       "timeline": {
         "copied": "Skopiowano odpowiedź",
@@ -5109,14 +5192,19 @@
           "remember": "Zapisywanie notatki w pamięci…",
           "showPage": "Otwieranie strony…",
           "step": "1 krok",
-          "steps": "Kroki: {{count}}",
           "stop": "Zatrzymaj",
           "stopAria": "Zatrzymaj tę pracę",
           "stoppedAfter": "Zatrzymano po {{time}}",
           "thinking": "Myśli",
           "worked": "Zakończono",
           "workedFor": "Zakończono po {{time}}",
-          "workingFor": "Pracuje od {{time}}"
+          "workingFor": "Pracuje od {{time}}",
+          "stepStatus": "Pracuje nad: {{step}}",
+          "steps_one": "Kroki: {{count}}",
+          "steps_few": "Kroki: {{count}}",
+          "steps_many": "Kroki: {{count}}",
+          "steps_other": "Kroki: {{count}}",
+          "working": "Pracuje"
         },
         "tokens": {
           "compactBoth": "{{input}} wejście · {{output}} wyjście",
@@ -5132,7 +5220,8 @@
         },
         "feedbackFailed": "Nie udało się zapisać oceny. Spróbuj ponownie.",
         "regenerate": "Wygeneruj odpowiedź ponownie",
-        "followUps": "Sugestie dalszych pytań"
+        "followUps": "Sugestie dalszych pytań",
+        "regenerateAttachments": "To pytanie miało załączone pliki, które nie są zapisywane. Zapytaj ponownie z załączonymi plikami, aby wygenerować odpowiedź od nowa."
       }
     },
     "off": {

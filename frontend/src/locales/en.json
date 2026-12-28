@@ -3981,7 +3981,6 @@
       "unpinTitle": "Unpin",
       "ready": "ready",
       "failed": "failed",
-      "chunks": "{{count}} chunks",
       "addedOn": "Added {{date}}",
       "emptyQuiet": "No knowledge files yet. Upload a PDF, Markdown or text file to give this agent a reference.",
       "pin": "Pin (always include in context)",
@@ -3997,7 +3996,9 @@
       "statusProcessing": "Processing",
       "statusReady": "Ready",
       "unpin": "Unpin",
-      "unpinAria": "Unpin {{title}}"
+      "unpinAria": "Unpin {{title}}",
+      "chunks_one": "{{count}} chunk",
+      "chunks_other": "{{count}} chunks"
     },
     "tools": {
       "title": "Tools",
@@ -4017,11 +4018,12 @@
       "emptyQuiet": "No tools discovered. Connect an MCP server to let this agent use more of Securo.",
       "filter": "Filter tools",
       "footNote": "Tools come from your MCP servers. Proposal tools only draft a change until you approve it.",
-      "groupCount": "{{count}} tools",
       "loadFailed": "Couldn't load the tools.",
       "noMatches": "No tools match this filter.",
       "proposeTag": "Proposal",
-      "reset": "Reset"
+      "reset": "Reset",
+      "groupCount_one": "{{count}} tool",
+      "groupCount_other": "{{count}} tools"
     },
     "chat": {
       "placeholder": "Talk to {{name}}...",
@@ -4095,7 +4097,6 @@
         "update_transaction": "Edit transaction"
       },
       "summary": {
-        "categorize": "{{count}} transaction(s) → {{category}}",
         "createCategory": "“{{name}}”",
         "createBudget": "{{category}}: {{amount}} for {{month}}",
         "createPayeeRule": "matches “{{pattern}}” → {{category}}",
@@ -4125,12 +4126,17 @@
         "runRoutine": "Run \"{{name}}\" now; its report arrives as a notification",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "Archive {{count}} asset(s): {{names}}",
-        "unarchiveAssets": "Restore {{count}} asset(s): {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "purchase {{amount}} on {{date}}",
-        "assetBackfillValues": "{{count}} value snapshot(s)",
-        "regenerateGrowth": "regenerate growth history"
+        "regenerateGrowth": "regenerate growth history",
+        "categorize_one": "{{count}} transaction → {{category}}",
+        "categorize_other": "{{count}} transactions → {{category}}",
+        "archiveAssets_one": "Archive {{count}} asset: {{names}}",
+        "archiveAssets_other": "Archive {{count}} assets: {{names}}",
+        "unarchiveAssets_one": "Restore {{count}} asset: {{names}}",
+        "unarchiveAssets_other": "Restore {{count}} assets: {{names}}",
+        "assetBackfillValues_one": "{{count}} value snapshot",
+        "assetBackfillValues_other": "{{count}} value snapshots"
       },
       "routineChange": {
         "pause": "pause it",
@@ -4139,8 +4145,6 @@
         "instructions": "new instructions: {{instructions}}"
       },
       "stale": "stale",
-      "staleTargets": "{{count}} target asset(s) no longer exist; ask for a new proposal",
-      "staleTargetsPartial": "{{updated}} asset(s) updated, but {{missing}} target asset(s) no longer exist; ask for a new proposal",
       "yes": "Yes",
       "no": "No",
       "favorite": "Favorite",
@@ -4238,7 +4242,13 @@
       "undoPersistFailed": "Reversed, but couldn't save the decision.",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} target asset no longer exists; ask for a new proposal",
+      "staleTargets_other": "{{count}} target assets no longer exist; ask for a new proposal",
+      "conflictApplied": "Change applied, but another decision was already recorded for this proposal.",
+      "conflictUndone": "Change reversed, but another decision was already recorded for this proposal.",
+      "staleTargetsPartial_one": "Updated {{updated}}; {{missing}} target asset no longer exists; ask for a new proposal",
+      "staleTargetsPartial_other": "Updated {{updated}}; {{missing}} target assets no longer exist; ask for a new proposal"
     },
     "conversation": {
       "rename": "Rename",
@@ -4318,7 +4328,8 @@
         "documents": "Documents",
         "voice": "Voice",
         "inUse": "In use in this workspace",
-        "agentsUsing": "Agents using this provider: {{count}}"
+        "agentsUsing_one": "Agents using this provider: {{count}}",
+        "agentsUsing_other": "Agents using this provider: {{count}}"
       }
     },
     "voice": {
@@ -4380,17 +4391,21 @@
       "preview": "Preview {{name}}"
     },
     "working": {
-      "title": "Working now ({{count}})",
-      "buttonBusy": "At work: {{count}}",
       "writing": "Writing the answer",
       "thinking": "Thinking",
       "tool": "Using {{tool}}",
       "untitled": "Untitled",
-      "hint": "Keeps going with the chat closed. Click to open it."
+      "hint": "Keeps going with the chat closed. Click to open it.",
+      "title_one": "Working now ({{count}})",
+      "title_other": "Working now ({{count}})",
+      "buttonBusy_one": "At work: {{count}}",
+      "buttonBusy_other": "At work: {{count}}"
     },
     "unread": {
-      "title": "New answers ({{count}})",
-      "count": "Unread answers: {{count}}"
+      "title_one": "New answers ({{count}})",
+      "title_other": "New answers ({{count}})",
+      "count_one": "Unread answers: {{count}}",
+      "count_other": "Unread answers: {{count}}"
     },
     "mcpServers": {
       "title": "MCP servers",
@@ -4420,8 +4435,9 @@
       "status": {
         "off": "Off",
         "needsSetup": "Needs setup",
-        "tools": "Tools: {{count}}",
-        "unchecked": "Not checked yet"
+        "unchecked": "Not checked yet",
+        "tools_one": "Tools: {{count}}",
+        "tools_other": "Tools: {{count}}"
       },
       "editTitle": "Edit MCP server",
       "addTitle": "Add an MCP server",
@@ -4430,7 +4446,9 @@
         "label": "Name",
         "url": "Address",
         "header": "Header",
-        "headerValue": "Header value"
+        "headerValue": "Header value",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Leave blank to keep the current address.",
       "kept": "Filled in, kept as is",
@@ -4479,12 +4497,13 @@
         "failed": "Failed"
       },
       "schedule": {
-        "hourly": "Every {{count}} h",
         "daily": "Every day at {{time}}",
         "weekly": "Every week ({{days}}) at {{time}}",
         "monthly": "Every month on day {{day}} at {{time}}",
         "once": "Once, {{when}}",
-        "weekdays": "Every weekday at {{time}}"
+        "weekdays": "Every weekday at {{time}}",
+        "hourly_one": "Every {{count}} h",
+        "hourly_other": "Every {{count}} h"
       },
       "frequency": {
         "hourly": "Every few hours",
@@ -4584,7 +4603,8 @@
       "scopePerson": "About you",
       "sourceAgent": "Learned",
       "sourcePerson": "Added by you",
-      "usageEntries": "{{used}} of {{max}} entries"
+      "usageEntries_one": "{{used}} of {{max}} entry",
+      "usageEntries_other": "{{used}} of {{max}} entries"
     },
     "navigate": {
       "open": "Open",
@@ -4682,7 +4702,8 @@
           "unreachable": "Unreachable"
         },
         "subtitle": "Tools beyond Securo's own, built in or added to this workspace.",
-        "tools": "{{count}} tools"
+        "tools_one": "{{count}} tool",
+        "tools_other": "{{count}} tools"
       },
       "modelProviders": "Model providers",
       "modelProvidersHint": "Where answers come from. Add each service once, then pick a model per agent.",
@@ -4729,7 +4750,6 @@
       "deleteAgent": "Delete agent",
       "editAgent": "Edit agent",
       "emptyLine": "No agents yet. Start from a template above or create one from scratch.",
-      "filesCount": "{{count}} files",
       "listTitle": "Agents",
       "loadFailed": "Couldn't load your agents.",
       "moreActions": "More actions for {{name}}",
@@ -4742,8 +4762,11 @@
       "settings": "Settings",
       "settingsAria": "Settings for {{name}}",
       "subtitle": "Each agent has its own instructions, knowledge, tools and model.",
-      "threadsCount": "{{count}} threads",
-      "title": "Your agents"
+      "title": "Your agents",
+      "filesCount_one": "{{count}} file",
+      "filesCount_other": "{{count}} files",
+      "threadsCount_one": "{{count}} thread",
+      "threadsCount_other": "{{count}} threads"
     },
     "studio": {
       "advanced": "Advanced",
@@ -4751,7 +4774,6 @@
       "availability": "Availability",
       "backToAgents": "Back to agents",
       "changesNote": "Changes apply to new threads only. Open threads keep their context.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Colour",
       "colors": {
         "amber": "Amber",
@@ -4800,7 +4822,9 @@
       "temperatureInvalid": "Temperature must be a number between 0 and 2.",
       "toolsSubtitle": "Choose which tools this agent may call. Proposals always wait for your approval.",
       "toolsTitle": "Tools",
-      "usageOf": "{{current}} of {{maximum}}"
+      "usageOf": "{{current}} of {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4829,9 +4853,7 @@
         "defaultTag": "Default",
         "dismissed": "Dismissed",
         "dismissedNote": "No changes were made.",
-        "enabledTools": "{{count}} enabled",
         "file": "1 file",
-        "files": "{{count}} files",
         "knowledge": "Knowledge",
         "label": "Thread context",
         "lastAnswer": "Last answer",
@@ -4843,13 +4865,11 @@
         "none": "None",
         "notSetUp": "Not set up:",
         "note": "1 note",
-        "notes": "{{count}} notes",
         "pageContext": "Page context",
         "proposal": "Proposal",
         "proposalTitle": "{{kind}} proposal",
         "resets": "Resets {{date}}",
         "routine": "1 routine",
-        "routines": "{{count}} routines",
         "routinesLabel": "Routines",
         "runsInBackground": "Runs in background",
         "setUp": "Set up",
@@ -4865,12 +4885,21 @@
         "today": "Today",
         "tools": "Tools",
         "usage": "Usage",
-        "usageCount": "{{current}} of {{maximum}} messages",
         "waitingForYou": "Waiting for you",
         "waitingNote": "One decision is waiting in the thread.",
         "work": "Work",
         "yes": "Yes",
-        "yesterday": "Yesterday"
+        "yesterday": "Yesterday",
+        "enabledTools_one": "{{count}} enabled",
+        "enabledTools_other": "{{count}} enabled",
+        "files_one": "{{count}} file",
+        "files_other": "{{count}} files",
+        "notes_one": "{{count}} note",
+        "notes_other": "{{count}} notes",
+        "routines_one": "{{count}} routine",
+        "routines_other": "{{count}} routines",
+        "usageCount_one": "{{current}} of {{maximum}} message",
+        "usageCount_other": "{{current}} of {{maximum}} messages"
       },
       "draft": {
         "chooseAgent": "Choose agent: {{name}}",
@@ -4944,14 +4973,18 @@
         "dismissed": "Dismissed",
         "stopped": "Stopped",
         "waiting": "Waiting for you",
-        "working": "Working · {{time}}"
+        "working": "Working · {{time}}",
+        "undone": "Undone"
       },
       "time": {
         "day": "1d",
-        "days": "{{count}}d",
-        "hours": "{{count}}h",
-        "minutes": "{{count}}m",
-        "now": "now"
+        "now": "now",
+        "days_one": "{{count}}d",
+        "days_other": "{{count}}d",
+        "hours_one": "{{count}}h",
+        "hours_other": "{{count}}h",
+        "minutes_one": "{{count}}m",
+        "minutes_other": "{{count}}m"
       },
       "timeline": {
         "copied": "Answer copied",
@@ -4967,14 +5000,17 @@
           "remember": "Saving a memory note…",
           "showPage": "Opening a page…",
           "step": "1 step",
-          "steps": "{{count}} steps",
           "stop": "Stop",
           "stopAria": "Stop this work",
           "stoppedAfter": "Stopped after {{time}}",
           "thinking": "Thinking",
           "worked": "Worked",
           "workedFor": "Worked for {{time}}",
-          "workingFor": "Working for {{time}}"
+          "workingFor": "Working for {{time}}",
+          "stepStatus": "Working on {{step}}",
+          "steps_one": "{{count}} step",
+          "steps_other": "{{count}} steps",
+          "working": "Working"
         },
         "tokens": {
           "compactBoth": "{{input}} in · {{output}} out",
@@ -4990,7 +5026,8 @@
         },
         "feedbackFailed": "Couldn't save your rating. Try again.",
         "regenerate": "Regenerate answer",
-        "followUps": "Suggested follow-ups"
+        "followUps": "Suggested follow-ups",
+        "regenerateAttachments": "This question had attached files that are not stored. Ask again with the files attached to regenerate the answer."
       }
     },
     "off": {

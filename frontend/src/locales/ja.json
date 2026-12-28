@@ -3981,7 +3981,6 @@
       "unpinTitle": "ピンを外す",
       "ready": "準備完了",
       "failed": "失敗",
-      "chunks": "{{count}}チャンク",
       "addedOn": "{{date}} に追加",
       "emptyQuiet": "ナレッジファイルはまだありません。PDF、Markdown、テキストファイルをアップロードして、このエージェントに参考資料を渡してください。",
       "pin": "ピン留め（常にコンテキストに含める）",
@@ -3997,7 +3996,9 @@
       "statusProcessing": "処理中",
       "statusReady": "準備完了",
       "unpin": "ピンを外す",
-      "unpinAria": "{{title}} のピンを外す"
+      "unpinAria": "{{title}} のピンを外す",
+      "chunks_one": "{{count}}チャンク",
+      "chunks_other": "{{count}}チャンク"
     },
     "tools": {
       "title": "ツール",
@@ -4017,11 +4018,12 @@
       "emptyQuiet": "ツールが見つかりません。MCP サーバーを接続すると、このエージェントが Securo のより多くの機能を使えます。",
       "filter": "ツールを絞り込む",
       "footNote": "ツールは MCP サーバーから提供されます。提案ツールは承認するまで変更の下書きのみを作成します。",
-      "groupCount": "{{count}} 個のツール",
       "loadFailed": "ツールを読み込めませんでした。",
       "noMatches": "このフィルターに一致するツールはありません。",
       "proposeTag": "提案",
-      "reset": "リセット"
+      "reset": "リセット",
+      "groupCount_one": "{{count}} 個のツール",
+      "groupCount_other": "{{count}} 個のツール"
     },
     "chat": {
       "placeholder": "{{name}}に話しかける...",
@@ -4095,7 +4097,6 @@
         "update_transaction": "取引を編集"
       },
       "summary": {
-        "categorize": "{{count}}件の取引 → {{category}}",
         "createCategory": "「{{name}}」",
         "createBudget": "{{category}}: {{month}}の予算{{amount}}",
         "createPayeeRule": "「{{pattern}}」に一致 → {{category}}",
@@ -4125,12 +4126,17 @@
         "runRoutine": "「{{name}}」を今すぐ実行。レポートは通知で届きます",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "{{count}}件の資産をアーカイブ: {{names}}",
-        "unarchiveAssets": "{{count}}件の資産を復元: {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "{{date}}に{{amount}}で購入",
-        "assetBackfillValues": "{{count}}件の評価履歴",
-        "regenerateGrowth": "成長履歴を再生成"
+        "regenerateGrowth": "成長履歴を再生成",
+        "categorize_one": "{{count}}件の取引 → {{category}}",
+        "categorize_other": "{{count}}件の取引 → {{category}}",
+        "archiveAssets_one": "{{count}}件の資産をアーカイブ: {{names}}",
+        "archiveAssets_other": "{{count}}件の資産をアーカイブ: {{names}}",
+        "unarchiveAssets_one": "{{count}}件の資産を復元: {{names}}",
+        "unarchiveAssets_other": "{{count}}件の資産を復元: {{names}}",
+        "assetBackfillValues_one": "{{count}}件の評価履歴",
+        "assetBackfillValues_other": "{{count}}件の評価履歴"
       },
       "routineChange": {
         "pause": "一時停止",
@@ -4139,8 +4145,6 @@
         "instructions": "新しい指示: {{instructions}}"
       },
       "stale": "期限切れ",
-      "staleTargets": "{{count}} 件の対象資産はすでに存在しません。新しい提案を依頼してください",
-      "staleTargetsPartial": "{{updated}} 件の資産を更新しましたが、{{missing}} 件の対象資産はすでに存在しません。新しい提案を依頼してください",
       "yes": "はい",
       "no": "いいえ",
       "favorite": "お気に入り",
@@ -4238,7 +4242,13 @@
       "undoPersistFailed": "元に戻しましたが、決定を保存できませんでした。",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} 件の対象資産はすでに存在しません。新しい提案を依頼してください",
+      "staleTargets_other": "{{count}} 件の対象資産はすでに存在しません。新しい提案を依頼してください",
+      "conflictApplied": "変更を適用しましたが、この提案には別の決定がすでに記録されています。",
+      "conflictUndone": "変更を取り消しましたが、この提案には別の決定がすでに記録されています。",
+      "staleTargetsPartial_one": "{{updated}} 件の資産を更新しましたが、{{missing}} 件の対象資産はすでに存在しません。新しい提案を依頼してください",
+      "staleTargetsPartial_other": "{{updated}} 件の資産を更新しましたが、{{missing}} 件の対象資産はすでに存在しません。新しい提案を依頼してください"
     },
     "conversation": {
       "rename": "名前を変更",
@@ -4318,7 +4328,8 @@
         "documents": "書類",
         "voice": "音声",
         "inUse": "このワークスペースで使用中",
-        "agentsUsing": "このプロバイダーを使うエージェント：{{count}}"
+        "agentsUsing_one": "このプロバイダーを使うエージェント：{{count}}",
+        "agentsUsing_other": "このプロバイダーを使うエージェント：{{count}}"
       }
     },
     "voice": {
@@ -4380,17 +4391,21 @@
       "preview": "{{name}} をプレビュー"
     },
     "working": {
-      "title": "作業中 ({{count}})",
-      "buttonBusy": "作業中: {{count}}",
       "writing": "回答を書いています",
       "thinking": "考えています",
       "tool": "{{tool}} を使用中",
       "untitled": "無題",
-      "hint": "チャットを閉じても続きます。クリックで開きます。"
+      "hint": "チャットを閉じても続きます。クリックで開きます。",
+      "title_one": "作業中 ({{count}})",
+      "title_other": "作業中 ({{count}})",
+      "buttonBusy_one": "作業中: {{count}}",
+      "buttonBusy_other": "作業中: {{count}}"
     },
     "unread": {
-      "title": "新しい回答 ({{count}})",
-      "count": "未読の回答: {{count}}"
+      "title_one": "新しい回答 ({{count}})",
+      "title_other": "新しい回答 ({{count}})",
+      "count_one": "未読の回答: {{count}}",
+      "count_other": "未読の回答: {{count}}"
     },
     "mcpServers": {
       "title": "MCP サーバー",
@@ -4420,8 +4435,9 @@
       "status": {
         "off": "オフ",
         "needsSetup": "設定が必要",
-        "tools": "ツール: {{count}}",
-        "unchecked": "未確認"
+        "unchecked": "未確認",
+        "tools_one": "ツール: {{count}}",
+        "tools_other": "ツール: {{count}}"
       },
       "editTitle": "MCP サーバーを編集",
       "addTitle": "MCP サーバーを追加",
@@ -4430,7 +4446,9 @@
         "label": "名前",
         "url": "アドレス",
         "header": "ヘッダー",
-        "headerValue": "ヘッダーの値"
+        "headerValue": "ヘッダーの値",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "現在のアドレスのままにするには空欄にします。",
       "kept": "入力済み、そのまま保持",
@@ -4479,12 +4497,13 @@
         "failed": "失敗"
       },
       "schedule": {
-        "hourly": "{{count}} 時間ごと",
         "daily": "毎日 {{time}}",
         "weekly": "毎週 ({{days}}) {{time}}",
         "monthly": "毎月 {{day}} 日 {{time}}",
         "once": "1 回のみ、{{when}}",
-        "weekdays": "平日毎日 {{time}}"
+        "weekdays": "平日毎日 {{time}}",
+        "hourly_one": "{{count}} 時間ごと",
+        "hourly_other": "{{count}} 時間ごと"
       },
       "frequency": {
         "hourly": "数時間ごと",
@@ -4584,7 +4603,8 @@
       "scopePerson": "あなたについて",
       "sourceAgent": "学習済み",
       "sourcePerson": "あなたが追加",
-      "usageEntries": "{{used}} / {{max}} 件"
+      "usageEntries_one": "{{used}} / {{max}} 件",
+      "usageEntries_other": "{{used}} / {{max}} 件"
     },
     "navigate": {
       "open": "開く",
@@ -4682,7 +4702,8 @@
           "unreachable": "到達不可"
         },
         "subtitle": "Securo 自身のツールに加えて、組み込みまたはこのワークスペースに追加されたツールです。",
-        "tools": "{{count}} 個のツール"
+        "tools_one": "{{count}} 個のツール",
+        "tools_other": "{{count}} 個のツール"
       },
       "modelProviders": "モデルプロバイダー",
       "modelProvidersHint": "回答の出どころです。各サービスを一度追加すれば、エージェントごとにモデルを選べます。",
@@ -4729,7 +4750,6 @@
       "deleteAgent": "エージェントを削除",
       "editAgent": "エージェントを編集",
       "emptyLine": "エージェントはまだありません。上のテンプレートから始めるか、新規に作成してください。",
-      "filesCount": "{{count}} ファイル",
       "listTitle": "エージェント",
       "loadFailed": "エージェントを読み込めませんでした。",
       "moreActions": "{{name}} のその他の操作",
@@ -4742,8 +4762,11 @@
       "settings": "設定",
       "settingsAria": "{{name}} の設定",
       "subtitle": "各エージェントは独自の指示、ナレッジ、ツール、モデルを持ちます。",
-      "threadsCount": "{{count}} スレッド",
-      "title": "あなたのエージェント"
+      "title": "あなたのエージェント",
+      "filesCount_one": "{{count}} ファイル",
+      "filesCount_other": "{{count}} ファイル",
+      "threadsCount_one": "{{count}} スレッド",
+      "threadsCount_other": "{{count}} スレッド"
     },
     "studio": {
       "advanced": "詳細設定",
@@ -4751,7 +4774,6 @@
       "availability": "公開範囲",
       "backToAgents": "エージェントに戻る",
       "changesNote": "変更は新しいスレッドにのみ適用されます。開いているスレッドは現在のコンテキストを保ちます。",
-      "charCount": "{{count}} / {{max}}",
       "color": "色",
       "colors": {
         "amber": "アンバー",
@@ -4800,7 +4822,9 @@
       "temperatureInvalid": "温度は 0 から 2 の数値にしてください。",
       "toolsSubtitle": "このエージェントが呼び出せるツールを選択します。提案は必ずあなたの承認を待ちます。",
       "toolsTitle": "ツール",
-      "usageOf": "{{current}} / {{maximum}}"
+      "usageOf": "{{current}} / {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4829,9 +4853,7 @@
         "defaultTag": "既定",
         "dismissed": "却下済み",
         "dismissedNote": "変更は行われませんでした。",
-        "enabledTools": "{{count}} 件有効",
         "file": "1 ファイル",
-        "files": "{{count}} ファイル",
         "knowledge": "ナレッジ",
         "label": "スレッドのコンテキスト",
         "lastAnswer": "最後の回答",
@@ -4843,13 +4865,11 @@
         "none": "なし",
         "notSetUp": "未設定:",
         "note": "1 件のメモ",
-        "notes": "{{count}} 件のメモ",
         "pageContext": "ページのコンテキスト",
         "proposal": "提案",
         "proposalTitle": "{{kind}}の提案",
         "resets": "{{date}} にリセット",
         "routine": "1 ルーティン",
-        "routines": "{{count}} ルーティン",
         "routinesLabel": "ルーティン",
         "runsInBackground": "バックグラウンドで実行",
         "setUp": "設定",
@@ -4865,12 +4885,21 @@
         "today": "今日",
         "tools": "ツール",
         "usage": "使用状況",
-        "usageCount": "{{current}} / {{maximum}} メッセージ",
         "waitingForYou": "確認待ち",
         "waitingNote": "スレッドで確認待ちの決定が1つあります。",
         "work": "作業",
         "yes": "はい",
-        "yesterday": "昨日"
+        "yesterday": "昨日",
+        "enabledTools_one": "{{count}} 件有効",
+        "enabledTools_other": "{{count}} 件有効",
+        "files_one": "{{count}} ファイル",
+        "files_other": "{{count}} ファイル",
+        "notes_one": "{{count}} 件のメモ",
+        "notes_other": "{{count}} 件のメモ",
+        "routines_one": "{{count}} ルーティン",
+        "routines_other": "{{count}} ルーティン",
+        "usageCount_one": "{{current}} / {{maximum}} メッセージ",
+        "usageCount_other": "{{current}} / {{maximum}} メッセージ"
       },
       "draft": {
         "chooseAgent": "エージェントを選択: {{name}}",
@@ -4944,14 +4973,18 @@
         "dismissed": "却下済み",
         "stopped": "停止",
         "waiting": "確認待ち",
-        "working": "作業中 · {{time}}"
+        "working": "作業中 · {{time}}",
+        "undone": "元に戻しました"
       },
       "time": {
         "day": "1日",
-        "days": "{{count}}日",
-        "hours": "{{count}}時間",
-        "minutes": "{{count}}分",
-        "now": "今"
+        "now": "今",
+        "days_one": "{{count}}日",
+        "days_other": "{{count}}日",
+        "hours_one": "{{count}}時間",
+        "hours_other": "{{count}}時間",
+        "minutes_one": "{{count}}分",
+        "minutes_other": "{{count}}分"
       },
       "timeline": {
         "copied": "回答をコピーしました",
@@ -4967,14 +5000,17 @@
           "remember": "メモリーを保存中…",
           "showPage": "ページを開いています…",
           "step": "1 ステップ",
-          "steps": "{{count}} ステップ",
           "stop": "停止",
           "stopAria": "この作業を停止",
           "stoppedAfter": "{{time}} 後に停止",
           "thinking": "考え中",
           "worked": "作業完了",
           "workedFor": "{{time}} 作業",
-          "workingFor": "{{time}} 作業中"
+          "workingFor": "{{time}} 作業中",
+          "stepStatus": "{{step}} を実行中",
+          "steps_one": "{{count}} ステップ",
+          "steps_other": "{{count}} ステップ",
+          "working": "作業中"
         },
         "tokens": {
           "compactBoth": "入力 {{input}} · 出力 {{output}}",
@@ -4990,7 +5026,8 @@
         },
         "feedbackFailed": "評価を保存できませんでした。もう一度お試しください。",
         "regenerate": "回答を再生成",
-        "followUps": "次の質問の候補"
+        "followUps": "次の質問の候補",
+        "regenerateAttachments": "この質問には保存されない添付ファイルがありました。ファイルを添付して質問し直すと、回答を再生成できます。"
       }
     },
     "off": {

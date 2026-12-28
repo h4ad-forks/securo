@@ -3983,7 +3983,6 @@
       "unpinTitle": "Losmaken",
       "ready": "klaar",
       "failed": "mislukt",
-      "chunks": "{{count}} brokken",
       "addedOn": "Toegevoegd op {{date}}",
       "emptyQuiet": "Nog geen kennisbestanden. Upload een PDF-, Markdown- of tekstbestand om deze agent een referentie te geven.",
       "pin": "Pin (altijd in context opnemen)",
@@ -3999,7 +3998,9 @@
       "statusProcessing": "Wordt verwerkt",
       "statusReady": "Gereed",
       "unpin": "Losmaken",
-      "unpinAria": "{{title}} losmaken"
+      "unpinAria": "{{title}} losmaken",
+      "chunks_one": "{{count}} brokken",
+      "chunks_other": "{{count}} brokken"
     },
     "tools": {
       "title": "Gereedschap",
@@ -4019,11 +4020,12 @@
       "emptyQuiet": "Geen gereedschap gevonden. Verbind een MCP-server zodat deze agent meer van Securo kan gebruiken.",
       "filter": "Gereedschap filteren",
       "footNote": "Gereedschap komt van je MCP-servers. Voorstelgereedschap ontwerpt alleen een wijziging tot je die goedkeurt.",
-      "groupCount": "{{count}} gereedschappen",
       "loadFailed": "Kan het gereedschap niet laden.",
       "noMatches": "Geen gereedschap komt overeen met dit filter.",
       "proposeTag": "Voorstel",
-      "reset": "Herstellen"
+      "reset": "Herstellen",
+      "groupCount_one": "{{count}} gereedschappen",
+      "groupCount_other": "{{count}} gereedschappen"
     },
     "chat": {
       "placeholder": "Praat met {{name}}...",
@@ -4097,7 +4099,6 @@
         "update_transaction": "Transactie bewerken"
       },
       "summary": {
-        "categorize": "{{count}} transactie(s) → {{category}}",
         "createCategory": "“{{name}}”",
         "createBudget": "{{category}}: {{amount}} voor {{month}}",
         "createPayeeRule": "komt overeen met “{{pattern}}” → {{category}}",
@@ -4127,12 +4128,17 @@
         "runRoutine": "\"{{name}}\" nu uitvoeren; het verslag komt als melding",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "{{count}} activum/activa archiveren: {{names}}",
-        "unarchiveAssets": "{{count}} activum/activa herstellen: {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "aankoop {{amount}} op {{date}}",
-        "assetBackfillValues": "{{count}} waardemoment(en)",
-        "regenerateGrowth": "groeigeschiedenis opnieuw genereren"
+        "regenerateGrowth": "groeigeschiedenis opnieuw genereren",
+        "categorize_one": "{{count}} transactie(s) → {{category}}",
+        "categorize_other": "{{count}} transactie(s) → {{category}}",
+        "archiveAssets_one": "{{count}} activum/activa archiveren: {{names}}",
+        "archiveAssets_other": "{{count}} activum/activa archiveren: {{names}}",
+        "unarchiveAssets_one": "{{count}} activum/activa herstellen: {{names}}",
+        "unarchiveAssets_other": "{{count}} activum/activa herstellen: {{names}}",
+        "assetBackfillValues_one": "{{count}} waardemoment(en)",
+        "assetBackfillValues_other": "{{count}} waardemoment(en)"
       },
       "routineChange": {
         "pause": "pauzeren",
@@ -4141,8 +4147,6 @@
         "instructions": "nieuwe instructies: {{instructions}}"
       },
       "stale": "verouderd",
-      "staleTargets": "{{count}} doelactivum(a) bestaan niet meer; vraag een nieuw voorstel aan",
-      "staleTargetsPartial": "{{updated}} activum(a) bijgewerkt, maar {{missing}} doelactivum(a) bestaan niet meer; vraag een nieuw voorstel aan",
       "yes": "Ja",
       "no": "Nee",
       "favorite": "Favoriet",
@@ -4240,7 +4244,13 @@
       "undoPersistFailed": "Ongedaan gemaakt, maar kan de beslissing niet opslaan.",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} doelactivum(a) bestaan niet meer; vraag een nieuw voorstel aan",
+      "staleTargets_other": "{{count}} doelactivum(a) bestaan niet meer; vraag een nieuw voorstel aan",
+      "conflictApplied": "Wijziging toegepast, maar voor dit voorstel was al een andere beslissing vastgelegd.",
+      "conflictUndone": "Wijziging ongedaan gemaakt, maar voor dit voorstel was al een andere beslissing vastgelegd.",
+      "staleTargetsPartial_one": "{{updated}} activum(a) bijgewerkt, maar {{missing}} doelactivum(a) bestaan niet meer; vraag een nieuw voorstel aan",
+      "staleTargetsPartial_other": "{{updated}} activum(a) bijgewerkt, maar {{missing}} doelactivum(a) bestaan niet meer; vraag een nieuw voorstel aan"
     },
     "conversation": {
       "rename": "Hernoemen",
@@ -4320,7 +4330,8 @@
         "documents": "Documenten",
         "voice": "Spraak",
         "inUse": "In gebruik in deze werkruimte",
-        "agentsUsing": "Agents die deze provider gebruiken: {{count}}"
+        "agentsUsing_one": "Agents die deze provider gebruiken: {{count}}",
+        "agentsUsing_other": "Agents die deze provider gebruiken: {{count}}"
       }
     },
     "voice": {
@@ -4382,17 +4393,21 @@
       "preview": "Voorbeeld van {{name}}"
     },
     "working": {
-      "title": "Nu aan het werk ({{count}})",
-      "buttonBusy": "Aan het werk: {{count}}",
       "writing": "Schrijft het antwoord",
       "thinking": "Denkt na",
       "tool": "Gebruikt {{tool}}",
       "untitled": "Zonder titel",
-      "hint": "Gaat door met de chat dicht. Klik om te openen."
+      "hint": "Gaat door met de chat dicht. Klik om te openen.",
+      "title_one": "Nu aan het werk ({{count}})",
+      "title_other": "Nu aan het werk ({{count}})",
+      "buttonBusy_one": "Aan het werk: {{count}}",
+      "buttonBusy_other": "Aan het werk: {{count}}"
     },
     "unread": {
-      "title": "Nieuwe antwoorden ({{count}})",
-      "count": "Ongelezen antwoorden: {{count}}"
+      "title_one": "Nieuwe antwoorden ({{count}})",
+      "title_other": "Nieuwe antwoorden ({{count}})",
+      "count_one": "Ongelezen antwoorden: {{count}}",
+      "count_other": "Ongelezen antwoorden: {{count}}"
     },
     "mcpServers": {
       "title": "MCP-servers",
@@ -4422,8 +4437,9 @@
       "status": {
         "off": "Uit",
         "needsSetup": "Instellen nodig",
-        "tools": "Tools: {{count}}",
-        "unchecked": "Nog niet gecontroleerd"
+        "unchecked": "Nog niet gecontroleerd",
+        "tools_one": "Tools: {{count}}",
+        "tools_other": "Tools: {{count}}"
       },
       "editTitle": "MCP-server bewerken",
       "addTitle": "Een MCP-server toevoegen",
@@ -4432,7 +4448,9 @@
         "label": "Naam",
         "url": "Adres",
         "header": "Header",
-        "headerValue": "Headerwaarde"
+        "headerValue": "Headerwaarde",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Laat leeg om het huidige adres te houden.",
       "kept": "Ingevuld, blijft zo",
@@ -4481,12 +4499,13 @@
         "failed": "Mislukt"
       },
       "schedule": {
-        "hourly": "Elke {{count}} u",
         "daily": "Elke dag om {{time}}",
         "weekly": "Elke week ({{days}}) om {{time}}",
         "monthly": "Elke maand op dag {{day}} om {{time}}",
         "once": "Eenmalig, {{when}}",
-        "weekdays": "Elke werkdag om {{time}}"
+        "weekdays": "Elke werkdag om {{time}}",
+        "hourly_one": "Elke {{count}} u",
+        "hourly_other": "Elke {{count}} u"
       },
       "frequency": {
         "hourly": "Om de paar uur",
@@ -4586,7 +4605,8 @@
       "scopePerson": "Over jou",
       "sourceAgent": "Geleerd",
       "sourcePerson": "Door jou toegevoegd",
-      "usageEntries": "{{used}} van {{max}} items"
+      "usageEntries_one": "{{used}} van {{max}} items",
+      "usageEntries_other": "{{used}} van {{max}} items"
     },
     "navigate": {
       "open": "Openen",
@@ -4684,7 +4704,8 @@
           "unreachable": "Onbereikbaar"
         },
         "subtitle": "Gereedschap naast dat van Securo, ingebouwd of toegevoegd aan deze werkruimte.",
-        "tools": "{{count}} tools"
+        "tools_one": "{{count}} tools",
+        "tools_other": "{{count}} tools"
       },
       "modelProviders": "Modelproviders",
       "modelProvidersHint": "Waar antwoorden vandaan komen. Voeg elke dienst één keer toe en kies dan per agent een model.",
@@ -4731,7 +4752,6 @@
       "deleteAgent": "Agent verwijderen",
       "editAgent": "Agent bewerken",
       "emptyLine": "Nog geen agents. Begin met een sjabloon hierboven of maak er een vanaf nul.",
-      "filesCount": "{{count}} bestanden",
       "listTitle": "Agents",
       "loadFailed": "Kan je agents niet laden.",
       "moreActions": "Meer acties voor {{name}}",
@@ -4744,8 +4764,11 @@
       "settings": "Instellingen",
       "settingsAria": "Instellingen voor {{name}}",
       "subtitle": "Elke agent heeft eigen instructies, kennis, gereedschap en een eigen model.",
-      "threadsCount": "{{count}} gesprekken",
-      "title": "Je agents"
+      "title": "Je agents",
+      "filesCount_one": "{{count}} bestanden",
+      "filesCount_other": "{{count}} bestanden",
+      "threadsCount_one": "{{count}} gesprekken",
+      "threadsCount_other": "{{count}} gesprekken"
     },
     "studio": {
       "advanced": "Geavanceerd",
@@ -4753,7 +4776,6 @@
       "availability": "Beschikbaarheid",
       "backToAgents": "Terug naar agents",
       "changesNote": "Wijzigingen gelden alleen voor nieuwe gesprekken. Open gesprekken behouden hun context.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Kleur",
       "colors": {
         "amber": "Amber",
@@ -4802,7 +4824,9 @@
       "temperatureInvalid": "De temperatuur moet een getal tussen 0 en 2 zijn.",
       "toolsSubtitle": "Kies welk gereedschap deze agent mag aanroepen. Voorstellen wachten altijd op jouw goedkeuring.",
       "toolsTitle": "Gereedschap",
-      "usageOf": "{{current}} van {{maximum}}"
+      "usageOf": "{{current}} van {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4831,9 +4855,7 @@
         "defaultTag": "Standaard",
         "dismissed": "Afgewezen",
         "dismissedNote": "Er zijn geen wijzigingen aangebracht.",
-        "enabledTools": "{{count}} ingeschakeld",
         "file": "1 bestand",
-        "files": "{{count}} bestanden",
         "knowledge": "Kennis",
         "label": "Gesprekscontext",
         "lastAnswer": "Laatste antwoord",
@@ -4845,13 +4867,11 @@
         "none": "Geen",
         "notSetUp": "Niet ingesteld:",
         "note": "1 notitie",
-        "notes": "{{count}} notities",
         "pageContext": "Paginacontext",
         "proposal": "Voorstel",
         "proposalTitle": "Voorstel: {{kind}}",
         "resets": "Reset op {{date}}",
         "routine": "1 routine",
-        "routines": "{{count}} routines",
         "routinesLabel": "Routines",
         "runsInBackground": "Loopt op de achtergrond",
         "setUp": "Instellen",
@@ -4867,12 +4887,21 @@
         "today": "Vandaag",
         "tools": "Gereedschap",
         "usage": "Gebruik",
-        "usageCount": "{{current}} van {{maximum}} berichten",
         "waitingForYou": "Wacht op jou",
         "waitingNote": "Er wacht een beslissing in het gesprek.",
         "work": "Werk",
         "yes": "Ja",
-        "yesterday": "Gisteren"
+        "yesterday": "Gisteren",
+        "enabledTools_one": "{{count}} ingeschakeld",
+        "enabledTools_other": "{{count}} ingeschakeld",
+        "files_one": "{{count}} bestanden",
+        "files_other": "{{count}} bestanden",
+        "notes_one": "{{count}} notities",
+        "notes_other": "{{count}} notities",
+        "routines_one": "{{count}} routines",
+        "routines_other": "{{count}} routines",
+        "usageCount_one": "{{current}} van {{maximum}} berichten",
+        "usageCount_other": "{{current}} van {{maximum}} berichten"
       },
       "draft": {
         "chooseAgent": "Agent kiezen: {{name}}",
@@ -4946,14 +4975,18 @@
         "dismissed": "Afgewezen",
         "stopped": "Gestopt",
         "waiting": "Wacht op jou",
-        "working": "Bezig · {{time}}"
+        "working": "Bezig · {{time}}",
+        "undone": "Ongedaan gemaakt"
       },
       "time": {
         "day": "1 d",
-        "days": "{{count}} d",
-        "hours": "{{count}} u",
-        "minutes": "{{count}} min",
-        "now": "nu"
+        "now": "nu",
+        "days_one": "{{count}} d",
+        "days_other": "{{count}} d",
+        "hours_one": "{{count}} u",
+        "hours_other": "{{count}} u",
+        "minutes_one": "{{count}} min",
+        "minutes_other": "{{count}} min"
       },
       "timeline": {
         "copied": "Antwoord gekopieerd",
@@ -4969,14 +5002,17 @@
           "remember": "Geheugennotitie opslaan…",
           "showPage": "Pagina openen…",
           "step": "1 stap",
-          "steps": "{{count}} stappen",
           "stop": "Stoppen",
           "stopAria": "Dit werk stoppen",
           "stoppedAfter": "Gestopt na {{time}}",
           "thinking": "Denkt na",
           "worked": "Gewerkt",
           "workedFor": "{{time}} gewerkt",
-          "workingFor": "Bezig sinds {{time}}"
+          "workingFor": "Bezig sinds {{time}}",
+          "stepStatus": "Bezig met: {{step}}",
+          "steps_one": "{{count}} stappen",
+          "steps_other": "{{count}} stappen",
+          "working": "Bezig"
         },
         "tokens": {
           "compactBoth": "{{input}} in · {{output}} uit",
@@ -4992,7 +5028,8 @@
         },
         "feedbackFailed": "Kan je beoordeling niet opslaan. Probeer het opnieuw.",
         "regenerate": "Antwoord opnieuw genereren",
-        "followUps": "Vervolgsuggesties"
+        "followUps": "Vervolgsuggesties",
+        "regenerateAttachments": "Deze vraag had bijlagen die niet worden opgeslagen. Stel de vraag opnieuw met de bijlagen om het antwoord opnieuw te genereren."
       }
     },
     "off": {

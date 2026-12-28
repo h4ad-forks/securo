@@ -593,7 +593,7 @@ export function ThreadTimeline({
             key: `${tool.key}-${toolIndex}`,
             label: stepLabel(tool.name, t),
             state: tool.result ? (tool.result.ok === false ? 'failed' : 'done') : 'queued',
-            duration: duration != null ? formatWorkedDuration(duration) : undefined,
+            duration: duration != null ? formatWorkedDuration(duration, numberLocale) : undefined,
           }
         })
         const steps = stoppedTurn && baseSteps.length > 0
@@ -611,6 +611,7 @@ export function ThreadTimeline({
         const canRegenerate =
           isLatestTurn &&
           !stoppedTurn &&
+          !(questionMessage?.attachments && questionMessage.attachments.length > 0) &&
           !!onRegenerate &&
           !streaming &&
           !activeRun &&
@@ -636,7 +637,7 @@ export function ThreadTimeline({
                 title={
                   durationSeconds != null
                     ? t('agents.workspace.timeline.work.workedFor', {
-                        time: formatWorkedDuration(durationSeconds),
+                        time: formatWorkedDuration(durationSeconds, numberLocale),
                         defaultValue: 'Worked for {{time}}',
                       })
                     : t('agents.workspace.timeline.work.worked', { defaultValue: 'Worked' })

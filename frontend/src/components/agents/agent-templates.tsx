@@ -59,6 +59,7 @@ export function AgentTemplatesSection({ onCreate, busyId, disabled = false }: Pr
                     size="sm"
                     className="ms-auto h-8 gap-1 px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     disabled={disabled || busyId !== null}
+                    aria-label={`${t('agents.templates.use', 'Use template')}: ${t(tpl.nameKey)}`}
                     onClick={() => onCreate(tpl)}
                   >
                     {busy ? (

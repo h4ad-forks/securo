@@ -31,12 +31,13 @@ describe('MemorySection', () => {
     memory.list.mockResolvedValue(list())
   })
 
-  it('shows what it knows about you apart from what it knows in general, with one total usage', async () => {
+  it('shows what it knows about you apart from what it knows in general, with a usage per kind', async () => {
     const { user } = renderWithProviders(<MemorySection agentId="a1" canEditAgent />)
     const mine = await screen.findByTestId('memory-person')
     expect(mine).toHaveTextContent('About you')
     expect(mine).toHaveTextContent('Prefers short answers')
-    expect(screen.getByTestId('memory-usage')).toHaveTextContent('2 of 40 entries')
+    expect(screen.getByTestId('memory-usage-mine')).toHaveTextContent('1 of 40 entries')
+    expect(screen.getByTestId('memory-usage-general')).toHaveTextContent('1 of 40 entries')
     const general = screen.getByTestId('memory-general')
     expect(general).toHaveTextContent('What it knows')
     expect(general).toHaveTextContent('Home covers rent and bills')
@@ -58,7 +59,8 @@ describe('MemorySection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(await within(mine).findByText('Has two kids')).toBeInTheDocument()
     expect(factInput).toHaveValue('')
-    expect(screen.getByTestId('memory-usage')).toHaveTextContent('3 of 40 entries')
+    expect(screen.getByTestId('memory-usage-mine')).toHaveTextContent('2 of 40 entries')
+    expect(screen.getByTestId('memory-usage-general')).toHaveTextContent('1 of 40 entries')
 
     memory.edit.mockImplementation(async () => {
       memory.list.mockResolvedValue(list({ mine: [entry('m1', 'Prefers very short answers'), entry('m2', 'Has two kids')] }))
@@ -74,7 +76,8 @@ describe('MemorySection', () => {
     })
     fireEvent.click(within(mine).getAllByRole('button', { name: 'Forget' })[0])
     await waitFor(() => expect(within(mine).queryByText('Prefers very short answers')).toBeNull())
-    expect(screen.getByTestId('memory-usage')).toHaveTextContent('2 of 40 entries')
+    expect(screen.getByTestId('memory-usage-mine')).toHaveTextContent('1 of 40 entries')
+    expect(screen.getByTestId('memory-usage-general')).toHaveTextContent('1 of 40 entries')
   })
 
   it('keeps what was typed while an earlier entry was being saved', async () => {
@@ -130,7 +133,8 @@ describe('MemorySection', () => {
     expect(await screen.findByText(/No memories yet/)).toBeInTheDocument()
     expect(screen.queryByTestId('memory-person')).not.toBeInTheDocument()
     expect(screen.queryByTestId('memory-general')).not.toBeInTheDocument()
-    expect(screen.getByTestId('memory-usage')).toHaveTextContent('0 of 40 entries')
+    expect(screen.getByTestId('memory-usage-mine')).toHaveTextContent('0 of 40 entries')
+    expect(screen.getByTestId('memory-usage-general')).toHaveTextContent('0 of 40 entries')
     expect(screen.getByLabelText('Add a fact…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
   })
@@ -266,7 +270,10 @@ describe('MemorySection agents', () => {
   it('counts every agent\'s entries against the limit', async () => {
     memory.list.mockResolvedValue(list({ mine_used: 12, general_used: 3 }))
     renderWithProviders(<MemorySection agentId="a1" canEditAgent />)
-    expect(await screen.findByTestId('memory-usage')).toHaveTextContent('15 of 40 entries')
+    const usage = await screen.findByTestId('memory-usage')
+    expect(within(usage).getByTestId('memory-usage-mine')).toHaveTextContent('12 of 40 entries')
+    expect(within(usage).getByTestId('memory-usage-general')).toHaveTextContent('3 of 40 entries')
+    expect(usage).not.toHaveTextContent('15 of 40')
   })
 
   it('leaves an entry edited since alone and says so', async () => {

@@ -377,6 +377,10 @@ jobs:
         if: steps.frontend-changes.outputs.run_frontend != 'false'
         run: npm run build
 
+      - name: Build Storybook
+        if: steps.frontend-changes.outputs.run_frontend != 'false'
+        run: npm run build-storybook
+
       - name: Run tests
         if: steps.frontend-changes.outputs.run_frontend != 'false'
         run: npm test

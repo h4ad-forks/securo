@@ -545,3 +545,49 @@ async def test_viewer_chat_still_checks_the_assistant_quota(
         )
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "quota_exceeded"
+
+async def test_suspended_workspace_refuses_chat_regenerate_feedback_and_cancelling_another_run(
+    client: AsyncClient,
+    auth_headers: dict,
+    session: AsyncSession,
+    test_workspace,
+    test_agent,
+    test_conversation: Conversation,
+):
+    await conversation_service.append_message(
+        session, conversation_id=test_conversation.id, role="user", content="hi",
+    )
+    assistant_message = await conversation_service.append_message(
+        session, conversation_id=test_conversation.id, role="assistant", content="hello",
+    )
+    test_workspace.status = "suspended"
+    await session.commit()
+
+    chat = await client.post(
+        f"/api/agents/{test_agent.id}/chat", json={"content": "hi"}, headers=auth_headers,
+    )
+    assert chat.status_code == 403
+
+    regenerate = await client.post(
+        f"/api/agents/conversations/{test_conversation.id}/regenerate", headers=auth_headers,
+    )
+    assert regenerate.status_code == 403
+
+    feedback = await client.post(
+        f"/api/agents/conversations/{test_conversation.id}/messages/{assistant_message.id}/feedback",
+        json={"rating": "up"},
+        headers=auth_headers,
+    )
+    assert feedback.status_code == 403
+
+    # A writer cannot stop another member's run while the workspace is held.
+    other_gate = asyncio.Event()
+    other_run = await _run_with_gate(uuid.uuid4(), test_workspace.id, other_gate)
+    try:
+        cancel = await client.post(
+            f"/api/agents/runs/{other_run}/cancel", headers=auth_headers,
+        )
+        assert cancel.status_code == 403
+    finally:
+        other_gate.set()
+        await _wait_for_status(other_run, "done")

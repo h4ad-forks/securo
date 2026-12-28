@@ -96,10 +96,10 @@ async def cancel_run(
     ctx: WorkspaceContext = Depends(current_workspace),
 ):
     info = await _run_in_workspace(run_id, ctx)
-    # A viewer may stop their own run (ADR 0104); a writer may stop any in
-    # the workspace. Stopping someone else's run is refused.
-    if not ctx.can_write and info.get("user_id") != str(ctx.user_id):
-        raise HTTPException(status_code=403, detail="You can only stop your own runs")
+    # A viewer may stop their own run (ADR 0104); stopping someone else's run
+    # needs a writable workspace, including the hold checks.
+    if info.get("user_id") != str(ctx.user_id):
+        ctx.require_write()
     if info.get("status") in runs.ACTIVE:
         await runs.request_cancel(str(run_id))
     return {"run_id": str(run_id), "status": info.get("status")}

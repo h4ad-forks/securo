@@ -24,8 +24,8 @@ npm run storybook        # dev server on :6006
 npm run build-storybook  # static build in ./storybook-static
 ```
 
-The agent and assistant stories are under `src/components/assistant/__stories__/` and
-`src/components/agents/__stories__/`:
+The agent and assistant stories are under `src/components/assistant/__stories__/`,
+`src/components/agents/__stories__/` and `src/components/agents/management/__stories__/`:
 
 - `src/components/assistant/__stories__/assistant-workspace.stories.tsx` covers the Assistant
   workspace states: answer, working, proposal waiting and new thread.

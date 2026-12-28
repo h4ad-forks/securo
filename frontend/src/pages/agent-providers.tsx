@@ -179,9 +179,11 @@ export default function AgentProvidersPage() {
         : [],
     voice:
       voiceSettings?.connection_id === connection.id
-        ? [voiceSettings.model || connection.default_model || 'whisper-1'].filter(
-            (model): model is string => !!model,
-          )
+        ? [
+            voiceSettings.model ||
+              (connection.kind === 'openai' ? 'whisper-1' : null) ||
+              voiceStatus?.model,
+          ].filter((model): model is string => !!model)
         : [],
   })
 

@@ -53,6 +53,7 @@ describe('ProviderRow', () => {
       last_tested_at: new Date(Date.now() - 3600_000).toISOString(),
     })
     expect(screen.getByText('Connected')).toBeInTheDocument()
+    expect(screen.getByText('2 models answered')).toBeInTheDocument()
     expect(screen.getByText('Last checked 1h ago')).toBeInTheDocument()
     unmount()
 
@@ -115,7 +116,7 @@ describe('ProviderRow', () => {
     const { user } = renderRow({}, { onTest, onEdit, onDelete, onSetDefault, onToggleReading })
     const row = screen.getByTestId('provider-row-c1')
 
-    await user.click(within(row).getByRole('button', { name: 'Test' }))
+    await user.click(within(row).getByRole('button', { name: 'Test: OpenAI' }))
     expect(onTest).toHaveBeenCalledTimes(1)
 
     await user.click(within(row).getByRole('button', { name: 'Edit OpenAI provider' }))
@@ -134,17 +135,18 @@ describe('ProviderRow', () => {
   })
 
   it('shows a checking state while a test runs and hides write actions when not allowed', () => {
-    const { unmount } = renderRow({}, { testing: true, canWrite: false, canManage: false })
-    const test = screen.getByRole('button', { name: 'Testing…' })
+    const { unmount } = renderRow({}, { testing: true })
+    const test = screen.getByRole('button', { name: 'Test: OpenAI' })
     expect(test).toBeDisabled()
+    expect(test).toHaveTextContent('Testing…')
+    unmount()
+
+    // A viewer sees the status and details but no write controls, Test included
+    // because a test persists health on the provider.
+    renderRow({}, { canWrite: false, canManage: false, testing: false })
     expect(screen.queryByRole('button', { name: 'Edit OpenAI provider' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'More actions for OpenAI' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /document reading/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Test' })).not.toBeInTheDocument()
-    unmount()
-
-    // A viewer can still test a provider.
-    renderRow({}, { canWrite: false, canManage: false })
-    expect(screen.getByRole('button', { name: 'Test' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Test/ })).not.toBeInTheDocument()
   })
 })

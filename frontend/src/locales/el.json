@@ -3981,7 +3981,6 @@
       "unpinTitle": "Ξεκαρφίτσωμα",
       "ready": "έτοιμο",
       "failed": "απέτυχε",
-      "chunks": "{{count}} τμήματα",
       "addedOn": "Προστέθηκε {{date}}",
       "emptyQuiet": "Δεν υπάρχουν αρχεία γνώσης ακόμα. Μεταφόρτωσε PDF, Markdown ή αρχείο κειμένου για να δώσεις σε αυτόν τον πράκτορα ένα σημείο αναφοράς.",
       "pin": "Καρφίτσωμα (πάντα στο πλαίσιο)",
@@ -3997,7 +3996,9 @@
       "statusProcessing": "Επεξεργασία",
       "statusReady": "Έτοιμο",
       "unpin": "Ξεκαρφίτσωμα",
-      "unpinAria": "Ξεκαρφίτσωμα {{title}}"
+      "unpinAria": "Ξεκαρφίτσωμα {{title}}",
+      "chunks_one": "{{count}} τμήματα",
+      "chunks_other": "{{count}} τμήματα"
     },
     "tools": {
       "title": "Εργαλεία",
@@ -4017,11 +4018,12 @@
       "emptyQuiet": "Δεν εντοπίστηκαν εργαλεία. Σύνδεσε έναν διακομιστή MCP για να μπορεί αυτός ο πράκτορας να χρησιμοποιεί περισσότερα του Securo.",
       "filter": "Φιλτράρισμα εργαλείων",
       "footNote": "Τα εργαλεία προέρχονται από τους διακομιστές MCP σου. Τα εργαλεία προτάσεων μόνο συντάσσουν μια αλλαγή μέχρι να την εγκρίνεις.",
-      "groupCount": "{{count}} εργαλεία",
       "loadFailed": "Δεν ήταν δυνατή η φόρτωση των εργαλείων.",
       "noMatches": "Κανένα εργαλείο δεν ταιριάζει με αυτό το φίλτρο.",
       "proposeTag": "Πρόταση",
-      "reset": "Επαναφορά"
+      "reset": "Επαναφορά",
+      "groupCount_one": "{{count}} εργαλεία",
+      "groupCount_other": "{{count}} εργαλεία"
     },
     "chat": {
       "placeholder": "Συνομιλήστε με τον/την {{name}}...",
@@ -4095,7 +4097,6 @@
         "update_transaction": "Επεξεργασία συναλλαγής"
       },
       "summary": {
-        "categorize": "{{count}} συναλλαγή(ές) → {{category}}",
         "createCategory": "«{{name}}»",
         "createBudget": "{{category}}: {{amount}} για {{month}}",
         "createPayeeRule": "ταιριάζει «{{pattern}}» → {{category}}",
@@ -4125,12 +4126,17 @@
         "runRoutine": "Εκτέλεση «{{name}}» τώρα· η αναφορά έρχεται ως ειδοποίηση",
         "createAsset": "{{name}} · {{type}} · {{amount}}",
         "updateAsset": "{{name}} → {{changes}}",
-        "archiveAssets": "Αρχειοθέτηση {{count}} στοιχείου/ων: {{names}}",
-        "unarchiveAssets": "Επαναφορά {{count}} στοιχείου/ων: {{names}}",
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "αγορά {{amount}} στις {{date}}",
-        "assetBackfillValues": "{{count}} καταγραφή/ές αξίας",
-        "regenerateGrowth": "επαναδημιουργία ιστορικού ανάπτυξης"
+        "regenerateGrowth": "επαναδημιουργία ιστορικού ανάπτυξης",
+        "categorize_one": "{{count}} συναλλαγή(ές) → {{category}}",
+        "categorize_other": "{{count}} συναλλαγή(ές) → {{category}}",
+        "archiveAssets_one": "Αρχειοθέτηση {{count}} στοιχείου/ων: {{names}}",
+        "archiveAssets_other": "Αρχειοθέτηση {{count}} στοιχείου/ων: {{names}}",
+        "unarchiveAssets_one": "Επαναφορά {{count}} στοιχείου/ων: {{names}}",
+        "unarchiveAssets_other": "Επαναφορά {{count}} στοιχείου/ων: {{names}}",
+        "assetBackfillValues_one": "{{count}} καταγραφή/ές αξίας",
+        "assetBackfillValues_other": "{{count}} καταγραφή/ές αξίας"
       },
       "routineChange": {
         "pause": "παύση",
@@ -4139,8 +4145,6 @@
         "instructions": "νέες οδηγίες: {{instructions}}"
       },
       "stale": "παρωχημένη",
-      "staleTargets": "{{count}} περιουσιακό(ά) στοιχείο(α)-στόχος δεν υπάρχουν πλέον; ζητήστε νέα πρόταση",
-      "staleTargetsPartial": "Ενημερώθηκαν {{updated}} περιουσιακό(ά) στοιχείο(α), αλλά {{missing}} περιουσιακό(ά) στοιχείο(α)-στόχος δεν υπάρχουν πλέον; ζητήστε νέα πρόταση",
       "yes": "Ναι",
       "no": "Όχι",
       "favorite": "Αγαπημένο",
@@ -4238,7 +4242,13 @@
       "undoPersistFailed": "Αντιστράφηκε, αλλά δεν ήταν δυνατή η αποθήκευση της απόφασης.",
       "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
       "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox"
+      "waitingInInbox": "Waiting in Inbox",
+      "staleTargets_one": "{{count}} περιουσιακό(ά) στοιχείο(α)-στόχος δεν υπάρχουν πλέον; ζητήστε νέα πρόταση",
+      "staleTargets_other": "{{count}} περιουσιακό(ά) στοιχείο(α)-στόχος δεν υπάρχουν πλέον; ζητήστε νέα πρόταση",
+      "conflictApplied": "Η αλλαγή εφαρμόστηκε, αλλά είχε ήδη καταγραφεί άλλη απόφαση για αυτήν την πρόταση.",
+      "conflictUndone": "Η αλλαγή αναιρέθηκε, αλλά είχε ήδη καταγραφεί άλλη απόφαση για αυτήν την πρόταση.",
+      "staleTargetsPartial_one": "Ενημερώθηκαν {{updated}} περιουσιακό(ά) στοιχείο(α), αλλά {{missing}} περιουσιακό(ά) στοιχείο(α)-στόχος δεν υπάρχουν πλέον; ζητήστε νέα πρόταση",
+      "staleTargetsPartial_other": "Ενημερώθηκαν {{updated}} περιουσιακό(ά) στοιχείο(α), αλλά {{missing}} περιουσιακό(ά) στοιχείο(α)-στόχος δεν υπάρχουν πλέον; ζητήστε νέα πρόταση"
     },
     "conversation": {
       "rename": "Μετονομασία",
@@ -4318,7 +4328,8 @@
         "documents": "Έγγραφα",
         "voice": "Φωνή",
         "inUse": "Σε χρήση σε αυτόν τον χώρο εργασίας",
-        "agentsUsing": "Πράκτορες που χρησιμοποιούν αυτόν τον πάροχο: {{count}}"
+        "agentsUsing_one": "Πράκτορες που χρησιμοποιούν αυτόν τον πάροχο: {{count}}",
+        "agentsUsing_other": "Πράκτορες που χρησιμοποιούν αυτόν τον πάροχο: {{count}}"
       }
     },
     "voice": {
@@ -4380,17 +4391,21 @@
       "preview": "Προεπισκόπηση {{name}}"
     },
     "working": {
-      "title": "Δουλεύει τώρα ({{count}})",
-      "buttonBusy": "Δουλεύει: {{count}}",
       "writing": "Γράφει την απάντηση",
       "thinking": "Σκέφτεται",
       "tool": "Χρησιμοποιεί {{tool}}",
       "untitled": "Χωρίς τίτλο",
-      "hint": "Συνεχίζει με κλειστή τη συνομιλία. Κάνε κλικ για άνοιγμα."
+      "hint": "Συνεχίζει με κλειστή τη συνομιλία. Κάνε κλικ για άνοιγμα.",
+      "title_one": "Δουλεύει τώρα ({{count}})",
+      "title_other": "Δουλεύει τώρα ({{count}})",
+      "buttonBusy_one": "Δουλεύει: {{count}}",
+      "buttonBusy_other": "Δουλεύει: {{count}}"
     },
     "unread": {
-      "title": "Νέες απαντήσεις ({{count}})",
-      "count": "Μη αναγνωσμένες απαντήσεις: {{count}}"
+      "title_one": "Νέες απαντήσεις ({{count}})",
+      "title_other": "Νέες απαντήσεις ({{count}})",
+      "count_one": "Μη αναγνωσμένες απαντήσεις: {{count}}",
+      "count_other": "Μη αναγνωσμένες απαντήσεις: {{count}}"
     },
     "mcpServers": {
       "title": "Διακομιστές MCP",
@@ -4420,8 +4435,9 @@
       "status": {
         "off": "Ανενεργός",
         "needsSetup": "Χρειάζεται ρύθμιση",
-        "tools": "Εργαλεία: {{count}}",
-        "unchecked": "Δεν έχει ελεγχθεί"
+        "unchecked": "Δεν έχει ελεγχθεί",
+        "tools_one": "Εργαλεία: {{count}}",
+        "tools_other": "Εργαλεία: {{count}}"
       },
       "editTitle": "Επεξεργασία διακομιστή MCP",
       "addTitle": "Προσθήκη διακομιστή MCP",
@@ -4430,7 +4446,9 @@
         "label": "Όνομα",
         "url": "Διεύθυνση",
         "header": "Κεφαλίδα",
-        "headerValue": "Τιμή κεφαλίδας"
+        "headerValue": "Τιμή κεφαλίδας",
+        "headerPlaceholder": "Authorization",
+        "headerValuePlaceholder": "Bearer …"
       },
       "keepUrl": "Άφησέ το κενό για να κρατήσεις την τρέχουσα διεύθυνση.",
       "kept": "Συμπληρωμένο, μένει ως έχει",
@@ -4479,12 +4497,13 @@
         "failed": "Απέτυχε"
       },
       "schedule": {
-        "hourly": "Κάθε {{count}} ώρες",
         "daily": "Κάθε μέρα στις {{time}}",
         "weekly": "Κάθε εβδομάδα ({{days}}) στις {{time}}",
         "monthly": "Κάθε μήνα στις {{day}} στις {{time}}",
         "once": "Μία φορά, {{when}}",
-        "weekdays": "Κάθε εργάσιμη στις {{time}}"
+        "weekdays": "Κάθε εργάσιμη στις {{time}}",
+        "hourly_one": "Κάθε {{count}} ώρες",
+        "hourly_other": "Κάθε {{count}} ώρες"
       },
       "frequency": {
         "hourly": "Κάθε λίγες ώρες",
@@ -4584,7 +4603,8 @@
       "scopePerson": "Για εσάς",
       "sourceAgent": "Το έμαθε",
       "sourcePerson": "Το πρόσθεσες εσύ",
-      "usageEntries": "{{used}} από {{max}} εγγραφές"
+      "usageEntries_one": "{{used}} από {{max}} εγγραφές",
+      "usageEntries_other": "{{used}} από {{max}} εγγραφές"
     },
     "navigate": {
       "open": "Άνοιγμα",
@@ -4682,7 +4702,8 @@
           "unreachable": "Μη προσβάσιμος"
         },
         "subtitle": "Εργαλεία πέρα από τα δικά του Securo, ενσωματωμένα ή προστιθέμενα σε αυτόν τον χώρο εργασίας.",
-        "tools": "{{count}} εργαλεία"
+        "tools_one": "{{count}} εργαλεία",
+        "tools_other": "{{count}} εργαλεία"
       },
       "modelProviders": "Πάροχοι μοντέλων",
       "modelProvidersHint": "Από όπου έρχονται οι απαντήσεις. Πρόσθεσε κάθε υπηρεσία μία φορά και μετά διάλεξε μοντέλο για κάθε πράκτορα.",
@@ -4729,7 +4750,6 @@
       "deleteAgent": "Διαγραφή πράκτορα",
       "editAgent": "Επεξεργασία πράκτορα",
       "emptyLine": "Δεν υπάρχουν πράκτορες ακόμα. Ξεκίνα από ένα πρότυπο παραπάνω ή δημιούργησε έναν από την αρχή.",
-      "filesCount": "{{count}} αρχεία",
       "listTitle": "Πράκτορες",
       "loadFailed": "Δεν ήταν δυνατή η φόρτωση των πρακτόρων σου.",
       "moreActions": "Περισσότερες ενέργειες για {{name}}",
@@ -4742,8 +4762,11 @@
       "settings": "Ρυθμίσεις",
       "settingsAria": "Ρυθμίσεις για {{name}}",
       "subtitle": "Κάθε πράκτορας έχει τις δικές του οδηγίες, γνώση, εργαλεία και μοντέλο.",
-      "threadsCount": "{{count}} συνομιλίες",
-      "title": "Οι πράκτορές σου"
+      "title": "Οι πράκτορές σου",
+      "filesCount_one": "{{count}} αρχεία",
+      "filesCount_other": "{{count}} αρχεία",
+      "threadsCount_one": "{{count}} συνομιλίες",
+      "threadsCount_other": "{{count}} συνομιλίες"
     },
     "studio": {
       "advanced": "Για προχωρημένους",
@@ -4751,7 +4774,6 @@
       "availability": "Διαθεσιμότητα",
       "backToAgents": "Επιστροφή στους πράκτορες",
       "changesNote": "Οι αλλαγές ισχύουν μόνο για νέες συνομιλίες. Οι ανοιχτές συνομιλίες κρατούν το πλαίσιό τους.",
-      "charCount": "{{count}} / {{max}}",
       "color": "Χρώμα",
       "colors": {
         "amber": "Κεχριμπάρι",
@@ -4800,7 +4822,9 @@
       "temperatureInvalid": "Η θερμοκρασία πρέπει να είναι αριθμός από 0 έως 2.",
       "toolsSubtitle": "Διάλεξε ποια εργαλεία μπορεί να καλεί αυτός ο πράκτορας. Οι προτάσεις πάντα περιμένουν την έγκρισή σου.",
       "toolsTitle": "Εργαλεία",
-      "usageOf": "{{current}} από {{maximum}}"
+      "usageOf": "{{current}} από {{maximum}}",
+      "charCount_one": "{{count}} / {{max}}",
+      "charCount_other": "{{count}} / {{max}}"
     },
     "workspace": {
       "composer": {
@@ -4829,9 +4853,7 @@
         "defaultTag": "Προεπιλογή",
         "dismissed": "Απορρίφθηκε",
         "dismissedNote": "Δεν έγιναν αλλαγές.",
-        "enabledTools": "{{count}} ενεργά",
         "file": "1 αρχείο",
-        "files": "{{count}} αρχεία",
         "knowledge": "Γνώση",
         "label": "Πλαίσιο συνομιλίας",
         "lastAnswer": "Τελευταία απάντηση",
@@ -4843,13 +4865,11 @@
         "none": "Κανένα",
         "notSetUp": "Δεν έχει ρυθμιστεί:",
         "note": "1 σημείωση",
-        "notes": "{{count}} σημειώσεις",
         "pageContext": "Πλαίσιο σελίδας",
         "proposal": "Πρόταση",
         "proposalTitle": "Πρόταση: {{kind}}",
         "resets": "Επαναφορά {{date}}",
         "routine": "1 ρουτίνα",
-        "routines": "{{count}} ρουτίνες",
         "routinesLabel": "Ρουτίνες",
         "runsInBackground": "Εκτελείται στο παρασκήνιο",
         "setUp": "Ρύθμιση",
@@ -4865,12 +4885,21 @@
         "today": "Σήμερα",
         "tools": "Εργαλεία",
         "usage": "Χρήση",
-        "usageCount": "{{current}} από {{maximum}} μηνύματα",
         "waitingForYou": "Περιμένει εσένα",
         "waitingNote": "Μία απόφαση περιμένει σε αυτή τη συνομιλία.",
         "work": "Εργασία",
         "yes": "Ναι",
-        "yesterday": "Χθες"
+        "yesterday": "Χθες",
+        "enabledTools_one": "{{count}} ενεργά",
+        "enabledTools_other": "{{count}} ενεργά",
+        "files_one": "{{count}} αρχεία",
+        "files_other": "{{count}} αρχεία",
+        "notes_one": "{{count}} σημειώσεις",
+        "notes_other": "{{count}} σημειώσεις",
+        "routines_one": "{{count}} ρουτίνες",
+        "routines_other": "{{count}} ρουτίνες",
+        "usageCount_one": "{{current}} από {{maximum}} μηνύματα",
+        "usageCount_other": "{{current}} από {{maximum}} μηνύματα"
       },
       "draft": {
         "chooseAgent": "Επιλογή πράκτορα: {{name}}",
@@ -4944,14 +4973,18 @@
         "dismissed": "Απορρίφθηκε",
         "stopped": "Διακόπηκε",
         "waiting": "Περιμένει εσένα",
-        "working": "Σε εξέλιξη · {{time}}"
+        "working": "Σε εξέλιξη · {{time}}",
+        "undone": "Αναιρέθηκε"
       },
       "time": {
         "day": "1ημ",
-        "days": "{{count}}ημ",
-        "hours": "{{count}}ω",
-        "minutes": "{{count}}λ",
-        "now": "τώρα"
+        "now": "τώρα",
+        "days_one": "{{count}}ημ",
+        "days_other": "{{count}}ημ",
+        "hours_one": "{{count}}ω",
+        "hours_other": "{{count}}ω",
+        "minutes_one": "{{count}}λ",
+        "minutes_other": "{{count}}λ"
       },
       "timeline": {
         "copied": "Η απάντηση αντιγράφηκε",
@@ -4967,14 +5000,17 @@
           "remember": "Αποθήκευση σημείωσης μνήμης…",
           "showPage": "Άνοιγμα σελίδας…",
           "step": "1 βήμα",
-          "steps": "{{count}} βήματα",
           "stop": "Διακοπή",
           "stopAria": "Διακοπή αυτής της εργασίας",
           "stoppedAfter": "Διακόπηκε μετά από {{time}}",
           "thinking": "Σκέφτεται",
           "worked": "Εργάστηκε",
           "workedFor": "Εργάστηκε για {{time}}",
-          "workingFor": "Εργάζεται για {{time}}"
+          "workingFor": "Εργάζεται για {{time}}",
+          "stepStatus": "Εργάζεται σε: {{step}}",
+          "steps_one": "{{count}} βήματα",
+          "steps_other": "{{count}} βήματα",
+          "working": "Εργάζεται"
         },
         "tokens": {
           "compactBoth": "{{input}} είσοδος · {{output}} έξοδος",
@@ -4990,7 +5026,8 @@
         },
         "feedbackFailed": "Δεν ήταν δυνατή η αποθήκευση της αξιολόγησης. Δοκίμασε ξανά.",
         "regenerate": "Δημιουργία νέας απάντησης",
-        "followUps": "Προτάσεις επόμενων ερωτήσεων"
+        "followUps": "Προτάσεις επόμενων ερωτήσεων",
+        "regenerateAttachments": "Αυτή η ερώτηση είχε συνημμένα αρχεία που δεν αποθηκεύονται. Ρωτήστε ξανά με τα αρχεία συνημμένα για να δημιουργηθεί ξανά η απάντηση."
       }
     },
     "off": {

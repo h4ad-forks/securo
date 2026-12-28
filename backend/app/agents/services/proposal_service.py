@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models.agent import Agent
@@ -208,23 +209,36 @@ def _describe_proposal(
     return (_truncate(title, 200) or "Proposal"), _truncate(summary, 500)
 
 
+def _is_proposal_tool_name(name: str) -> bool:
+    bare = name.rsplit("__", 1)[-1]
+    return bare.startswith("propose_")
+
+
 def _proposal_ids_from_message(message: Message) -> list[str]:
-    """The proposal tool call ids a message carries, in order."""
+    """The proposal tool call ids a message carries, in order.
+
+    Only tool calls and results whose tool is a `propose_*` tool count.
+    Other tools such as `show_page` and memory learning carry data with a
+    `kind` of their own and must not show up as pending proposals."""
     found: list[str] = []
     result = message.tool_result if isinstance(message.tool_result, dict) else None
     if message.role == "tool" and result:
         tool_call_id = result.get("tool_call_id")
         name = str(result.get("name") or "")
         data = result.get("data")
-        has_kind = isinstance(data, dict) and "kind" in data
-        if isinstance(tool_call_id, str) and tool_call_id and ("propose_" in name or has_kind):
+        if (
+            isinstance(tool_call_id, str)
+            and tool_call_id
+            and _is_proposal_tool_name(name)
+            and (not isinstance(data, dict) or "kind" in data)
+        ):
             found.append(tool_call_id)
     for call in message.tool_calls or []:
         if not isinstance(call, dict):
             continue
         tool_call_id = call.get("id")
         name = str(call.get("name") or "")
-        if isinstance(tool_call_id, str) and tool_call_id and "propose_" in name:
+        if isinstance(tool_call_id, str) and tool_call_id and _is_proposal_tool_name(name):
             found.append(tool_call_id)
     return found
 
@@ -349,17 +363,32 @@ async def resolve_proposal(
         resolved_at=resolved_at,
     )
     session.add(row)
-    await _sync_pending_conversation_proposals(
-        session,
-        workspace_id=workspace_id,
-        conversation_id=conversation_id,
-        tool_call_id=tool_call_id,
-        status=status,
-        resolved_by=resolved_by,
-        resolved_at=resolved_at,
-        applied_ref=ref,
-    )
-    await session.commit()
+    try:
+        await _sync_pending_conversation_proposals(
+            session,
+            workspace_id=workspace_id,
+            conversation_id=conversation_id,
+            tool_call_id=tool_call_id,
+            status=status,
+            resolved_by=resolved_by,
+            resolved_at=resolved_at,
+            applied_ref=ref,
+        )
+        await session.commit()
+    except IntegrityError:
+        # Two requests raced past the lookup; the unique constraint picks one.
+        await session.rollback()
+        winner = (await session.execute(
+            select(AgentProposalResolution).where(
+                AgentProposalResolution.conversation_id == conversation_id,
+                AgentProposalResolution.tool_call_id == tool_call_id,
+            )
+        )).scalar_one_or_none()
+        if winner is None:
+            raise
+        if winner.status == status:
+            return winner
+        raise ProposalConflictError("proposal already resolved")
     await session.refresh(row)
     return row
 

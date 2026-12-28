@@ -85,6 +85,11 @@ function _Markdown({ children, className, onFollowUp }: Props) {
             </blockquote>
           ),
           a: ChatLink,
+          // Never let model output load a remote image: an <img> would fetch
+          // the URL on render and leak the reader's address. Keep the alt
+          // text as plain prose instead.
+          img: ({ alt }: { alt?: string }) =>
+            alt ? <span className="text-muted-foreground">{alt}</span> : null,
           hr: () => <hr className="my-3 border-border" />,
           table: ({ children }: NodeProps) => (
             <div className="my-3.5 overflow-x-auto">

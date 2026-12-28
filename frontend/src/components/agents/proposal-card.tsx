@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -419,10 +419,8 @@ export function ProposalCard({
   const [applyError, setApplyError] = useState<string | null>(null)
   const [dismissError, setDismissError] = useState<string | null>(null)
   const [undoError, setUndoError] = useState<string | null>(null)
-  const storedResolution = useMemo(
-    () => (conversationId ? null : loadStoredResolution(toolCallId)),
-    [conversationId, toolCallId],
-  )
+  const migratedRef = useRef<string | null>(null)
+  const storedResolution = useMemo(() => loadStoredResolution(toolCallId), [toolCallId])
 
   const resolutionsQuery = useQuery({
     queryKey: [PROPOSAL_QUERY_KEY, conversationId],
@@ -436,6 +434,31 @@ export function ProposalCard({
     if (!item) return null
     return { status: item.status, createdRef: item.created_ref ?? undefined }
   }, [conversationId, resolutionsQuery.data, toolCallId])
+
+  // Older threads stored their decisions only in localStorage. When the
+  // server has no row for this proposal yet, keep showing the old decision
+  // and copy it up so another browser cannot apply the proposal twice.
+  useEffect(() => {
+    if (!conversationId || readOnly || migratedRef.current === toolCallId) return
+    if (!resolutionsQuery.isSuccess || serverResolution) return
+    const legacy = storedResolution
+    if (!legacy || legacy.status === 'undone') return
+    migratedRef.current = toolCallId
+    void (async () => {
+      try {
+        const result =
+          legacy.status === 'applied'
+            ? await agents.proposals.markApplied(conversationId, toolCallId, legacy.createdRef ?? null)
+            : await agents.proposals.dismiss(conversationId, toolCallId)
+        upsertResolution(qc, conversationId, result)
+        invalidateProposalResolutionQueries(qc, conversationId)
+      } catch {
+        // Keep the local fallback visible; if another tab resolved it first,
+        // refresh so the server decision wins on the next render.
+        qc.invalidateQueries({ queryKey: proposalsQueryKey(conversationId) })
+      }
+    })()
+  }, [conversationId, readOnly, resolutionsQuery.isSuccess, serverResolution, storedResolution, toolCallId, qc])
 
   const resolution = localResolution ?? serverResolution ?? storedResolution
 
@@ -461,7 +484,27 @@ export function ProposalCard({
       status: ResolutionStatus
       createdRef?: string
       persistWarning?: string
+      skipped?: boolean
+      overrideLocal?: boolean
     }> => {
+      if (conversationId) {
+        // Check the server once more before mutating: another tab or member
+        // may have decided this proposal since the card rendered.
+        try {
+          const latest = await agents.proposals.list(conversationId)
+          qc.setQueryData(proposalsQueryKey(conversationId), latest)
+          const existing = latest.find((item) => item.tool_call_id === toolCallId)
+          if (existing) {
+            return {
+              status: existing.status,
+              createdRef: existing.created_ref ?? undefined,
+              skipped: true,
+            }
+          }
+        } catch {
+          // A failed preflight must not block an apply the server can still check.
+        }
+      }
       const ref = await applyProposal(data)
       const createdRef = typeof ref === 'string' && ref ? ref : undefined
       if (!conversationId) return { status: 'applied', createdRef }
@@ -476,32 +519,30 @@ export function ProposalCard({
           createdRef: result.created_ref ?? createdRef,
         }
       } catch (err) {
-        if (isConflictError(err)) {
-          const list = await agents.proposals.list(conversationId)
-          qc.setQueryData(proposalsQueryKey(conversationId), list)
-          const existing = list.find((item) => item.tool_call_id === toolCallId)
-          if (existing) {
-            return {
-              status: existing.status,
-              createdRef: existing.created_ref ?? createdRef,
-            }
-          }
-          throw err
-        }
         // The financial change went through. Do not invite a duplicate retry;
         // keep it applied and say that its decision marker was not recorded.
-        return {
-          status: 'applied',
-          createdRef,
-          persistWarning:
-            payeeErrorMessage(err, t) ??
-            extractApiError(
-              err,
-              t('agents.proposal.persistFailed', {
-                defaultValue: "Applied, but couldn't save the decision.",
-              }),
-            ),
+        let warning =
+          payeeErrorMessage(err, t) ??
+          extractApiError(
+            err,
+            t('agents.proposal.persistFailed', {
+              defaultValue: "Applied, but couldn't save the decision.",
+            }),
+          )
+        let overrideLocal = false
+        if (isConflictError(err)) {
+          try {
+            const latest = await agents.proposals.list(conversationId)
+            qc.setQueryData(proposalsQueryKey(conversationId), latest)
+          } catch {
+            // The conflict warning below still tells the person what happened.
+          }
+          warning = t('agents.proposal.conflictApplied', {
+            defaultValue: 'Change applied, but another decision was already recorded for this proposal.',
+          })
+          overrideLocal = true
         }
+        return { status: 'applied', createdRef, persistWarning: warning, overrideLocal }
       }
     },
     onSuccess: (outcome) => {
@@ -510,6 +551,19 @@ export function ProposalCard({
       setDismissError(null)
       if (!conversationId) {
         persistStoredResolution(toolCallId, outcome.status, outcome.createdRef)
+        setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
+      } else if (outcome.overrideLocal) {
+        setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
+        if (outcome.status === 'applied') {
+          upsertResolution(qc, conversationId, {
+            tool_call_id: toolCallId,
+            status: 'applied',
+            created_ref: outcome.createdRef ?? null,
+            resolved_at: new Date().toISOString(),
+            resolved_by: null,
+          })
+        }
+        invalidateProposalResolutionQueries(qc, conversationId)
       } else {
         if (outcome.status === 'applied') {
           upsertResolution(qc, conversationId, {
@@ -521,9 +575,9 @@ export function ProposalCard({
           })
         }
         invalidateProposalResolutionQueries(qc, conversationId)
+        setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
       }
-      setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
-      if (outcome.status === 'applied') {
+      if (outcome.status === 'applied' && !outcome.skipped) {
         toast.success(t('agents.proposal.appliedToast', { defaultValue: 'Change applied' }))
         // Invalidate the broad surface that proposals may have changed.
         invalidateCategoryQueries(qc)
@@ -539,6 +593,7 @@ export function ProposalCard({
             ? t('agents.proposal.staleTargetsPartial', {
                 updated: err.updatedCount,
                 missing: err.missingCount,
+                count: err.missingCount,
               })
             : t('agents.proposal.staleTargets', { count: err.missingCount })
         setStaleMessage(msg)
@@ -592,6 +647,7 @@ export function ProposalCard({
       setApplyError(null)
       if (!conversationId) {
         persistStoredResolution(toolCallId, outcome.status, outcome.createdRef)
+        setLocalResolution(outcome)
       } else {
         if (outcome.status === 'dismissed') {
           upsertResolution(qc, conversationId, {
@@ -603,8 +659,8 @@ export function ProposalCard({
           })
         }
         invalidateProposalResolutionQueries(qc, conversationId)
+        setLocalResolution(outcome)
       }
-      setLocalResolution(outcome)
       onResolved?.(outcome.status, outcome.createdRef)
     },
     onError: (err: unknown) => {
@@ -628,7 +684,25 @@ export function ProposalCard({
       status: ResolutionStatus
       createdRef?: string
       persistWarning?: string
+      skipped?: boolean
+      overrideLocal?: boolean
     }> => {
+      if (conversationId) {
+        try {
+          const latest = await agents.proposals.list(conversationId)
+          qc.setQueryData(proposalsQueryKey(conversationId), latest)
+          const existing = latest.find((item) => item.tool_call_id === toolCallId)
+          if (existing && existing.status !== 'applied') {
+            return {
+              status: existing.status,
+              createdRef: existing.created_ref ?? createdRef,
+              skipped: true,
+            }
+          }
+        } catch {
+          // A failed preflight must not block a reversal the server can check.
+        }
+      }
       await undoProposal(data, createdRef)
       if (!conversationId) return { status: 'undone', createdRef }
       try {
@@ -638,38 +712,47 @@ export function ProposalCard({
           createdRef: result.created_ref ?? createdRef,
         }
       } catch (err) {
+        let warning =
+          payeeErrorMessage(err, t) ??
+          extractApiError(
+            err,
+            t('agents.proposal.undoPersistFailed', {
+              defaultValue: "Reversed, but couldn't save the decision.",
+            }),
+          )
+        let overrideLocal = false
         if (isConflictError(err)) {
-          const list = await agents.proposals.list(conversationId)
-          qc.setQueryData(proposalsQueryKey(conversationId), list)
-          const existing = list.find((item) => item.tool_call_id === toolCallId)
-          if (existing) {
-            return {
-              status: existing.status,
-              createdRef: existing.created_ref ?? createdRef,
-            }
+          try {
+            const latest = await agents.proposals.list(conversationId)
+            qc.setQueryData(proposalsQueryKey(conversationId), latest)
+          } catch {
+            // Still report the reversal with a warning.
           }
-          throw err
+          warning = t('agents.proposal.conflictUndone', {
+            defaultValue: 'Change reversed, but another decision was already recorded for this proposal.',
+          })
+          overrideLocal = true
         }
-        // The change was reversed. Do not invite a repeat reversal; say that
-        // its decision marker was not recorded.
-        return {
-          status: 'undone',
-          createdRef,
-          persistWarning:
-            payeeErrorMessage(err, t) ??
-            extractApiError(
-              err,
-              t('agents.proposal.undoPersistFailed', {
-                defaultValue: "Reversed, but couldn't save the decision.",
-              }),
-            ),
-        }
+        return { status: 'undone', createdRef, persistWarning: warning, overrideLocal }
       }
     },
     onSuccess: (outcome) => {
       setUndoError(null)
       if (!conversationId) {
         persistStoredResolution(toolCallId, outcome.status, outcome.createdRef)
+        setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
+      } else if (outcome.overrideLocal) {
+        setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
+        if (outcome.status === 'undone') {
+          upsertResolution(qc, conversationId, {
+            tool_call_id: toolCallId,
+            status: 'undone',
+            created_ref: outcome.createdRef ?? null,
+            resolved_at: new Date().toISOString(),
+            resolved_by: null,
+          })
+        }
+        invalidateProposalResolutionQueries(qc, conversationId)
       } else {
         if (outcome.status === 'undone') {
           upsertResolution(qc, conversationId, {
@@ -681,15 +764,15 @@ export function ProposalCard({
           })
         }
         invalidateProposalResolutionQueries(qc, conversationId)
+        setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
       }
-      setLocalResolution({ status: outcome.status, createdRef: outcome.createdRef })
-      if (outcome.status === 'undone') {
+      if (outcome.status === 'undone' && !outcome.skipped) {
         toast.success(
           t('agents.proposal.undoneToast', { defaultValue: 'Change undone' }),
         )
+        invalidateCategoryQueries(qc)
+        FINANCIAL_QUERY_KEYS.forEach((key) => qc.invalidateQueries({ queryKey: [key] }))
       }
-      invalidateCategoryQueries(qc)
-      FINANCIAL_QUERY_KEYS.forEach((key) => qc.invalidateQueries({ queryKey: [key] }))
       if (outcome.persistWarning) toast.error(outcome.persistWarning)
       onResolved?.(outcome.status, outcome.createdRef)
     },
