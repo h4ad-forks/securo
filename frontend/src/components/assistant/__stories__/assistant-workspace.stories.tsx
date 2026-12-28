@@ -3,8 +3,10 @@ import { CustomSnoozeDialog } from '@/components/assistant/thread-lifecycle-cont
 import { emptyThreadLifecycle } from '@/components/assistant/thread-lifecycle'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { http, HttpResponse } from 'msw'
+import { expect, within } from 'storybook/test'
+import { WorkspaceContext, useWorkspace } from '@/contexts/workspace-context'
 import { AssistantWorkspace } from '@/components/assistant'
-import type { Agent, AgentConversation, AgentMessage } from '@/lib/api'
+import type { Agent, AgentConversation, AgentMessage, AgentRunNow, AgentUnreadAnswer } from '@/lib/api'
 
 const isoAgo = (ms: number) => new Date(Date.now() - ms).toISOString()
 
@@ -139,6 +141,16 @@ function diningMessages(): AgentMessage[] {
   ]
 }
 
+function stoppedMessages(): AgentMessage[] {
+  return diningMessages().map((entry, index, history) => {
+    if (index === 0) return { ...entry, turn_stopped: true, turn_duration_ms: 12_000 }
+    if (index === history.length - 1) {
+      return { ...entry, content: 'I found 14 dining purchases in November.' }
+    }
+    return entry
+  })
+}
+
 function workingMessages(): AgentMessage[] {
   seq = 0
   return [
@@ -185,9 +197,10 @@ function proposalMessages(): AgentMessage[] {
   ]
 }
 
+type SseEvent = { event: string; data: Record<string, unknown> }
 const encoder = new TextEncoder()
 
-function sseStream(events: Array<{ event: string; data: Record<string, unknown> }>): Response {
+function sseStream(events: SseEvent[]): Response {
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const body = events
@@ -212,8 +225,10 @@ function sseStream(events: Array<{ event: string; data: Record<string, unknown> 
 function baseHandlers(options: {
   messages?: Record<string, AgentMessage[]>
   pending?: Array<{ conversation_id: string; tool_call_id: string; agent_id: string; proposal_id?: string | null }>
-  resolutions?: Record<string, Array<{ tool_call_id: string; status: 'applied' | 'dismissed'; created_ref: string | null; resolved_at: string; resolved_by: string | null }>>
-  activeRuns?: Array<{ run_id: string; conversation_id: string | null; agent_id: string | null; label: string; activity: string; started_at: number }>
+  resolutions?: Record<string, Array<{ tool_call_id: string; status: 'applied' | 'dismissed' | 'undone'; created_ref: string | null; resolved_at: string; resolved_by: string | null }>>
+  activeRuns?: AgentRunNow[]
+  runEvents?: SseEvent[]
+  unread?: AgentUnreadAnswer[]
   conversations?: AgentConversation[]
   emptyCapabilities?: boolean
 }) {
@@ -233,7 +248,7 @@ function baseHandlers(options: {
       return HttpResponse.json(threads.filter((thread) =>
         !!thread.archived_at === archived && (!search || thread.title?.toLowerCase().includes(search))))
     }),
-    http.get('/api/agents/conversations/unread', () => HttpResponse.json({ count: 0, items: [] })),
+    http.get('/api/agents/conversations/unread', () => HttpResponse.json({ count: options.unread?.length ?? 0, items: options.unread ?? [] })),
     http.get('/api/agents/conversations/:id', ({ params }) => {
       const found = threads.find((item) => item.id === params.id)
       return found ? HttpResponse.json(found) : HttpResponse.json({ detail: 'Not found' }, { status: 404 })
@@ -277,7 +292,9 @@ function baseHandlers(options: {
     http.get('/api/agents/runs/:id/events', ({ params }) =>
       sseStream([
         { event: 'run', data: { run_id: params.id } },
-        { event: 'tool_call', data: { tool_name: 'securo__list_accounts', tool_args: {} } },
+        ...(options.runEvents ?? [
+          { event: 'tool_call', data: { tool_name: 'securo__list_accounts', tool_args: {} } },
+        ]),
       ]),
     ),
     http.get('/api/agents/:id/knowledge', () =>
@@ -388,6 +405,15 @@ export const Answer: Story = {
   },
 }
 
+const workingRun: AgentRunNow = {
+  run_id: 'run-working',
+  conversation_id: workingConversation.id,
+  agent_id: finance.id,
+  label: 'Where did my money go in December?',
+  activity: 'tool:securo__get_budget_vs_actual',
+  started_at: Math.floor(Date.now() / 1000) - 12,
+}
+
 export const Working: Story = {
   args: { threadId: 'conv-working', agentId: 'agent-finance' },
   parameters: {
@@ -395,16 +421,7 @@ export const Working: Story = {
     msw: {
       handlers: baseHandlers({
         messages: { 'conv-working': workingMessages() },
-        activeRuns: [
-          {
-            run_id: 'run-working',
-            conversation_id: 'conv-working',
-            agent_id: 'agent-finance',
-            label: 'Where did my money go in December?',
-            activity: 'tool:securo__list_transactions',
-            started_at: Math.floor(Date.now() / 1000) - 12,
-          },
-        ],
+        activeRuns: [workingRun],
       }),
     },
   },
@@ -503,4 +520,209 @@ export const CustomSnooze: Story = {
     <WorkspaceFrame threadId={threadId} agentId={agentId} />
     <CustomSnoozeDialog onClose={() => undefined} onSnooze={() => undefined} />
   </>,
+}
+
+export const AnswerWithStepsExpanded: Story = {
+  ...Answer,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Worked for 12\s*s, 3 steps$/ }))
+    const steps = within(await canvas.findByTestId('work-steps'))
+    for (const duration of [4, 7, 9]) {
+      await expect(steps.getByText(new RegExp(`^${duration}\\s*s$`))).toBeVisible()
+    }
+  },
+}
+
+export const WorkingTimeline: Story = {
+  args: Working.args,
+  parameters: {
+    ...Working.parameters,
+    msw: {
+      handlers: baseHandlers({
+        messages: { [workingConversation.id]: workingMessages() },
+        activeRuns: [workingRun],
+        runEvents: [
+          { event: 'tool_call', data: { tool_name: 'securo__list_transactions', tool_args: {} } },
+          { event: 'tool_result', data: { tool_name: 'securo__list_transactions', tool_result: { ok: true, data: {} } } },
+          { event: 'tool_call', data: { tool_name: 'securo__get_budget_vs_actual', tool_args: {} } },
+        ],
+      }),
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(/Working for/)).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Stop this work' })).toBeEnabled()
+    const steps = within(await canvas.findByTestId('work-live-steps'))
+    await expect(await steps.findByText('Looking through your transactions…')).toBeVisible()
+    await expect(await steps.findByText('Checking your budgets…')).toBeVisible()
+    const toggle = canvas.getByTestId('toggle-context')
+    if (toggle.getAttribute('aria-pressed') === 'false') await userEvent.click(toggle)
+    const page = within(toggle.ownerDocument.body)
+    await expect(await page.findByTestId('context-work-current')).toBeVisible()
+  },
+}
+
+export const WorkingFollowUpDraft: Story = {
+  ...WorkingTimeline,
+  play: async (context) => {
+    const { canvas, userEvent } = context
+    await expect(await canvas.findByText(/Working for/)).toBeVisible()
+    const composer = canvas.getByRole('textbox', { name: 'Message Finance assistant' })
+    const followUp = 'How does that compare with November?'
+    await userEvent.type(composer, followUp)
+    await userEvent.keyboard('{Enter}')
+    await expect(composer).toHaveValue(followUp)
+    await expect(canvas.getByRole('button', { name: 'Stop the answer' })).toBeEnabled()
+  },
+}
+
+export const StoppedTurn: Story = {
+  args: Answer.args,
+  parameters: {
+    ...Answer.parameters,
+    msw: { handlers: baseHandlers({ messages: { [diningConversation.id]: stoppedMessages() } }) },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const turn = within(await canvas.findByTestId('stopped-turn'))
+    await userEvent.click(turn.getByRole('button', { name: /Stopped after 0:12/ }))
+    await expect(turn.getByTestId('work-steps')).toBeVisible()
+    await expect(turn.getByText('I found 14 dining purchases in November.')).toBeVisible()
+  },
+}
+
+function resolvedProposal(status: 'applied' | 'dismissed' | 'undone'): Story {
+  return {
+    args: ProposalWaiting.args,
+    parameters: {
+      ...ProposalWaiting.parameters,
+      msw: {
+        handlers: baseHandlers({
+          messages: { [proposalConversation.id]: proposalMessages() },
+          resolutions: {
+            [proposalConversation.id]: [{
+              tool_call_id: 'call-budget',
+              status,
+              created_ref: status === 'dismissed' ? null : 'budget-story-dining',
+              resolved_at: isoAgo(60_000),
+              resolved_by: 'user-story',
+            }],
+          },
+        }),
+      },
+    },
+  }
+}
+
+export const ProposalApplied: Story = {
+  ...resolvedProposal('applied'),
+  play: async ({ canvas }) => {
+    const turn = within(await canvas.findByTestId('assistant-turn'))
+    await expect(await turn.findByText('Applied', { exact: true })).toBeVisible()
+    await expect(turn.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  },
+}
+
+export const ProposalDismissed: Story = {
+  ...resolvedProposal('dismissed'),
+  play: async ({ canvas }) => {
+    const turn = within(await canvas.findByTestId('assistant-turn'))
+    await expect(await turn.findByText('Dismissed')).toBeVisible()
+    await expect(turn.getByRole('button', { name: 'Ask for a different amount' })).toBeEnabled()
+  },
+}
+
+export const ProposalUndone: Story = {
+  ...resolvedProposal('undone'),
+  play: async ({ canvas }) => {
+    const turn = within(await canvas.findByTestId('assistant-turn'))
+    await expect(await turn.findByText('Changes reversed')).toBeVisible()
+  },
+}
+
+function ViewerWorkspaceFrame(props: Parameters<typeof WorkspaceFrame>[0]) {
+  const workspace = useWorkspace()
+  return (
+    <WorkspaceContext.Provider value={{ ...workspace, role: 'viewer', canManage: false, canWrite: false }}>
+      <WorkspaceFrame {...props} />
+    </WorkspaceContext.Provider>
+  )
+}
+
+export const ReadOnlyViewer: Story = {
+  ...ProposalWaiting,
+  render: (args) => <ViewerWorkspaceFrame {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByTestId('read-only-chip')).toHaveTextContent('Read only')
+    await expect(await canvas.findByText('View only. Ask an editor to apply or dismiss this proposal.')).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: /^(Apply|Dismiss)/ })).not.toBeInTheDocument()
+    const more = canvas.getByTestId('thread-more')
+    await userEvent.click(more)
+    const menu = within(await within(more.ownerDocument.body).findByRole('menu'))
+    await expect(menu.queryByRole('menuitem', { name: /Rename|Delete/ })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+  },
+}
+
+export const LoadError: Story = {
+  args: ArchivedThread.args,
+  parameters: {
+    ...ArchivedThread.parameters,
+    msw: {
+      handlers: [
+        // Archived threads stay in the timeline when reading their history fails.
+        http.get('/api/agents/conversations/conv-archived/messages', () => new HttpResponse(null, { status: 500 })),
+        ...baseHandlers({ conversations: lifecycleThreads }),
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    const alert = within(await canvas.findByTestId('thread-load-failed', {}, { timeout: 5_000 }))
+    await expect(alert.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  },
+}
+
+export const NoAgents: Story = {
+  args: NewThread.args,
+  parameters: {
+    ...NewThread.parameters,
+    msw: {
+      handlers: [
+        http.get('/api/agents', () => HttpResponse.json([])),
+        ...baseHandlers({ conversations: [] }),
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('No agents yet')).toBeVisible()
+  },
+}
+
+export const ThreadShelvesFull: Story = {
+  args: ThreadLifecycle.args,
+  parameters: {
+    ...ThreadLifecycle.parameters,
+    msw: {
+      handlers: baseHandlers({
+        conversations: lifecycleThreads,
+        messages: { [diningConversation.id]: diningMessages() },
+        activeRuns: [workingRun],
+        pending: [{ conversation_id: proposalConversation.id, tool_call_id: 'call-budget', agent_id: finance.id }],
+        unread: [{
+          conversation_id: 'conv-pinned',
+          agent_id: finance.id,
+          title: 'Pinned dining review',
+          answered_at: isoAgo(30_000),
+        }],
+      }),
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    for (const shelf of ['Snoozed', 'Settled', 'Archived']) {
+      await userEvent.click(await canvas.findByRole('button', { name: `${shelf} (1)` }))
+    }
+    for (const threadId of ['conv-pinned', 'conv-proposal', 'conv-working', 'conv-snoozed', 'conv-settled', 'conv-archived']) {
+      await expect(canvas.getByTestId(`thread-row-${threadId}`)).toBeVisible()
+    }
+    await expect(canvas.getByTestId('thread-unread')).toBeVisible()
+  },
 }

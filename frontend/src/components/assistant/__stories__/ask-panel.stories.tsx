@@ -2,6 +2,8 @@ import { organizeStoryThread } from './compat-fixtures'
 import { emptyThreadLifecycle } from '@/components/assistant/thread-lifecycle'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { http, HttpResponse } from 'msw'
+import { expect, within } from 'storybook/test'
+import { WorkspaceContext, useWorkspace } from '@/contexts/workspace-context'
 import { GlobalChatPanel } from '@/components/global-chat-panel'
 import { useRegisterPageChatContext } from '@/lib/page-chat-context'
 import type { Agent, AgentConversation, AgentMessage, AgentRunNow } from '@/lib/api'
@@ -255,6 +257,16 @@ function proposalMessages(): AgentMessage[] {
   ]
 }
 
+function stoppedMessages(): AgentMessage[] {
+  return diningMessages().map((entry, index, history) => {
+    if (index === 0) return { ...entry, turn_stopped: true, turn_duration_ms: 12_000 }
+    if (index === history.length - 1) {
+      return { ...entry, content: 'I found 14 dining purchases in November.' }
+    }
+    return entry
+  })
+}
+
 function workingMessages(): AgentMessage[] {
   seq = 0
   return [
@@ -296,7 +308,7 @@ function sseStream(events: SseEvent[], closeAfterMs = 60_000): Response {
 
 interface ResolutionItem {
   tool_call_id: string
-  status: 'applied' | 'dismissed'
+  status: 'applied' | 'dismissed' | 'undone'
   created_ref: string | null
   resolved_at: string
   resolved_by: string | null
@@ -763,5 +775,179 @@ export const MobileSheet: Story = {
         }),
       ],
     },
+  },
+}
+
+export const FloatingAnswerWithStepsExpanded: Story = {
+  ...Thread,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await page.findByRole('button', { name: /^Worked for 12\s*s, 3 steps$/ }))
+    const steps = within(await page.findByTestId('work-steps'))
+    for (const duration of [4, 7, 9]) {
+      await expect(steps.getByText(new RegExp(`^${duration}\\s*s$`))).toBeVisible()
+    }
+  },
+}
+
+export const FloatingWorkingFollowUpDraft: Story = {
+  ...WorkingPendingAnswer,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(await page.findByText(/Working for/)).toBeVisible()
+    const composer = page.getByRole('textbox', { name: 'Message Finance assistant' })
+    const followUp = 'How does that compare with November?'
+    await userEvent.type(composer, followUp)
+    await userEvent.keyboard('{Enter}')
+    await expect(composer).toHaveValue(followUp)
+    await expect(page.getByRole('button', { name: 'Stop the answer' })).toBeEnabled()
+  },
+}
+
+export const FloatingStoppedTurn: Story = {
+  beforeEach: Thread.beforeEach,
+  parameters: {
+    msw: {
+      handlers: baseHandlers({
+        conversations: recentConversations,
+        messages: { [diningConversation.id]: stoppedMessages() },
+      }),
+    },
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const turn = within(await page.findByTestId('stopped-turn'))
+    await userEvent.click(turn.getByRole('button', { name: /Stopped after 0:12/ }))
+    await expect(turn.getByTestId('work-steps')).toBeVisible()
+    await expect(turn.getByText('I found 14 dining purchases in November.')).toBeVisible()
+  },
+}
+
+function resolvedProposal(status: 'applied' | 'dismissed'): Story {
+  return {
+    beforeEach: ProposalWaiting.beforeEach,
+    parameters: {
+      msw: {
+        handlers: baseHandlers({
+          conversations: recentConversations,
+          messages: { [proposalConversation.id]: proposalMessages() },
+          resolutions: {
+            [proposalConversation.id]: [{
+              tool_call_id: 'call-budget',
+              status,
+              created_ref: status === 'applied' ? 'budget-story-dining' : null,
+              resolved_at: isoAgo(60_000),
+              resolved_by: 'user-story',
+            }],
+          },
+        }),
+      },
+    },
+  }
+}
+
+export const FloatingProposalApplied: Story = {
+  ...resolvedProposal('applied'),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(await page.findByText('Applied', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  },
+}
+
+export const FloatingProposalDismissed: Story = {
+  ...resolvedProposal('dismissed'),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(await page.findByText('Dismissed')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ask for a different amount' })).toBeEnabled()
+  },
+}
+
+function ViewerPanelStory() {
+  const workspace = useWorkspace()
+  return (
+    <WorkspaceContext.Provider value={{ ...workspace, role: 'viewer', canManage: false, canWrite: false }}>
+      <PanelStory />
+    </WorkspaceContext.Provider>
+  )
+}
+
+export const FloatingReadOnly: Story = {
+  ...ProposalWaiting,
+  render: () => <ViewerPanelStory />,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(await page.findByTestId('ask-read-only')).toHaveTextContent('Read only')
+    await expect(await page.findByText('View only. Ask an editor to apply or dismiss this proposal.')).toBeVisible()
+    await expect(page.queryByRole('button', { name: /^(Apply|Dismiss)/ })).not.toBeInTheDocument()
+    const history = page.getByRole('button', { name: 'Thread history' })
+    await userEvent.click(history)
+    await expect(await page.findByTestId(`ask-history-row-${proposalConversation.id}`)).toBeVisible()
+    await expect(page.queryByRole('button', { name: 'More thread actions' })).not.toBeInTheDocument()
+    await userEvent.click(history)
+  },
+}
+
+export const FloatingLoadError: Story = {
+  beforeEach: Thread.beforeEach,
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/agents/conversations/conv-dining/messages', () => new HttpResponse(null, { status: 500 })),
+        ...baseHandlers({ conversations: recentConversations }),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const alert = within(await page.findByTestId('thread-load-failed', {}, { timeout: 5_000 }))
+    await expect(alert.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  },
+}
+
+const knowledgeTitle = 'Household budget rules.md'
+
+export const FloatingKnowledge: Story = {
+  beforeEach: ManagedAssistant.beforeEach,
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/agents/agent-managed/knowledge', () => HttpResponse.json({
+          items: [{
+            id: 'doc-story-budget',
+            agent_id: managedAgent.id,
+            title: knowledgeTitle,
+            source: null,
+            mime: 'text/markdown',
+            size_bytes: 1200,
+            status: 'ready',
+            error: null,
+            chunk_count: 4,
+            pinned: true,
+            created_at: isoAgo(86_400_000),
+            updated_at: isoAgo(86_400_000),
+          }],
+          total: 1,
+        })),
+        ...baseHandlers({ managed: true, defaultAgent: managedAgent }),
+      ],
+    },
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await page.findByTestId('ask-knowledge-button'))
+    const knowledge = within(await page.findByTestId('ask-knowledge'))
+    await expect(await knowledge.findByText(knowledgeTitle)).toBeVisible()
+  },
+}
+
+export const HistoryArchivedOpen: Story = {
+  ...History,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await page.findByRole('button', { name: 'Thread history' }))
+    await userEvent.click(await page.findByRole('button', { name: 'Archived (1)' }))
+    await expect(await page.findByTestId('ask-history-row-conv-archived')).toBeVisible()
   },
 }
