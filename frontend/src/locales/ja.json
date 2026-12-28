@@ -4240,9 +4240,6 @@
       "undoneToast": "変更を元に戻しました",
       "undoFailed": "この変更を元に戻せませんでした",
       "undoPersistFailed": "元に戻しましたが、決定を保存できませんでした。",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} 件の対象資産はすでに存在しません。新しい提案を依頼してください",
       "staleTargets_other": "{{count}} 件の対象資産はすでに存在しません。新しい提案を依頼してください",
       "conflictApplied": "変更を適用しましたが、この提案には別の決定がすでに記録されています。",
@@ -4973,7 +4970,14 @@
         "invalidDateTime": "現地時刻で有効な日時を選んでください。",
         "future": "現在より後の日時を選んでください。",
         "wakeAt": "{{time}}までスヌーズ中",
-        "wakeIndefinitely": "無期限でスヌーズ中"
+        "wakeIndefinitely": "無期限でスヌーズ中",
+        "pinned": "ピン留め済み",
+        "pin": "ピン留め",
+        "unpin": "ピン留めを解除",
+        "enableAutoSettle": "自動完了を有効にする",
+        "disableAutoSettle": "自動完了を無効にする",
+        "markUnread": "未読にする",
+        "unread": "未読"
       },
       "loadFailed": "エージェントを読み込めませんでした。",
       "noAgents": {
@@ -7186,7 +7190,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "変更を適用",
+      "applying": "適用中…",
+      "dismiss": "却下",
+      "dismissing": "却下中…",
+      "decisionFailed": "決定を保存できませんでした。もう一度お試しください。"
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

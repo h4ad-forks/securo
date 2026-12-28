@@ -596,6 +596,188 @@ async def test_thread_resolution_and_undo_sync_the_proposal(
     assert row.applied_ref is None
 
 
+@pytest.mark.parametrize("decision", ["applied", "dismissed"])
+async def test_conversation_resolution_syncs_a_proposal_without_tool_call_id(
+    client,
+    auth_headers,
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+    decision,
+):
+    conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent
+    )
+    payload = {"kind": "create_budget", "proposed": {"name": "Dining", "amount": 100}}
+    await conversation_service.append_message(
+        session,
+        conversation_id=conv.id,
+        role="assistant",
+        content=None,
+        tool_calls=[{"id": "tc-legacy", "name": "propose_create_budget", "arguments": {}}],
+    )
+    await conversation_service.append_message(
+        session,
+        conversation_id=conv.id,
+        role="tool",
+        content="{}",
+        tool_result={
+            "tool_call_id": "tc-legacy",
+            "name": "propose_create_budget",
+            "data": payload,
+            "ok": True,
+        },
+    )
+    row = AgentProposal(
+        workspace_id=test_workspace.id,
+        user_id=test_user.id,
+        agent_id=test_agent.id,
+        conversation_id=conv.id,
+        source="thread",
+        kind="create_budget",
+        title="Create a budget",
+        payload=payload,
+        tool_name="propose_create_budget",
+        arguments={},
+        tool_call_id=None,
+        status="pending",
+        dedupe_key=proposal_service._dedupe_key("create_budget", payload),
+    )
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+
+    pending = await client.get("/api/agents/proposals/pending", headers=auth_headers)
+    assert pending.status_code == 200
+    assert pending.json()["items"] == [
+        {
+            "conversation_id": str(conv.id),
+            "tool_call_id": "tc-legacy",
+            "agent_id": str(test_agent.id),
+            "proposal_id": str(row.id),
+        }
+    ]
+
+    if decision == "applied":
+        resolved = await client.post(
+            f"/api/agents/conversations/{conv.id}/proposals/tc-legacy/applied",
+            json={"created_ref": "budget:9"},
+            headers=auth_headers,
+        )
+    else:
+        resolved = await client.post(
+            f"/api/agents/conversations/{conv.id}/proposals/tc-legacy/dismiss",
+            headers=auth_headers,
+        )
+    assert resolved.status_code == 200, resolved.text
+    await session.refresh(row)
+    assert row.status == decision
+    assert row.decided_by_user_id == test_user.id
+    assert row.decided_at is not None
+    if decision == "applied":
+        assert row.applied_ref == "budget:9"
+        assert row.applied_kind == "create_budget"
+        undone = await client.post(
+            f"/api/agents/conversations/{conv.id}/proposals/tc-legacy/undone",
+            headers=auth_headers,
+        )
+        assert undone.status_code == 200, undone.text
+        await session.refresh(row)
+        assert row.status == "dismissed"
+        assert row.applied_ref is None
+    pending_after = await client.get("/api/agents/proposals/pending", headers=auth_headers)
+    assert pending_after.status_code == 200
+    assert pending_after.json()["items"] == []
+
+
+@pytest.mark.parametrize("decision", ["applied", "dismissed"])
+async def test_inbox_decision_links_a_legacy_proposal_to_its_conversation_tool_call(
+    client,
+    auth_headers,
+    session: AsyncSession,
+    test_user: User,
+    test_workspace: Workspace,
+    test_agent,
+    test_categories,
+    test_transactions,
+    decision,
+):
+    category = test_categories[0]
+    tx = test_transactions[4]
+    args = {"transaction_ids": [str(tx.id)], "category_id": str(category.id)}
+    conv = await _conversation(
+        session, workspace=test_workspace, user=test_user, agent=test_agent
+    )
+    ctx = CallContext(
+        user_id=test_user.id,
+        workspace_id=test_workspace.id,
+        conversation_id=conv.id,
+        agent_id=test_agent.id,
+    )
+    preview = await call_tool(session, ctx, "propose_categorize", args)
+    row = (await _rows(session))[0]
+    assert row.tool_call_id is None
+
+    await conversation_service.append_message(
+        session,
+        conversation_id=conv.id,
+        role="assistant",
+        content=None,
+        tool_calls=[{"id": "tc-legacy-inbox", "name": "propose_categorize", "arguments": args}],
+    )
+    await conversation_service.append_message(
+        session,
+        conversation_id=conv.id,
+        role="tool",
+        content="{}",
+        tool_result={
+            "tool_call_id": "tc-legacy-inbox",
+            "name": "propose_categorize",
+            "data": preview,
+            "ok": True,
+        },
+    )
+    pending = await client.get("/api/agents/proposals/pending", headers=auth_headers)
+    assert pending.status_code == 200
+    assert [item["proposal_id"] for item in pending.json()["items"]] == [str(row.id)]
+
+    route = "apply" if decision == "applied" else "dismiss"
+    response = await client.post(
+        f"/api/inbox/proposals/{row.id}/{route}", headers=auth_headers
+    )
+    assert response.status_code == 200, response.text
+    await session.refresh(row)
+    assert row.tool_call_id == "tc-legacy-inbox"
+    assert row.status == decision
+
+    resolution = (
+        await session.execute(
+            select(AgentProposalResolution).where(
+                AgentProposalResolution.conversation_id == conv.id,
+                AgentProposalResolution.tool_call_id == "tc-legacy-inbox",
+            )
+        )
+    ).scalar_one_or_none()
+    assert resolution is not None
+    assert resolution.status == decision
+    pending_after = await client.get("/api/agents/proposals/pending", headers=auth_headers)
+    assert pending_after.status_code == 200
+    assert pending_after.json()["items"] == []
+
+    if decision == "applied":
+        undone = await client.post(
+            f"/api/agents/conversations/{conv.id}/proposals/tc-legacy-inbox/undone",
+            headers=auth_headers,
+        )
+        assert undone.status_code == 200, undone.text
+        await session.refresh(row)
+        await session.refresh(resolution)
+        assert row.status == "dismissed"
+        assert row.applied_ref is None
+        assert resolution.status == "undone"
+
+
 async def test_inbox_aggregates_proposals_categories_and_reconciliation(
     client,
     auth_headers,

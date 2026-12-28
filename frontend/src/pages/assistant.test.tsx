@@ -619,6 +619,115 @@ describe('Assistant workspace page', () => {
     expect(screen.getByTestId('thread-status-chip')).toHaveTextContent('Snoozed')
   })
 
+  it('pins a thread into the Pinned shelf and unpins it again', async () => {
+    let thread = conversation()
+    api.agents.conversations.list.mockImplementation(
+      (_agentId?: string, _limit?: number, _query?: string, archived?: 'only') =>
+        Promise.resolve(archived === 'only' ? [] : [thread]),
+    )
+    api.agents.conversations.get.mockImplementation(() => Promise.resolve(thread))
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    api.agents.conversations.organize.mockImplementation((_id, { action }) => {
+      thread = {
+        ...thread,
+        pinned_at: action === 'pin' ? isoAgo(0) : action === 'unpin' ? null : thread.pinned_at,
+      }
+      return Promise.resolve(thread)
+    })
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    await user.click(await screen.findByTestId('thread-more'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Pin' }))
+    await waitFor(() =>
+      expect(api.agents.conversations.organize).toHaveBeenCalledWith('conv-1', { action: 'pin' }),
+    )
+    const rail = screen.getByTestId('assistant-thread-rail')
+    await waitFor(() =>
+      expect(within(rail).getByTestId('thread-row-conv-1')).toHaveAttribute('data-testid', 'thread-row-conv-1'),
+    )
+    expect(await within(rail).findByTestId('thread-pinned')).toHaveTextContent('Pinned')
+
+    await user.click(await screen.findByTestId('thread-more'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Unpin' }))
+    await waitFor(() =>
+      expect(api.agents.conversations.organize).toHaveBeenLastCalledWith('conv-1', { action: 'unpin' }),
+    )
+    await waitFor(() =>
+      expect(within(rail).queryByTestId('thread-pinned')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('toggles auto-settle from the thread menu', async () => {
+    let thread = conversation()
+    api.agents.conversations.list.mockImplementation(
+      (_agentId?: string, _limit?: number, _query?: string, archived?: 'only') =>
+        Promise.resolve(archived === 'only' ? [] : [thread]),
+    )
+    api.agents.conversations.get.mockImplementation(() => Promise.resolve(thread))
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    api.agents.conversations.organize.mockImplementation((_id, payload) => {
+      thread = {
+        ...thread,
+        auto_settle_disabled_at: payload.action === 'auto_settle' && payload.auto_settle === false
+          ? isoAgo(0)
+          : null,
+      }
+      return Promise.resolve(thread)
+    })
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    await user.click(await screen.findByTestId('thread-more'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Disable auto-settle' }))
+    await waitFor(() =>
+      expect(api.agents.conversations.organize).toHaveBeenCalledWith('conv-1', {
+        action: 'auto_settle',
+        auto_settle: false,
+      }),
+    )
+
+    await user.click(await screen.findByTestId('thread-more'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Enable auto-settle' }))
+    await waitFor(() =>
+      expect(api.agents.conversations.organize).toHaveBeenLastCalledWith('conv-1', {
+        action: 'auto_settle',
+        auto_settle: true,
+      }),
+    )
+  })
+
+  it('shows unread markers and marks the thread unread from the menu', async () => {
+    const thread = conversation()
+    api.agents.conversations.list.mockImplementation(
+      (_agentId?: string, _limit?: number, _query?: string, archived?: 'only') =>
+        Promise.resolve(archived === 'only' ? [] : [thread]),
+    )
+    api.agents.conversations.get.mockResolvedValue(thread)
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    api.agents.conversations.organize.mockResolvedValue(thread)
+    api.agents.conversations.unread.mockResolvedValue({
+      count: 1,
+      items: [{
+        conversation_id: 'conv-1',
+        agent_id: finance.id,
+        title: thread.title,
+        answered_at: isoAgo(0),
+      }],
+    })
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    const row = await screen.findByTestId('thread-row-conv-1')
+    expect(await within(row).findByTestId('thread-unread')).toHaveTextContent('Unread')
+    const unreadCalls = api.agents.conversations.unread.mock.calls.length
+    await user.click(await screen.findByTestId('thread-more'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Mark unread' }))
+    await waitFor(() =>
+      expect(api.agents.conversations.organize).toHaveBeenCalledWith('conv-1', { action: 'mark_unread' }),
+    )
+    await waitFor(() =>
+      expect(api.agents.conversations.unread.mock.calls.length).toBeGreaterThan(unreadCalls),
+    )
+  })
+
   it('toggles the mobile rail and the context panel from the header', async () => {
     renderAssistant('/assistant')
     const openThreads = await screen.findByTestId('open-threads')
@@ -911,6 +1020,7 @@ describe('Assistant workspace page', () => {
     expect(await screen.findByRole('menuitem', { name: 'Agent settings' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Rename thread' })).not.toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Delete thread' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Pin|Snooze|Mark unread|auto-settle/i })).not.toBeInTheDocument()
   })
 
   it('rates an answer with thumbs up, switches to down and clears the same thumb', async () => {

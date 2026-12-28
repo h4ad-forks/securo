@@ -34,6 +34,7 @@ import {
   categories,
   categoryGroups,
   goals,
+  inbox,
   payees,
   recurring,
   rules,
@@ -157,7 +158,10 @@ function invalidateProposalResolutionQueries(
   qc.invalidateQueries({ queryKey: proposalsQueryKey(conversationId) })
   qc.invalidateQueries({ queryKey: [PENDING_PROPOSALS_QUERY_KEY] })
   qc.invalidateQueries({ queryKey: ['agent-conversations'] })
+  qc.invalidateQueries({ queryKey: ['inbox'] })
 }
+
+class ServerProposalConflictError extends Error {}
 
 class StaleArchiveProposalError extends Error {
   readonly missingCount: number
@@ -459,6 +463,20 @@ export function ProposalCard({
 
   const resolution = localResolution ?? serverResolution ?? storedResolution
 
+  const pendingQuery = useQuery({
+    queryKey: [PENDING_PROPOSALS_QUERY_KEY],
+    queryFn: () => agents.proposals.pending(),
+    enabled: Boolean(conversationId) && !resolution,
+    staleTime: 15_000,
+  })
+  const proposalId = useMemo(() => {
+    if (!conversationId) return null
+    const match = pendingQuery.data?.find(
+      (item) => item.conversation_id === conversationId && item.tool_call_id === toolCallId,
+    )
+    return match?.proposal_id ?? null
+  }, [conversationId, pendingQuery.data, toolCallId])
+
   const apply = useMutation({
     mutationFn: async (): Promise<{
       status: ResolutionStatus
@@ -483,6 +501,21 @@ export function ProposalCard({
           }
         } catch {
           // A failed preflight must not block an apply the server can still check.
+        }
+      }
+      if (proposalId) {
+        try {
+          const decision = await inbox.applyProposal(proposalId)
+          const status: ResolutionStatus =
+            decision.status === 'dismissed'
+              ? 'dismissed'
+              : decision.status === 'undone'
+                ? 'undone'
+                : 'applied'
+          return { status, createdRef: decision.applied_ref ?? undefined }
+        } catch (err) {
+          if (isConflictError(err)) throw new ServerProposalConflictError('proposal conflict')
+          throw err
         }
       }
       const ref = await applyProposal(data)
@@ -591,6 +624,19 @@ export function ProposalCard({
         }
         return
       }
+      if (err instanceof ServerProposalConflictError) {
+        const message = t('inbox.error.conflict', {
+          defaultValue: 'This proposal changed since it was prepared. The queue was refreshed.',
+        })
+        setApplyError(message)
+        setStaleMessage(message)
+        toast.error(message)
+        if (conversationId) {
+          invalidateProposalResolutionQueries(qc, conversationId)
+          qc.invalidateQueries({ queryKey: ['agent-conv-messages', conversationId] })
+        }
+        return
+      }
       const message =
         payeeErrorMessage(err, t) ?? extractApiError(err, t('agents.proposal.applyFailed'))
       setApplyError(message)
@@ -601,6 +647,30 @@ export function ProposalCard({
   const dismiss = useMutation({
     mutationFn: async (): Promise<LocalResolution> => {
       if (!conversationId) return { status: 'dismissed' }
+      if (proposalId) {
+        try {
+          const decision = await inbox.dismissProposal(proposalId)
+          const status: ResolutionStatus =
+            decision.status === 'applied'
+              ? 'applied'
+              : decision.status === 'undone'
+                ? 'undone'
+                : 'dismissed'
+          return { status, createdRef: decision.applied_ref ?? undefined }
+        } catch (err) {
+          if (!isConflictError(err)) throw err
+          const list = await agents.proposals.list(conversationId)
+          qc.setQueryData(proposalsQueryKey(conversationId), list)
+          const existing = list.find((item) => item.tool_call_id === toolCallId)
+          if (existing) {
+            return {
+              status: existing.status,
+              createdRef: existing.created_ref ?? undefined,
+            }
+          }
+          throw new ServerProposalConflictError('proposal conflict')
+        }
+      }
       try {
         const result = await agents.proposals.dismiss(conversationId, toolCallId)
         return {
@@ -645,13 +715,20 @@ export function ProposalCard({
     },
     onError: (err: unknown) => {
       const message =
-        payeeErrorMessage(err, t) ??
-        extractApiError(
-          err,
-          t('agents.proposal.dismissFailed', {
-            defaultValue: "Couldn't dismiss this proposal",
-          }),
-        )
+        err instanceof ServerProposalConflictError
+          ? t('inbox.error.conflict', {
+              defaultValue: 'This proposal changed since it was prepared. The queue was refreshed.',
+            })
+          : payeeErrorMessage(err, t) ??
+            extractApiError(
+              err,
+              t('agents.proposal.dismissFailed', {
+                defaultValue: "Couldn't dismiss this proposal",
+              }),
+            )
+      if (err instanceof ServerProposalConflictError && conversationId) {
+        invalidateProposalResolutionQueries(qc, conversationId)
+      }
       setDismissError(message)
       toast.error(message)
     },
@@ -793,7 +870,9 @@ export function ProposalCard({
   const summary = renderSummary(kind, data, t, dateLocale, displayLocale)
   const isStale = !resolution && staleMessage !== null
   const resolutionLoading =
-    Boolean(conversationId) && resolutionsQuery.isLoading && !resolution
+    Boolean(conversationId) &&
+    (resolutionsQuery.isLoading || pendingQuery.isLoading) &&
+    !resolution
 
   if (resolutionLoading) {
     return (
@@ -1018,7 +1097,10 @@ export function ProposalCard({
         <ProposalChanges data={data} />
 
         {isStale && staleMessage && (
-          <div className="flex items-start gap-2 rounded-lg border border-rose-300/60 bg-rose-50/70 px-2.5 py-2 text-xs text-rose-800 dark:border-rose-400/30 dark:bg-rose-950/30 dark:text-rose-200">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-rose-300/60 bg-rose-50/70 px-2.5 py-2 text-xs text-rose-800 dark:border-rose-400/30 dark:bg-rose-950/30 dark:text-rose-200"
+          >
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="min-w-0 break-words">{staleMessage}</span>
           </div>

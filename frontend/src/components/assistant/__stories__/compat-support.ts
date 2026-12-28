@@ -7,7 +7,7 @@ import type {
   ConversationProposalResolution,
   PendingProposal,
 } from '@/lib/api'
-import { budgetAgent, financeAgent } from './compat-fixtures'
+import { budgetAgent, financeAgent, organizeStoryThread } from './compat-fixtures'
 
 export type StreamScenario =
   | 'text'
@@ -171,7 +171,32 @@ export function baseHandlers(options: BaseHandlerOptions = {}) {
         ? HttpResponse.json(found)
         : HttpResponse.json({ detail: 'Not found' }, { status: 404 })
     }),
-    http.get('/api/agents/conversations', () => HttpResponse.json(conversationList)),
+    http.get('/api/agents/conversations', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      const includeArchived = params.get('include_archived') === 'true'
+      const archivedOnly = params.get('archived_only') === 'true'
+      const search = params.get('query')?.toLowerCase()
+      return HttpResponse.json(conversationList.filter((thread) => {
+        if (archivedOnly && !thread.archived_at) return false
+        if (!includeArchived && !archivedOnly && thread.archived_at) return false
+        return !search || thread.title?.toLowerCase().includes(search)
+      }))
+    }),
+    http.post('/api/agents/conversations/:id/organize', async ({ params, request }) => {
+      const thread = conversationList.find((item) => item.id === params.id)
+      if (!thread) return HttpResponse.json({ detail: 'Not found' }, { status: 404 })
+      const updated = organizeStoryThread(thread, await request.json() as {
+        action: string
+        snoozed_until?: string
+        auto_settle?: boolean
+      })
+      conversationList.splice(
+        0,
+        conversationList.length,
+        ...conversationList.map((item) => item.id === updated.id ? updated : item),
+      )
+      return HttpResponse.json(updated)
+    }),
     http.get('/api/agents/proposals/pending', () =>
       HttpResponse.json({ items: options.pending ?? [] }),
     ),

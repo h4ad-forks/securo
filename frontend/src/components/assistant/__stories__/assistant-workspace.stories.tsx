@@ -241,7 +241,7 @@ function baseHandlers(options: {
     http.post('/api/agents/conversations/:id/organize', async ({ params, request }) => {
       const thread = threads.find((item) => item.id === params.id)
       if (!thread) return HttpResponse.json({ detail: 'Not found' }, { status: 404 })
-      const updated = organizeStoryThread(thread, await request.json() as { action: string; snoozed_until?: string })
+      const updated = organizeStoryThread(thread, await request.json() as { action: string; snoozed_until?: string; auto_settle?: boolean })
       threads = threads.map((item) => item.id === updated.id ? updated : item)
       return HttpResponse.json(updated)
     }),
@@ -455,6 +455,7 @@ export const NewThreadSparse: Story = {
 
 const lifecycleThreads = [
   ...conversations,
+  { ...diningConversation, id: 'conv-pinned', title: 'Pinned dining review', pinned_at: isoAgo(60_000) },
   { ...diningConversation, id: 'conv-snoozed', title: 'Review next month', snoozed_at: isoAgo(60_000), snoozed_until: isoAgo(-3_600_000) },
   { ...diningConversation, id: 'conv-settled', title: 'Annual subscriptions', settled_override: 'settled' as const, settled_at: isoAgo(60_000) },
   { ...diningConversation, id: 'conv-archived', title: 'Old dining review', archived_at: isoAgo(60_000) },

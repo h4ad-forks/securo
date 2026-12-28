@@ -4240,9 +4240,6 @@
       "undoneToast": "बदलाव पूर्ववत हुआ",
       "undoFailed": "यह बदलाव पूर्ववत नहीं किया जा सका",
       "undoPersistFailed": "वापस किया गया, लेकिन फैसला सहेजा नहीं जा सका।",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} लक्ष्य संपत्ति(यां) अब मौजूद नहीं हैं; नया प्रस्ताव मांगें",
       "staleTargets_other": "{{count}} लक्ष्य संपत्ति(यां) अब मौजूद नहीं हैं; नया प्रस्ताव मांगें",
       "conflictApplied": "बदलाव लागू हुआ, लेकिन इस प्रस्ताव के लिए पहले ही कोई दूसरा निर्णय दर्ज था।",
@@ -4973,7 +4970,14 @@
         "invalidDateTime": "एक मान्य स्थानीय तारीख और समय चुनें।",
         "future": "भविष्य का समय चुनें।",
         "wakeAt": "{{time}} तक स्थगित",
-        "wakeIndefinitely": "अनिश्चित समय के लिए स्थगित"
+        "wakeIndefinitely": "अनिश्चित समय के लिए स्थगित",
+        "pinned": "पिन किए गए",
+        "pin": "पिन करें",
+        "unpin": "अनपिन करें",
+        "enableAutoSettle": "ऑटो-सेटल चालू करें",
+        "disableAutoSettle": "ऑटो-सेटल बंद करें",
+        "markUnread": "अपठित के रूप में चिह्नित करें",
+        "unread": "अपठित"
       },
       "loadFailed": "आपके एजेंट लोड नहीं हो सके।",
       "noAgents": {
@@ -7186,7 +7190,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "बदलाव लागू करें",
+      "applying": "लागू हो रहा है…",
+      "dismiss": "खारिज करें",
+      "dismissing": "खारिज हो रहा है…",
+      "decisionFailed": "आपका निर्णय सहेजा नहीं जा सका। फिर से प्रयास करें।"
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

@@ -254,7 +254,7 @@ async def regenerate(
     last_user_id = last_user.id
     last_user_content = last_user.content or ""
     page_context = {"label": conv.page_context_label} if conv.page_context_label else None
-    thread_lifecycle_service.prepare_for_chat(conv, datetime.now(timezone.utc), new_message=False)
+    thread_lifecycle_service.prepare_for_chat(conv, datetime.now(timezone.utc), new_message=True)
     try:
         run_id = await runs.start_run(
             conversation_id=conversation_id,

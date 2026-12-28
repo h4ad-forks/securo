@@ -45,6 +45,8 @@ const {
   dismissProposal,
   markAppliedProposal,
   markUndoneProposal,
+  inboxApplyProposal,
+  inboxDismissProposal,
   displayLocaleRef,
 } =
   vi.hoisted(() => ({
@@ -86,6 +88,8 @@ const {
     dismissProposal: vi.fn(),
     markAppliedProposal: vi.fn(),
     markUndoneProposal: vi.fn(),
+    inboxApplyProposal: vi.fn(),
+    inboxDismissProposal: vi.fn(),
     displayLocaleRef: { current: 'en-US' },
   }))
 vi.mock('@/lib/api', () => ({
@@ -118,6 +122,10 @@ vi.mock('@/lib/api', () => ({
   categories: { create: createCategory, delete: deleteCategory },
   categoryGroups: { create: createGroup, delete: deleteGroup },
   goals: { create: vi.fn(), update: updateGoal, delete: deleteGoal },
+  inbox: {
+    applyProposal: inboxApplyProposal,
+    dismissProposal: inboxDismissProposal,
+  },
   payees: {
     create: createPayee,
     update: updatePayee,
@@ -154,6 +162,8 @@ beforeEach(() => {
   pendingProposals.mockResolvedValue([])
   dismissProposal.mockReset()
   markAppliedProposal.mockReset()
+  inboxApplyProposal.mockReset()
+  inboxDismissProposal.mockReset()
 })
 
 const appliedText = () => t('agents.proposal.appliedStatus', { defaultValue: 'Applied' })
@@ -1869,6 +1879,136 @@ describe('ProposalCard lifecycle', () => {
 
     await user.click(screen.getByRole('button', { name: dismissText() }))
     expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+  })
+
+  it('applies through the persisted Inbox proposal when one exists', async () => {
+    listProposals.mockResolvedValue([])
+    pendingProposals.mockResolvedValue([
+      { conversation_id: 'conv-1', tool_call_id: 'call-budget', agent_id: 'agent-1', proposal_id: 'proposal-1' },
+    ])
+    inboxApplyProposal.mockResolvedValue({
+      id: 'proposal-1',
+      status: 'applied',
+      applied_ref: 'budget-server',
+      applied_kind: 'create_budget',
+      payload: {},
+    })
+    const onResolved = vi.fn()
+    const queryClient = createTestQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { user } = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={budgetProposal}
+        conversationId="conv-1"
+        onResolved={onResolved}
+      />,
+      { queryClient },
+    )
+
+    await user.click(await screen.findByRole('button', { name: applyChangeText() }))
+
+    await waitFor(() => expect(inboxApplyProposal).toHaveBeenCalledWith('proposal-1'))
+    expect(createBudget).not.toHaveBeenCalled()
+    expect(markAppliedProposal).not.toHaveBeenCalled()
+    expect(await screen.findByText(appliedText())).toBeInTheDocument()
+    expect(screen.getByText('Budget created')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open budget' })).toHaveAttribute('href', '/budgets')
+    expect(onResolved).toHaveBeenCalledWith('applied', 'budget-server')
+    expect(toast.success).toHaveBeenCalledWith('Change applied')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-proposals', 'conv-1'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-pending-proposals'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['inbox'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-conversations'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['budgets'] })
+  })
+
+  it('dismisses through the persisted Inbox proposal when one exists', async () => {
+    listProposals.mockResolvedValue([])
+    pendingProposals.mockResolvedValue([
+      { conversation_id: 'conv-1', tool_call_id: 'call-budget', agent_id: 'agent-1', proposal_id: 'proposal-1' },
+    ])
+    inboxDismissProposal.mockResolvedValue({
+      id: 'proposal-1',
+      status: 'dismissed',
+      applied_ref: null,
+      applied_kind: null,
+      payload: {},
+    })
+    const onResolved = vi.fn()
+    const { user } = renderWithProviders(
+      <ProposalCard
+        toolCallId="call-budget"
+        data={budgetProposal}
+        conversationId="conv-1"
+        onResolved={onResolved}
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: dismissText() }))
+
+    await waitFor(() => expect(inboxDismissProposal).toHaveBeenCalledWith('proposal-1'))
+    expect(dismissProposal).not.toHaveBeenCalled()
+    expect(await screen.findByText(t('agents.proposal.dismissed', { defaultValue: 'Dismissed' }))).toBeInTheDocument()
+    expect(onResolved).toHaveBeenCalledWith('dismissed', undefined)
+  })
+
+  it('keeps the client-side fallback when the pending proposal has no persisted id', async () => {
+    listProposals.mockResolvedValue([])
+    pendingProposals.mockResolvedValue([
+      { conversation_id: 'conv-1', tool_call_id: 'call-budget', agent_id: 'agent-1', proposal_id: null },
+    ])
+    markAppliedProposal.mockResolvedValue({
+      tool_call_id: 'call-budget',
+      status: 'applied',
+      created_ref: 'budget-1',
+      resolved_at: '2026-12-26T12:00:00Z',
+      resolved_by: 'user-1',
+    })
+    const { user } = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: applyChangeText() }))
+
+    await waitFor(() =>
+      expect(markAppliedProposal).toHaveBeenCalledWith('conv-1', 'call-budget', 'budget-1'),
+    )
+    expect(inboxApplyProposal).not.toHaveBeenCalled()
+    expect(createBudget).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks the card stale and refreshes when the server Inbox apply conflicts', async () => {
+    listProposals.mockResolvedValue([])
+    pendingProposals.mockResolvedValue([
+      { conversation_id: 'conv-1', tool_call_id: 'call-budget', agent_id: 'agent-1', proposal_id: 'proposal-1' },
+    ])
+    inboxApplyProposal.mockRejectedValue({
+      response: { status: 409, data: { detail: 'The proposal changed; review it again' } },
+    })
+    const queryClient = createTestQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    vi.mocked(toast.error).mockReset()
+    const { user } = renderWithProviders(
+      <ProposalCard toolCallId="call-budget" data={budgetProposal} conversationId="conv-1" />,
+      { queryClient },
+    )
+
+    await user.click(await screen.findByRole('button', { name: applyChangeText() }))
+
+    const conflict = t('inbox.error.conflict', {
+      defaultValue: 'This proposal changed since it was prepared. The queue was refreshed.',
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(conflict)
+    expect(toast.error).toHaveBeenCalledWith(conflict)
+    expect(screen.getByText(t('agents.proposal.stale', { defaultValue: 'stale' }))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: applyChangeText() })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: dismissText() })).not.toBeInTheDocument()
+    expect(createBudget).not.toHaveBeenCalled()
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-proposals', 'conv-1'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-pending-proposals'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['inbox'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-conv-messages', 'conv-1'] })
   })
 
   it('falls back to localStorage for apply and dismiss when there is no conversationId', async () => {

@@ -4239,9 +4239,6 @@
       "undoneToast": "Cambio deshecho",
       "undoFailed": "No se pudo deshacer este cambio",
       "undoPersistFailed": "Revertido, pero no se pudo guardar la decisión.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} activo(s) objetivo ya no existen; solicita una nueva propuesta",
       "staleTargets_many": "{{count}} activo(s) objetivo ya no existen; solicita una nueva propuesta",
       "staleTargets_other": "{{count}} activo(s) objetivo ya no existen; solicita una nueva propuesta",
@@ -5017,7 +5014,14 @@
         "invalidDateTime": "Elige una fecha y una hora locales válidas.",
         "future": "Elige una hora futura.",
         "wakeAt": "Pospuesta hasta {{time}}",
-        "wakeIndefinitely": "Pospuesta indefinidamente"
+        "wakeIndefinitely": "Pospuesta indefinidamente",
+        "pinned": "Fijadas",
+        "pin": "Fijar",
+        "unpin": "Desfijar",
+        "enableAutoSettle": "Activar cierre automático",
+        "disableAutoSettle": "Desactivar cierre automático",
+        "markUnread": "Marcar como no leído",
+        "unread": "No leído"
       },
       "loadFailed": "No se pudieron cargar tus agentes.",
       "noAgents": {
@@ -7244,7 +7248,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Aplicar cambio",
+      "applying": "Aplicando…",
+      "dismiss": "Descartar",
+      "dismissing": "Descartando…",
+      "decisionFailed": "No se pudo guardar tu decisión. Inténtalo de nuevo."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

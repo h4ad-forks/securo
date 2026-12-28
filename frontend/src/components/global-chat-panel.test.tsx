@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Agent, AgentConversation, AgentMessage } from '@/lib/api'
@@ -131,6 +131,7 @@ function conversation(overrides: Partial<AgentConversation> = {}): AgentConversa
     snoozed_at: null,
     last_snooze_wake_at: null,
     archived_at: null,
+    pinned_at: null,
     auto_settle_disabled_at: null,
     latest_pending_proposal_at: null,
     ...overrides,
@@ -507,14 +508,25 @@ describe('Ask panel (GlobalChatPanel)', () => {
     expect((await screen.findAllByText('Budget watcher')).length).toBeGreaterThan(0)
   })
 
-  it('groups waiting, snoozed and settled threads in history and hides archived threads', async () => {
+  it('groups waiting, snoozed, settled and archived threads in history, with archived collapsed', async () => {
     const now = new Date().toISOString()
-    api.conversations.mockResolvedValue([
-      conversation({ id: 'waiting', title: 'Review a transfer', latest_pending_proposal_at: now }),
-      conversation({ id: 'snoozed', title: 'Check spending tomorrow', snoozed_at: now, snoozed_until: '9999-12-31T23:59:59Z' }),
-      conversation({ id: 'settled', title: 'December review', settled_at: now }),
-      conversation({ id: 'archived', title: 'Closed thread', archived_at: now }),
-    ])
+    api.conversations.mockImplementation((_agentId?: string, _limit?: number, _query?: string, archived?: 'only') =>
+      Promise.resolve(archived === 'only'
+        ? [conversation({ id: 'archived', title: 'Closed thread', archived_at: now })]
+        : [
+            conversation({ id: 'waiting', title: 'Review a transfer', latest_pending_proposal_at: now }),
+            conversation({ id: 'snoozed', title: 'Check spending tomorrow', snoozed_at: now, snoozed_until: '9999-12-31T23:59:59Z' }),
+            conversation({ id: 'settled', title: 'December review', settled_at: now }),
+          ]))
+    api.unread.mockResolvedValue({
+      count: 1,
+      items: [{
+        conversation_id: 'waiting',
+        agent_id: financeAgent.id,
+        title: 'Review a transfer',
+        answered_at: now,
+      }],
+    })
 
     const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
     await user.click(await screen.findByRole('button', { name: historyLabel }))
@@ -526,7 +538,59 @@ describe('Ask panel (GlobalChatPanel)', () => {
     expect(history).toHaveTextContent('Review a transfer')
     expect(history).toHaveTextContent('Check spending tomorrow')
     expect(history).toHaveTextContent('December review')
+    expect(within(screen.getByTestId('ask-history-row-waiting')).getByTestId('ask-history-unread'))
+      .toHaveTextContent('Unread')
+    expect(api.conversations).toHaveBeenCalledWith(undefined, 50, undefined, 'only')
+
+    const archivedShelf = screen.getByRole('button', { name: 'Archived (1)' })
+    expect(archivedShelf).toHaveAttribute('aria-expanded', 'false')
     expect(history).not.toHaveTextContent('Closed thread')
+    await user.click(archivedShelf)
+    expect(archivedShelf).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('ask-history-row-archived')).toHaveTextContent('Closed thread')
+  })
+
+  it('opens an archived thread from history read-only and unarchives it from the row menu', async () => {
+    const now = new Date().toISOString()
+    let stored = conversation({ id: 'archived', title: 'Closed thread', archived_at: now })
+    api.conversations.mockImplementation((_agentId?: string, _limit?: number, _query?: string, archived?: 'only') =>
+      Promise.resolve(archived === 'only'
+        ? (stored.archived_at ? [stored] : [])
+        : (stored.archived_at ? [] : [stored])))
+    api.getConversation.mockImplementation((id: string) => Promise.resolve({ ...stored, id }))
+    api.messages.mockResolvedValue([
+      message({ role: 'user', content: 'Question' }),
+      message({ role: 'assistant', content: 'Saved answer' }),
+    ])
+    api.organizeConversation.mockImplementation((_id: string, payload: { action: string }) => {
+      if (payload.action === 'unarchive') stored = { ...stored, archived_at: null }
+      return Promise.resolve(stored)
+    })
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+
+    await user.click(await screen.findByRole('button', { name: historyLabel }))
+    await user.click(await screen.findByRole('button', { name: 'Archived (1)' }))
+    const row = screen.getByTestId('ask-history-row-archived')
+    await user.click(row)
+
+    expect(await screen.findByText('Saved answer')).toBeInTheDocument()
+    expect(await screen.findByText(t('agents.workspace.lifecycle.archivedNotice'))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: sendLabel })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: historyLabel }))
+    await screen.findByTestId('ask-history')
+    const archivedRow = await screen.findByTestId('ask-history-row-archived')
+    const wrapper = archivedRow.parentElement!
+    await user.click(within(wrapper).getByRole('button', { name: 'More thread actions' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Unarchive' }))
+    await waitFor(() =>
+      expect(api.organizeConversation).toHaveBeenCalledWith('archived', { action: 'unarchive' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Archived/ })).not.toBeInTheDocument(),
+    )
+    await user.click(screen.getByTestId('ask-history-row-archived'))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: messageLabel })).toBeEnabled())
   })
 
   it('keeps a remembered archived thread read-only until unarchived', async () => {

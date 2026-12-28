@@ -4311,9 +4311,6 @@
       "undoneToast": "Зміну скасовано",
       "undoFailed": "Не вдалося скасувати цю зміну",
       "undoPersistFailed": "Зміни скасовано, але не вдалося зберегти рішення.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} цільових активів більше не існують — запросіть нову пропозицію",
       "staleTargets_few": "{{count}} цільових активів більше не існують — запросіть нову пропозицію",
       "staleTargets_many": "{{count}} цільових активів більше не існують — запросіть нову пропозицію",
@@ -5082,7 +5079,14 @@
         "invalidDateTime": "Виберіть дійсні місцеві дату й час.",
         "future": "Виберіть майбутній час.",
         "wakeAt": "Відкладено до {{time}}",
-        "wakeIndefinitely": "Відкладено на невизначений час"
+        "wakeIndefinitely": "Відкладено на невизначений час",
+        "pinned": "Закріплені",
+        "pin": "Закріпити",
+        "unpin": "Відкріпити",
+        "enableAutoSettle": "Увімкнути автозавершення",
+        "disableAutoSettle": "Вимкнути автозавершення",
+        "markUnread": "Позначити як непрочитане",
+        "unread": "Непрочитане"
       },
       "loadFailed": "Не вдалося завантажити ваших агентів.",
       "noAgents": {
@@ -7345,7 +7349,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Застосувати зміну",
+      "applying": "Застосування…",
+      "dismiss": "Відхилити",
+      "dismissing": "Відхилення…",
+      "decisionFailed": "Не вдалося зберегти рішення. Спробуйте ще раз."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

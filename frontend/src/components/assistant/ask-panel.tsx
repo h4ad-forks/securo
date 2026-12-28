@@ -21,6 +21,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  ChevronRight,
   History,
   Layers,
   Loader2,
@@ -38,7 +39,7 @@ import { AttachmentPreviews } from '@/components/agents/attachment-previews'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
 import { useDateLocale, useDisplayLocale } from '@/hooks/use-display-locale'
 import { useWorkspace } from '@/contexts/workspace-context'
-import { ACTIVE_RUNS_KEY, useActiveRuns } from '@/hooks/use-active-runs'
+import { ACTIVE_RUNS_KEY, useActiveRuns, useUnreadAnswers } from '@/hooks/use-active-runs'
 import { MY_QUOTAS_KEY } from '@/hooks/use-quota'
 import {
   DropdownMenu,
@@ -60,7 +61,7 @@ import {
   ThreadLifecycleItems,
 } from '@/components/assistant/thread-lifecycle-controls'
 import { useThreadOrganization } from '@/components/assistant/use-thread-organization'
-import { isLifecycleStatus, threadReadInterval, threadShelf, threadShelfLabel, type ThreadShelf } from '@/components/assistant/thread-lifecycle'
+import { threadCueStatus, threadReadInterval, threadShelf, threadShelfLabel, type ThreadShelf } from '@/components/assistant/thread-lifecycle'
 import { useAssistantChat } from '@/components/assistant/use-assistant-chat'
 import { KnowledgeSection } from '@/components/agents/knowledge-section'
 import {
@@ -217,18 +218,31 @@ function AskHistory({
 }) {
   const { t } = useTranslation()
   const activeRuns = useActiveRuns(true)
+  const unreadAnswers = useUnreadAnswers(true)
   const dateLocale = useDateLocale()
   const organization = useThreadOrganization()
   const moreLabel = t('agents.workspace.header.more')
+  const [archivedOpen, setArchivedOpen] = useState(false)
   const conversationsQuery = useQuery({
     queryKey: ['agent-conversations', 'ask-history'],
     queryFn: () => agents.conversations.list(undefined, 50),
     staleTime: 10_000,
     refetchInterval: (query) => threadReadInterval(query.state.data),
   })
-  const conversations = (conversationsQuery.data ?? EMPTY_CONVERSATIONS).filter((thread) => !thread.archived_at)
+  const archivedQuery = useQuery({
+    queryKey: ['agent-conversations', 'ask-history-archived'],
+    queryFn: () => agents.conversations.list(undefined, 50, undefined, 'only'),
+    staleTime: 10_000,
+    refetchInterval: (query) => threadReadInterval(query.state.data),
+  })
+  const activeConversations = (conversationsQuery.data ?? EMPTY_CONVERSATIONS)
+    .filter((thread) => !thread.archived_at)
+  const archivedConversations = (archivedQuery.data ?? EMPTY_CONVERSATIONS)
+    .filter((thread) => thread.archived_at)
+  const conversations = [...activeConversations, ...archivedConversations]
+  const unread = new Set(unreadAnswers.map((item) => item.conversation_id))
 
-  if (conversationsQuery.isLoading && conversations.length === 0) {
+  if ((conversationsQuery.isLoading || archivedQuery.isLoading) && conversations.length === 0) {
     return (
       <div
         className="flex flex-1 items-center justify-center text-muted-foreground"
@@ -241,7 +255,7 @@ function AskHistory({
     )
   }
 
-  if (conversationsQuery.isError && conversations.length === 0) {
+  if ((conversationsQuery.isError || archivedQuery.isError) && conversations.length === 0) {
     return (
       <div
         className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center"
@@ -254,7 +268,10 @@ function AskHistory({
         </p>
         <button
           type="button"
-          onClick={() => void conversationsQuery.refetch()}
+          onClick={() => {
+            void conversationsQuery.refetch()
+            void archivedQuery.refetch()
+          }}
           className="min-h-11 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors motion-reduce:transition-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
         >
           {t('agents.workspace.timeline.retry', { defaultValue: 'Try again' })}
@@ -276,17 +293,17 @@ function AskHistory({
     )
   }
 
-  const buckets: Record<Exclude<ThreadShelf, 'archived'>, AgentConversation[]> = {
-    working: [], needsYou: [], today: [], yesterday: [], earlier: [], snoozed: [], settled: [],
+  const buckets: Record<ThreadShelf, AgentConversation[]> = {
+    working: [], pinned: [], needsYou: [], today: [], yesterday: [], earlier: [], snoozed: [], settled: [], archived: [],
   }
   const sorted = [...conversations].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
   const running = new Set(activeRuns.map((run) => run.conversation_id))
   const now = new Date()
   for (const conversation of sorted) {
     const shelf = threadShelf(conversation, running.has(conversation.id), now)
-    if (shelf !== 'archived') buckets[shelf].push(conversation)
+    buckets[shelf].push(conversation)
   }
-  const shelves = Object.keys(buckets) as (keyof typeof buckets)[]
+  const shelves = Object.keys(buckets) as ThreadShelf[]
 
   return (
     <div
@@ -295,78 +312,116 @@ function AskHistory({
     >
       {shelves.map((key) => {
         const title = threadShelfLabel(key, t)
+        const archivedShelf = key === 'archived'
+        const activeInArchived = archivedShelf && buckets.archived.some((item) => item.id === activeConversationId)
+        const open = !archivedShelf || archivedOpen || activeInArchived
         return buckets[key].length > 0 ? (
           <section key={key} aria-label={title} className="mt-2 first:mt-0">
-            <h3 className="px-1.5 pb-1 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-              {title}
-            </h3>
-            <div className="flex flex-col gap-0.5">
-              {buckets[key].map((conversation) => {
-                const conversationAgent = agentsById[conversation.agent_id]
-                const agentName = conversationAgent
-                  ? agentLabel(conversationAgent, t)
-                  : t('agents.workspace.rail.agentFallback', { defaultValue: 'Agent' })
-                const threadTitle =
-                  conversation.title?.trim() ||
-                  t('agents.workspace.rail.newThread', { defaultValue: 'New thread' })
-                const active = conversation.id === activeConversationId
-                return (
-                  <div key={conversation.id} className="relative">
-                    <button
-                      type="button"
-                      onClick={() => onPick(conversation)}
-                      aria-current={active ? 'page' : undefined}
-                      data-testid={`ask-history-row-${conversation.id}`}
-                      className={cn(
-                        'flex min-h-11 w-full items-start gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-start transition-colors motion-reduce:transition-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0',
-                        active && 'border-border bg-card hover:bg-card',
-                        !readOnly && 'pe-12 md:pe-9',
-                      )}
-                    >
-                      <AgentMark agent={conversationAgent} size="sm" className="mt-0.5" />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-[11.5px] font-medium text-muted-foreground">
-                            {agentName}
+            {archivedShelf ? (
+              <button
+                type="button"
+                onClick={() => setArchivedOpen((value) => !value)}
+                aria-expanded={open}
+                aria-label={`${title} (${buckets[key].length})`}
+                className="flex min-h-11 w-full items-center gap-1.5 rounded-lg px-1.5 pb-1 pt-1 text-start text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground transition-colors motion-reduce:transition-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+              >
+                <span>{title}</span>
+                <span className="tabular-nums">{buckets[key].length}</span>
+                <ChevronRight
+                  className={cn('ms-auto size-3 transition-transform', open && 'rotate-90')}
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <h3 className="px-1.5 pb-1 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                {title}
+              </h3>
+            )}
+            {open ? (
+              <div className="flex flex-col gap-0.5">
+                {buckets[key].map((conversation) => {
+                  const conversationAgent = agentsById[conversation.agent_id]
+                  const agentName = conversationAgent
+                    ? agentLabel(conversationAgent, t)
+                    : t('agents.workspace.rail.agentFallback', { defaultValue: 'Agent' })
+                  const threadTitle =
+                    conversation.title?.trim() ||
+                    t('agents.workspace.rail.newThread', { defaultValue: 'New thread' })
+                  const active = conversation.id === activeConversationId
+                  const cueStatus = threadCueStatus(conversation, key, now)
+                  return (
+                    <div key={conversation.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => onPick(conversation)}
+                        aria-current={active ? 'page' : undefined}
+                        data-testid={`ask-history-row-${conversation.id}`}
+                        className={cn(
+                          'flex min-h-11 w-full items-start gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-start transition-colors motion-reduce:transition-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0',
+                          active && 'border-border bg-card hover:bg-card',
+                          !readOnly && 'pe-12 md:pe-9',
+                        )}
+                      >
+                        <AgentMark agent={conversationAgent} size="sm" className="mt-0.5" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate text-[11.5px] font-medium text-muted-foreground">
+                              {agentName}
+                            </span>
+                            <span className="ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                              {formatRailTime(conversation.updated_at, t)}
+                            </span>
                           </span>
-                          <span className="ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                            {formatRailTime(conversation.updated_at, t)}
+                          <span className="mt-0.5 flex min-w-0 items-start gap-1.5">
+                            <span className="min-w-0 truncate text-[13.5px] font-medium leading-snug text-foreground">
+                              {threadTitle}
+                            </span>
+                            {unread.has(conversation.id) ? (
+                              <span
+                                data-testid="ask-history-unread"
+                                className="mt-[5px] inline-flex shrink-0 items-center"
+                              >
+                                <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+                                <span className="sr-only">
+                                  {t('agents.workspace.lifecycle.unread', { defaultValue: 'Unread' })}
+                                </span>
+                              </span>
+                            ) : null}
                           </span>
+                          {cueStatus ? (
+                            <ThreadLifecycleCue thread={conversation} status={cueStatus} locale={dateLocale} />
+                          ) : null}
                         </span>
-                        <span className="mt-0.5 block truncate text-[13.5px] font-medium leading-snug text-foreground">
-                          {threadTitle}
-                        </span>
-                        {isLifecycleStatus(key) ? <ThreadLifecycleCue thread={conversation} status={key} locale={dateLocale} /> : null}
-                      </span>
-                    </button>
-                    {!readOnly ? (
-                      <DropdownMenu>
-                        <Hint label={moreLabel}>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label={moreLabel}
-                              className={cn(HEADER_BUTTON, 'absolute end-0 top-1/2 -translate-y-1/2')}
-                            >
-                              <MoreHorizontal className="size-4" aria-hidden="true" />
-                            </button>
-                          </DropdownMenuTrigger>
-                        </Hint>
-                        <DropdownMenuContent align="end" className="min-w-48 max-w-64">
-                          <ThreadLifecycleItems
-                            thread={conversation}
-                            working={key === 'working'}
-                            busy={organization.busy}
-                            onOrganize={organization.organize}
-                            onCustom={organization.setCustomThread}
-                          />
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
+                      </button>
+                      {!readOnly ? (
+                        <DropdownMenu>
+                          <Hint label={moreLabel}>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={moreLabel}
+                                className={cn(HEADER_BUTTON, 'absolute end-0 top-1/2 -translate-y-1/2')}
+                              >
+                                <MoreHorizontal className="size-4" aria-hidden="true" />
+                              </button>
+                            </DropdownMenuTrigger>
+                          </Hint>
+                          <DropdownMenuContent align="end" className="min-w-48 max-w-64">
+                            <ThreadLifecycleItems
+                              thread={conversation}
+                              working={key === 'working'}
+                              busy={organization.busy}
+                              onOrganize={organization.organize}
+                              onCustom={organization.setCustomThread}
+                            />
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : null}
+                    </div>
+                  )
+                })}
+              </div>
+            ) : null}
           </section>
         ) : null
       })}

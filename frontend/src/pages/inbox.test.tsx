@@ -438,6 +438,25 @@ describe('Inbox proposal decisions', () => {
     expect(screen.getByRole('button', { name: 'Apply budget change' })).toBeEnabled()
   })
 
+  it('shows the conflict message and refreshes the queue when dismiss returns 409', async () => {
+    const { toast } = await import('sonner')
+    api.inbox.list.mockResolvedValue(listOf([budgetItem()]))
+    api.inbox.dismissProposal.mockRejectedValue({
+      response: { status: 409, data: { detail: 'Proposal already resolved' } },
+    })
+    const { user } = renderAt('/inbox/proposal:p1')
+
+    await screen.findByRole('heading', { name: 'Raise the Dining budget' })
+    const callsBefore = api.inbox.list.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This proposal changed since it was prepared. The queue was refreshed.',
+    )
+    await waitFor(() => expect(api.inbox.list.mock.calls.length).toBeGreaterThan(callsBefore))
+  })
+
   it('shows the categorize batch table with the target category', async () => {
     const categorizeItem = budgetItem({
       id: 'proposal:p4',

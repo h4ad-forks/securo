@@ -4240,9 +4240,6 @@
       "undoneToast": "Η αλλαγή αναιρέθηκε",
       "undoFailed": "Δεν ήταν δυνατή η αναίρεση αυτής της αλλαγής",
       "undoPersistFailed": "Αντιστράφηκε, αλλά δεν ήταν δυνατή η αποθήκευση της απόφασης.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} περιουσιακό(ά) στοιχείο(α)-στόχος δεν υπάρχουν πλέον; ζητήστε νέα πρόταση",
       "staleTargets_other": "{{count}} περιουσιακό(ά) στοιχείο(α)-στόχος δεν υπάρχουν πλέον; ζητήστε νέα πρόταση",
       "conflictApplied": "Η αλλαγή εφαρμόστηκε, αλλά είχε ήδη καταγραφεί άλλη απόφαση για αυτήν την πρόταση.",
@@ -4973,7 +4970,14 @@
         "invalidDateTime": "Επίλεξε έγκυρη τοπική ημερομηνία και ώρα.",
         "future": "Επίλεξε μια μελλοντική ώρα.",
         "wakeAt": "Σε αναβολή έως {{time}}",
-        "wakeIndefinitely": "Σε αναβολή επ’ αόριστον"
+        "wakeIndefinitely": "Σε αναβολή επ’ αόριστον",
+        "pinned": "Καρφιτσωμένα",
+        "pin": "Καρφίτσωμα",
+        "unpin": "Ξεκαρφίτσωμα",
+        "enableAutoSettle": "Ενεργοποίηση αυτόματου κλεισίματος",
+        "disableAutoSettle": "Απενεργοποίηση αυτόματου κλεισίματος",
+        "markUnread": "Σήμανση ως μη αναγνωσμένο",
+        "unread": "Μη αναγνωσμένο"
       },
       "loadFailed": "Δεν ήταν δυνατή η φόρτωση των πρακτόρων σου.",
       "noAgents": {
@@ -7186,7 +7190,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Εφαρμογή αλλαγής",
+      "applying": "Εφαρμογή…",
+      "dismiss": "Απόρριψη",
+      "dismissing": "Απόρριψη…",
+      "decisionFailed": "Δεν ήταν δυνατή η αποθήκευση της απόφασης. Δοκιμάστε ξανά."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

@@ -4241,9 +4241,6 @@
       "undoneToast": "Änderung rückgängig gemacht",
       "undoFailed": "Diese Änderung konnte nicht rückgängig gemacht werden",
       "undoPersistFailed": "Rückgängig gemacht, aber die Entscheidung konnte nicht gespeichert werden.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} Ziel-Asset(s) existieren nicht mehr; bitte einen neuen Vorschlag anfordern",
       "staleTargets_other": "{{count}} Ziel-Asset(s) existieren nicht mehr; bitte einen neuen Vorschlag anfordern",
       "conflictApplied": "Änderung übernommen, aber für diesen Vorschlag wurde bereits eine andere Entscheidung gespeichert.",
@@ -4974,7 +4971,14 @@
         "invalidDateTime": "Wähle ein gültiges Datum und eine gültige Uhrzeit in deiner Zeitzone.",
         "future": "Wähle einen Zeitpunkt in der Zukunft.",
         "wakeAt": "Zurückgestellt bis {{time}}",
-        "wakeIndefinitely": "Auf unbestimmte Zeit zurückgestellt"
+        "wakeIndefinitely": "Auf unbestimmte Zeit zurückgestellt",
+        "pinned": "Angeheftet",
+        "pin": "Anheften",
+        "unpin": "Lösen",
+        "enableAutoSettle": "Automatisches Erledigen aktivieren",
+        "disableAutoSettle": "Automatisches Erledigen deaktivieren",
+        "markUnread": "Als ungelesen markieren",
+        "unread": "Ungelesen"
       },
       "loadFailed": "Deine Agenten konnten nicht geladen werden.",
       "noAgents": {
@@ -7187,7 +7191,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Änderung übernehmen",
+      "applying": "Wird übernommen…",
+      "dismiss": "Verwerfen",
+      "dismissing": "Wird verworfen…",
+      "decisionFailed": "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

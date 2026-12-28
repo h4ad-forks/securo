@@ -5,9 +5,9 @@ import hashlib
 import json
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -252,6 +252,66 @@ async def _messages_of(session: AsyncSession, conversation_id: uuid.UUID) -> lis
     return list((await session.execute(q)).scalars().all())
 
 
+def _tool_result_dedupe_key(message: Message) -> tuple[str, str] | None:
+    """The proposal dedupe key carried by a tool result message, if any."""
+    if message.role != "tool":
+        return None
+    result = message.tool_result if isinstance(message.tool_result, dict) else None
+    if not result:
+        return None
+    tool_call_id = result.get("tool_call_id")
+    data = result.get("data")
+    if not isinstance(tool_call_id, str) or not tool_call_id or not isinstance(data, dict):
+        return None
+    kind = str(data.get("kind") or "").strip()
+    if not kind:
+        return None
+    return tool_call_id, _dedupe_key(kind, data)
+
+
+def _dedupe_keys_by_call(messages: Sequence[Message]) -> dict[str, str]:
+    keys: dict[str, str] = {}
+    for message in messages:
+        derived = _tool_result_dedupe_key(message)
+        if derived is not None:
+            keys[derived[0]] = derived[1]
+    return keys
+
+
+async def _derive_dedupe_key(
+    session: AsyncSession, conversation_id: uuid.UUID, tool_call_id: str,
+) -> Optional[str]:
+    return _dedupe_keys_by_call(await _messages_of(session, conversation_id)).get(tool_call_id)
+
+
+def _proposal_match(tool_call_id: str, dedupe_key: Optional[str]) -> Any:
+    clauses = [AgentProposal.tool_call_id == tool_call_id]
+    if dedupe_key is not None:
+        clauses.append(and_(
+            AgentProposal.tool_call_id.is_(None),
+            AgentProposal.dedupe_key == dedupe_key,
+        ))
+    return or_(*clauses)
+
+
+async def _attach_tool_call_id(session: AsyncSession, proposal: AgentProposal) -> Optional[str]:
+    """Fill a legacy proposal's missing tool_call_id from its conversation.
+
+    Matches the tool result message whose preview data has the proposal's
+    dedupe key. A missing or unmatched call leaves the proposal as it was.
+    """
+    if proposal.tool_call_id:
+        return proposal.tool_call_id
+    if proposal.conversation_id is None or not proposal.dedupe_key:
+        return None
+    for message in await _messages_of(session, proposal.conversation_id):
+        derived = _tool_result_dedupe_key(message)
+        if derived is not None and derived[1] == proposal.dedupe_key:
+            proposal.tool_call_id = derived[0][:120]
+            return proposal.tool_call_id
+    return None
+
+
 async def list_resolutions(
     session: AsyncSession,
     *,
@@ -283,11 +343,12 @@ async def _sync_pending_conversation_proposals(
     resolved_at: datetime,
     applied_ref: Optional[str] = None,
 ) -> bool:
+    dedupe_key = await _derive_dedupe_key(session, conversation_id, tool_call_id)
     rows = list((await session.execute(
         select(AgentProposal).where(
             AgentProposal.workspace_id == workspace_id,
             AgentProposal.conversation_id == conversation_id,
-            AgentProposal.tool_call_id == tool_call_id,
+            _proposal_match(tool_call_id, dedupe_key),
             AgentProposal.status == "pending",
         )
     )).scalars().all())
@@ -424,11 +485,12 @@ async def undo_proposal(
         existing.status = "undone"
         existing.resolved_by = resolved_by
         existing.resolved_at = now
+        dedupe_key = await _derive_dedupe_key(session, conversation_id, tool_call_id)
         applied = list((await session.execute(
             select(AgentProposal).where(
                 AgentProposal.workspace_id == workspace_id,
                 AgentProposal.conversation_id == conversation_id,
-                AgentProposal.tool_call_id == tool_call_id,
+                _proposal_match(tool_call_id, dedupe_key),
                 AgentProposal.status == "applied",
             )
         )).scalars().all())
@@ -486,33 +548,44 @@ async def pending_proposals(
     for message in messages:
         by_conversation.setdefault(message.conversation_id, []).append(message)
     # The Inbox record gives the thread card a direct link to its item.
-    stored = {
-        (row.conversation_id, row.tool_call_id): row.id
-        for row in (await session.execute(
-            select(AgentProposal).where(
-                AgentProposal.workspace_id == workspace_id,
-                AgentProposal.conversation_id.in_(conversation_ids),
-                AgentProposal.status == "pending",
-                AgentProposal.tool_call_id.is_not(None),
-            )
-        )).scalars().all()
-    }
+    stored_by_call: dict[tuple[uuid.UUID, str], uuid.UUID] = {}
+    stored_by_dedupe: dict[tuple[uuid.UUID, str], uuid.UUID] = {}
+    for row in (await session.execute(
+        select(AgentProposal).where(
+            AgentProposal.workspace_id == workspace_id,
+            AgentProposal.conversation_id.in_(conversation_ids),
+            AgentProposal.status == "pending",
+        )
+    )).scalars().all():
+        if row.conversation_id is None:
+            continue
+        if row.tool_call_id is not None:
+            stored_by_call[(row.conversation_id, row.tool_call_id)] = row.id
+        elif row.dedupe_key is not None:
+            stored_by_dedupe[(row.conversation_id, row.dedupe_key)] = row.id
 
     items: list[dict[str, Any]] = []
     for conv in conversations:
         seen: set[str] = set()
-        for message in by_conversation.get(conv.id, []):
+        conversation_messages = by_conversation.get(conv.id, [])
+        derived_keys = _dedupe_keys_by_call(conversation_messages)
+        for message in conversation_messages:
             for tool_call_id in _proposal_ids_from_message(message):
                 if tool_call_id in seen:
                     continue
                 seen.add(tool_call_id)
                 if (conv.id, tool_call_id) in resolved:
                     continue
+                proposal_id = stored_by_call.get((conv.id, tool_call_id))
+                if proposal_id is None:
+                    derived = derived_keys.get(tool_call_id)
+                    if derived is not None:
+                        proposal_id = stored_by_dedupe.get((conv.id, derived))
                 items.append({
                     "conversation_id": conv.id,
                     "tool_call_id": tool_call_id,
                     "agent_id": conv.agent_id,
-                    "proposal_id": stored.get((conv.id, tool_call_id)),
+                    "proposal_id": proposal_id,
                 })
     return items
 
@@ -802,6 +875,7 @@ async def apply_proposal(
         return proposal
     if proposal.status != "pending":
         raise ProposalConflictError("proposal is not pending")
+    await _attach_tool_call_id(session, proposal)
 
     existing = await _existing_resolution(session, proposal)
     if existing is not None:
@@ -912,6 +986,7 @@ async def dismiss_proposal(
         return proposal
     if proposal.status != "pending":
         raise ProposalConflictError("proposal is not pending")
+    await _attach_tool_call_id(session, proposal)
     now = _now()
     try:
         await _upsert_resolution(

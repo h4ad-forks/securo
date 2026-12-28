@@ -3362,12 +3362,23 @@ export interface AgentConversation {
   snoozed_at: string | null
   last_snooze_wake_at: string | null
   archived_at: string | null
+  pinned_at: string | null
   auto_settle_disabled_at: string | null
   /** Creation time of the newest pending Inbox proposal for this thread. */
   latest_pending_proposal_at: string | null
 }
 
-export type AgentConversationOrganizeAction = 'snooze' | 'unsnooze' | 'settle' | 'unsettle' | 'archive' | 'unarchive'
+export type AgentConversationOrganizeAction =
+  | 'snooze'
+  | 'unsnooze'
+  | 'settle'
+  | 'unsettle'
+  | 'archive'
+  | 'unarchive'
+  | 'auto_settle'
+  | 'pin'
+  | 'unpin'
+  | 'mark_unread'
 
 /** A conversation with an answer the person has not seen yet. */
 export interface AgentUnreadAnswer {
@@ -3695,7 +3706,11 @@ export const agents = {
     },
     organize: async (
       id: string,
-      payload: { action: AgentConversationOrganizeAction; snoozed_until?: string },
+      payload: {
+        action: AgentConversationOrganizeAction
+        snoozed_until?: string
+        auto_settle?: boolean
+      },
     ): Promise<AgentConversation> => {
       const { data } = await api.post(`/agents/conversations/${id}/organize`, payload)
       return data

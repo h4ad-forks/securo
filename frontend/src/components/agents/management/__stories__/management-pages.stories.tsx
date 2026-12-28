@@ -128,6 +128,7 @@ const conversationLifecycle = {
   snoozed_at: null,
   last_snooze_wake_at: null,
   archived_at: null,
+  pinned_at: null,
   auto_settle_disabled_at: null,
   latest_pending_proposal_at: null,
 }

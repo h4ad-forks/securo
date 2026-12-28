@@ -4240,9 +4240,6 @@
       "undoneToast": "Módosítás visszavonva",
       "undoFailed": "Nem sikerült visszavonni ezt a módosítást",
       "undoPersistFailed": "Visszafordítva, de nem sikerült menteni a döntést.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} céleszköz már nem létezik; kérjen új javaslatot",
       "staleTargets_other": "{{count}} céleszköz már nem létezik; kérjen új javaslatot",
       "conflictApplied": "A módosítás alkalmazva, de ehhez a javaslathoz már más döntés volt rögzítve.",
@@ -4973,7 +4970,14 @@
         "invalidDateTime": "Válassz érvényes helyi dátumot és időpontot.",
         "future": "Válassz jövőbeli időpontot.",
         "wakeAt": "Elhalasztva eddig: {{time}}",
-        "wakeIndefinitely": "Határozatlan időre elhalasztva"
+        "wakeIndefinitely": "Határozatlan időre elhalasztva",
+        "pinned": "Kitűzve",
+        "pin": "Kitűzés",
+        "unpin": "Kitűzés feloldása",
+        "enableAutoSettle": "Automatikus lezárás engedélyezése",
+        "disableAutoSettle": "Automatikus lezárás letiltása",
+        "markUnread": "Megjelölés olvasatlanként",
+        "unread": "Olvasatlan"
       },
       "loadFailed": "Nem sikerült betölteni az ügynökeidet.",
       "noAgents": {
@@ -7186,7 +7190,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Módosítás alkalmazása",
+      "applying": "Alkalmazás…",
+      "dismiss": "Elvetés",
+      "dismissing": "Elvetés…",
+      "decisionFailed": "Nem sikerült menteni a döntést. Próbáld újra."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

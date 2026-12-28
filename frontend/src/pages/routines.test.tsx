@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderWithProviders } from '@/test/utils'
+import { createTestQueryClient, renderWithProviders } from '@/test/utils'
 import type { Agent, AgentRoutine, InboxItem, InboxList, RoutineRun, RoutineRunSummary } from '@/lib/api'
 
 vi.mock('@xyflow/react', async () => {
@@ -65,7 +65,7 @@ const api = vi.hoisted(() => ({
       run: vi.fn(),
     },
   },
-  inbox: { list: vi.fn() },
+  inbox: { list: vi.fn(), applyProposal: vi.fn(), dismissProposal: vi.fn() },
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 const role = vi.hoisted(() => ({
@@ -85,7 +85,7 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname}{location.search}</div>
 }
 
-function renderAt(route: string) {
+function renderAt(route: string, queryClient = createTestQueryClient()) {
   return renderWithProviders(
     <Routes>
       <Route path="/routines" element={<><RoutinesPage /><LocationProbe /></>} />
@@ -95,7 +95,7 @@ function renderAt(route: string) {
       <Route path="/routines/:id/runs/:runId" element={<><RoutinesPage /><LocationProbe /></>} />
       <Route path="/assistant" element={<LocationProbe />} />
     </Routes>,
-    { route },
+    { route, queryClient },
   )
 }
 
@@ -423,7 +423,7 @@ describe('RoutinesPage run report', () => {
     }),
   ]
 
-  it('renders the report and links proposals to the Inbox without decision buttons', async () => {
+  it('renders the report with inline Apply and Dismiss for editors', async () => {
     api.agents.routines.run.mockResolvedValue({
       ...runSummary({
         id: 'run2',
@@ -446,10 +446,9 @@ describe('RoutinesPage run report', () => {
     const first = screen.getByTestId('report-proposal-proposal:budget-1')
     expect(first).toHaveTextContent('Raise Dining budget to R$ 900,00')
     expect(first).toHaveTextContent('Waiting in Inbox')
-    expect(within(first).getByRole('link', { name: /Review Raise Dining budget to R\$ 900,00 in Inbox/ })).toHaveAttribute(
-      'href',
-      `/inbox/${encodeURIComponent('proposal:budget-1')}`,
-    )
+    expect(within(first).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
+    expect(within(first).getByRole('button', { name: 'Apply change' })).toBeInTheDocument()
+    expect(within(first).queryByRole('link', { name: /Review/ })).not.toBeInTheDocument()
 
     const inspector = screen.getByTestId('run-report-inspector')
     expect(inspector).toHaveTextContent('Monthly spending review')
@@ -458,7 +457,100 @@ describe('RoutinesPage run report', () => {
       'href',
       '/assistant?thread=c1',
     )
-    expect(screen.queryByRole('button', { name: /Apply|Dismiss/i })).not.toBeInTheDocument()
+  })
+
+  it('applies a report proposal inline and switches the row to Decided', async () => {
+    api.agents.routines.run.mockResolvedValue({
+      ...runSummary({ id: 'run2', proposal_count: 2 }),
+      routine_id: 'r2',
+      report: 'Report.',
+      proposals,
+    } satisfies RoutineRun)
+    api.inbox.list.mockResolvedValue(inboxList({ waiting: 2, items: proposals }))
+    api.inbox.applyProposal.mockResolvedValue({
+      id: 'budget-1',
+      status: 'applied',
+      applied_ref: 'budget-9',
+      applied_kind: 'create_budget',
+      payload: {},
+    })
+    const queryClient = createTestQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { user } = renderAt('/routines/r2/runs/run2', queryClient)
+
+    const row = await screen.findByTestId('report-proposal-proposal:budget-1')
+    await user.click(within(row).getByRole('button', { name: 'Apply change' }))
+
+    await waitFor(() => expect(api.inbox.applyProposal).toHaveBeenCalledWith('budget-1'))
+    expect(await within(row).findByText('Decided')).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: 'Apply change' })).not.toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('run-report-inspector')).toHaveTextContent('Decided')
+    expect(toast.success).toHaveBeenCalledWith('Change applied')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent-routines'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['inbox'] })
+  })
+
+  it('dismisses a report proposal inline and surfaces conflict errors', async () => {
+    api.agents.routines.run.mockResolvedValue({
+      ...runSummary({ id: 'run2', proposal_count: 2 }),
+      routine_id: 'r2',
+      report: 'Report.',
+      proposals,
+    } satisfies RoutineRun)
+    api.inbox.list.mockResolvedValue(inboxList({ waiting: 2, items: proposals }))
+    api.inbox.dismissProposal.mockResolvedValue({
+      id: 'rule-1',
+      status: 'dismissed',
+      applied_ref: null,
+      applied_kind: null,
+      payload: {},
+    })
+    const { user } = renderAt('/routines/r2/runs/run2')
+    const second = await screen.findByTestId('report-proposal-proposal:rule-1')
+    await user.click(within(second).getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() => expect(api.inbox.dismissProposal).toHaveBeenCalledWith('rule-1'))
+    expect(await within(second).findByText('Decided')).toBeInTheDocument()
+    expect(toast.success).toHaveBeenCalledWith('Dismissed')
+
+    vi.clearAllMocks()
+    api.agents.routines.run.mockResolvedValue({
+      ...runSummary({ id: 'run3', proposal_count: 1 }),
+      routine_id: 'r2',
+      report: 'Report.',
+      proposals: [proposals[0]],
+    } satisfies RoutineRun)
+    api.inbox.list.mockResolvedValue(inboxList({ waiting: 1, items: [proposals[0]] }))
+    api.inbox.applyProposal.mockRejectedValue({
+      response: { status: 409, data: { detail: 'The proposal changed; review it again' } },
+    })
+    const conflict = renderAt('/routines/r2/runs/run3')
+    const row = await screen.findByTestId('report-proposal-proposal:budget-1')
+    await conflict.user.click(within(row).getByRole('button', { name: 'Apply change' }))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'This proposal changed since it was prepared. The queue was refreshed.',
+      ),
+    )
+    expect(within(row).getByRole('button', { name: 'Apply change' })).toBeEnabled()
+  })
+
+  it('keeps the quiet Inbox link row for viewers', async () => {
+    role.canWrite = false
+    api.agents.routines.run.mockResolvedValue({
+      ...runSummary({ id: 'run2', proposal_count: 2 }),
+      routine_id: 'r2',
+      report: 'Report.',
+      proposals,
+    } satisfies RoutineRun)
+    api.inbox.list.mockResolvedValue(inboxList({ waiting: 2, items: proposals }))
+    renderAt('/routines/r2/runs/run2')
+    const first = await screen.findByTestId('report-proposal-proposal:budget-1')
+    expect(within(first).getByRole('link', { name: /Review Raise Dining budget to R\$ 900,00 in Inbox/ })).toHaveAttribute(
+      'href',
+      `/inbox/${encodeURIComponent('proposal:budget-1')}`,
+    )
+    expect(within(first).queryByRole('button', { name: /Apply|Dismiss/i })).not.toBeInTheDocument()
   })
 
   it('shows the quiet line when the run left no proposals', async () => {

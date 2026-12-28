@@ -5,10 +5,11 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import case, delete, func, or_, select, update
+from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models.conversation import AgentProposalResolution, Conversation, Message
+from app.agents.models.proposal import AgentProposal
 from app.agents.services import thread_lifecycle_service
 
 PAGE_CONTEXT_LABEL_MAX_CHARS = 120
@@ -365,6 +366,23 @@ async def unread_conversations(
     """The person's conversations with an answer they have not seen: an
     assistant message with text, written after they last read it. Newest
     answer first."""
+    now = datetime.now(timezone.utc)
+    early_wake = (
+        select(AgentProposal.id)
+        .where(
+            AgentProposal.workspace_id == Conversation.workspace_id,
+            AgentProposal.conversation_id == Conversation.id,
+            AgentProposal.status == "pending",
+            Conversation.snoozed_at.is_not(None),
+            AgentProposal.created_at > Conversation.snoozed_at,
+        )
+        .exists()
+    )
+    effectively_snoozed = and_(
+        Conversation.snoozed_until.is_not(None),
+        Conversation.snoozed_until > now,
+        ~early_wake,
+    )
     last_answer = func.max(Message.created_at).label("last_answer")
     q = (
         select(Conversation, last_answer)
@@ -375,6 +393,9 @@ async def unread_conversations(
             # A routine's report is told by its notification, not here.
             Conversation.channel != "routine",
             Conversation.archived_at.is_(None),
+            Conversation.settled_at.is_(None),
+            or_(Conversation.settled_override.is_(None), Conversation.settled_override != "settled"),
+            ~effectively_snoozed,
             Message.role == "assistant",
             Message.content.is_not(None),
             Message.content != "",

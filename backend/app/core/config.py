@@ -410,6 +410,10 @@ class Settings(BaseSettings):
     # 0 turns the limiter off.
     agents_chat_rate_limit_per_minute: int = 30
 
+    # Idle assistant threads settle after this many days without activity
+    # (ADR 0108). Sending a new message starts a fresh inactivity window.
+    agents_auto_settle_after_days: int = Field(default=7, ge=1)
+
     # Logo size for market-priced asset icons. The logo URL is built from
     # the company website we get from the market-price provider; no API
     # key or third-party account is required. Defaults to 128×128 which

@@ -121,6 +121,17 @@ export const proposalThread: AgentConversation = {
   updated_at: at(8),
 }
 
+export const pinnedThread: AgentConversation = {
+  ...emptyThreadLifecycle,
+  id: 'conv-pinned',
+  agent_id: financeAgent.id,
+  channel: 'web',
+  title: 'Pinned dining review',
+  created_at: at(-70),
+  updated_at: at(-20),
+  pinned_at: at(-15),
+}
+
 export const toolFailureThread: AgentConversation = {
   ...emptyThreadLifecycle,
   id: 'conv-tools',
@@ -653,7 +664,7 @@ export function liveUserTurn(content: string, assistant?: string): AgentMessage[
 /** Apply menu choices to the story's local fixture list. */
 export function organizeStoryThread(
   thread: AgentConversation,
-  input: { action: string; snoozed_until?: string },
+  input: { action: string; snoozed_until?: string; auto_settle?: boolean },
 ): AgentConversation {
   const now = new Date().toISOString()
   switch (input.action) {
@@ -669,6 +680,14 @@ export function organizeStoryThread(
       return { ...thread, archived_at: now, snoozed_until: null, snoozed_at: null }
     case 'unarchive':
       return { ...thread, archived_at: null }
+    case 'pin':
+      return { ...thread, pinned_at: now }
+    case 'unpin':
+      return { ...thread, pinned_at: null }
+    case 'auto_settle':
+      return { ...thread, auto_settle_disabled_at: input.auto_settle === false ? now : null }
+    case 'mark_unread':
+      return thread
     default:
       return thread
   }

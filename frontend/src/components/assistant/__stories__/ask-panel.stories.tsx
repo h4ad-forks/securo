@@ -368,7 +368,12 @@ function baseHandlers(options: BaseOptions = {}) {
     http.get('/api/agents/voice-input/status', () =>
       HttpResponse.json({ enabled: false, connection_name: null, model: null }),
     ),
-    http.get('/api/agents/conversations', () => HttpResponse.json(conversationList.filter((thread) => !thread.archived_at))),
+    http.get('/api/agents/conversations', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      const archived = params.get('archived_only') === 'true'
+      return HttpResponse.json(conversationList.filter((thread) =>
+        !!thread.archived_at === archived))
+    }),
     http.get('/api/agents/conversations/unread', () =>
       HttpResponse.json({ count: 0, items: [] }),
     ),
@@ -381,7 +386,7 @@ function baseHandlers(options: BaseOptions = {}) {
     http.post('/api/agents/conversations/:id/organize', async ({ params, request }) => {
       const thread = conversationList.find((item) => item.id === params.id)
       if (!thread) return HttpResponse.json({ detail: 'Not found' }, { status: 404 })
-      const updated = organizeStoryThread(thread, await request.json() as { action: string; snoozed_until?: string })
+      const updated = organizeStoryThread(thread, await request.json() as { action: string; snoozed_until?: string; auto_settle?: boolean })
       conversationList = conversationList.map((item) => item.id === updated.id ? updated : item)
       return HttpResponse.json(updated)
     }),
@@ -585,6 +590,7 @@ export const History: Story = {
         ...baseHandlers({
           conversations: [
             ...recentConversations,
+            { ...diningConversation, id: 'conv-pinned', title: 'Pinned dining review', pinned_at: isoAgo(60_000) },
             { ...diningConversation, id: 'conv-snoozed', title: 'Review next month', snoozed_at: isoAgo(60_000), snoozed_until: isoAgo(-3_600_000) },
             { ...diningConversation, id: 'conv-settled', title: 'Annual subscriptions', settled_at: isoAgo(60_000) },
             { ...diningConversation, id: 'conv-archived', title: 'Old dining review', archived_at: isoAgo(60_000) },

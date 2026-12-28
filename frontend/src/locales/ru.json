@@ -4311,9 +4311,6 @@
       "undoneToast": "Изменение отменено",
       "undoFailed": "Не удалось отменить это изменение",
       "undoPersistFailed": "Изменения отменены, но не удалось сохранить решение.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} целевых активов больше не существуют — запросите новое предложение",
       "staleTargets_few": "{{count}} целевых активов больше не существуют — запросите новое предложение",
       "staleTargets_many": "{{count}} целевых активов больше не существуют — запросите новое предложение",
@@ -5082,7 +5079,14 @@
         "invalidDateTime": "Выберите допустимую местную дату и время.",
         "future": "Выберите время в будущем.",
         "wakeAt": "Отложено до {{time}}",
-        "wakeIndefinitely": "Отложено на неопределённый срок"
+        "wakeIndefinitely": "Отложено на неопределённый срок",
+        "pinned": "Закреплённые",
+        "pin": "Закрепить",
+        "unpin": "Открепить",
+        "enableAutoSettle": "Включить автозавершение",
+        "disableAutoSettle": "Отключить автозавершение",
+        "markUnread": "Отметить как непрочитанное",
+        "unread": "Непрочитанное"
       },
       "loadFailed": "Не удалось загрузить ваших агентов.",
       "noAgents": {
@@ -7345,7 +7349,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Применить изменение",
+      "applying": "Применение…",
+      "dismiss": "Отклонить",
+      "dismissing": "Отклонение…",
+      "decisionFailed": "Не удалось сохранить решение. Попробуйте снова."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

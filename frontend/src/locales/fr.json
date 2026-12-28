@@ -4265,9 +4265,6 @@
       "undoneToast": "Modification annulée",
       "undoFailed": "Impossible d'annuler cette modification",
       "undoPersistFailed": "Modification annulée, mais impossible d'enregistrer la décision.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} actif(s) cible(s) n'existent plus ; demandez une nouvelle proposition",
       "staleTargets_many": "{{count}} actif(s) cible(s) n'existent plus ; demandez une nouvelle proposition",
       "staleTargets_other": "{{count}} actif(s) cible(s) n'existent plus ; demandez une nouvelle proposition",
@@ -5017,7 +5014,14 @@
         "invalidDateTime": "Choisissez une date et une heure locales valides.",
         "future": "Choisissez une heure à venir.",
         "wakeAt": "En pause jusqu’à {{time}}",
-        "wakeIndefinitely": "En pause indéfiniment"
+        "wakeIndefinitely": "En pause indéfiniment",
+        "pinned": "Épinglées",
+        "pin": "Épingler",
+        "unpin": "Désépingler",
+        "enableAutoSettle": "Activer la clôture automatique",
+        "disableAutoSettle": "Désactiver la clôture automatique",
+        "markUnread": "Marquer comme non lu",
+        "unread": "Non lu"
       },
       "loadFailed": "Impossible de charger vos agents.",
       "noAgents": {
@@ -7244,7 +7248,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Appliquer la modification",
+      "applying": "Application…",
+      "dismiss": "Ignorer",
+      "dismissing": "Ignorance…",
+      "decisionFailed": "Impossible d'enregistrer votre décision. Réessayez."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

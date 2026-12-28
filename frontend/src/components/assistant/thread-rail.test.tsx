@@ -65,8 +65,8 @@ function setup(overrides: Partial<Parameters<typeof ThreadRail>[0]> = {}) {
     onNewThread: vi.fn(),
     ...overrides,
   }
-  renderWithProviders(<ThreadRail {...props} />)
-  return props
+  const rendered = renderWithProviders(<ThreadRail {...props} />)
+  return { ...props, ...rendered }
 }
 
 describe('ThreadRail', () => {
@@ -141,5 +141,51 @@ describe('ThreadRail', () => {
     const props = setup({ activeThreadId: null })
     fireEvent.click(screen.getByTestId('thread-row-c-today'))
     expect(props.onSelectThread).toHaveBeenCalledWith('c-today', finance.id)
+  })
+
+  it('groups pinned threads on a Pinned shelf while keeping their underlying cue', () => {
+    const pinnedAt = iso(30_000)
+    setup({ conversations: [
+      { ...conversations[0], id: 'c-pinned', title: 'Pinned example', pinned_at: pinnedAt },
+      {
+        ...conversations[0],
+        id: 'c-pinned-waiting',
+        title: 'Pinned waiting example',
+        pinned_at: pinnedAt,
+        latest_pending_proposal_at: iso(0),
+      },
+    ] })
+    const rail = screen.getByTestId('assistant-thread-rail')
+    expect(within(rail).getAllByText('Pinned').length).toBeGreaterThan(0)
+    const pinned = within(rail).getByTestId('thread-row-c-pinned')
+    expect(within(pinned).getByTestId('thread-pinned')).toHaveTextContent('Pinned')
+    const waiting = within(rail).getByTestId('thread-row-c-pinned-waiting')
+    expect(within(waiting).getByTestId('thread-waiting')).toHaveTextContent('Needs you')
+  })
+
+  it('shows an accessible unread marker and exposes Pin and Mark unread in the row menu', async () => {
+    const onOrganize = vi.fn()
+    const rendered = setup({
+      activeThreadId: null,
+      unreadIds: ['c-today'],
+      threadActions: {
+        onCopy: vi.fn(),
+        onOrganize,
+        onCustomSnooze: vi.fn(),
+      },
+    })
+    const row = screen.getByTestId('thread-row-c-today')
+    expect(within(row).getByTestId('thread-unread')).toHaveTextContent('Unread')
+    expect(row).toHaveAccessibleName(/Unread/)
+    expect(within(screen.getByTestId('thread-row-c-untitled')).queryByTestId('thread-unread')).not.toBeInTheDocument()
+
+    const wrapper = row.parentElement!
+    await rendered.user.click(within(wrapper).getByRole('button', { name: 'More thread actions' }))
+    await rendered.user.click(await screen.findByRole('menuitem', { name: 'Pin' }))
+    expect(onOrganize).toHaveBeenCalledWith('c-today', 'pin')
+
+    await rendered.user.click(within(wrapper).getByRole('button', { name: 'More thread actions' }))
+    await rendered.user.click(await screen.findByRole('menuitem', { name: 'Mark unread' }))
+    expect(onOrganize).toHaveBeenCalledWith('c-today', 'mark_unread')
   })
 })

@@ -118,3 +118,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0106](0106-workspace-pluggy-configurations.md) | Workspaces can keep more than one Pluggy application |
 | [0107](0107-routines-and-decision-inbox.md) | Routines get triggers, an approval policy and one decision Inbox |
 | [0108](0108-assistant-thread-lifecycle.md) | Assistant threads can snooze, settle and archive |
+| [0109](0109-thread-lifecycle-automation-and-inline-decisions.md) | Thread lifecycle automation, pins and inline proposal decisions |

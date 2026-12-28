@@ -4239,9 +4239,6 @@
       "undoneToast": "Alteração desfeita",
       "undoFailed": "Não foi possível desfazer esta alteração",
       "undoPersistFailed": "Revertido, mas não foi possível salvar a decisão.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} ativo(s) de destino não existem mais; peça uma nova proposta",
       "staleTargets_many": "{{count}} ativo(s) de destino não existem mais; peça uma nova proposta",
       "staleTargets_other": "{{count}} ativo(s) de destino não existem mais; peça uma nova proposta",
@@ -5017,7 +5014,14 @@
         "invalidDateTime": "Escolha uma data e uma hora locais válidas.",
         "future": "Escolha um horário no futuro.",
         "wakeAt": "Adiada até {{time}}",
-        "wakeIndefinitely": "Adiada por tempo indeterminado"
+        "wakeIndefinitely": "Adiada por tempo indeterminado",
+        "pinned": "Fixadas",
+        "pin": "Fixar",
+        "unpin": "Desafixar",
+        "enableAutoSettle": "Ativar conclusão automática",
+        "disableAutoSettle": "Desativar conclusão automática",
+        "markUnread": "Marcar como não lida",
+        "unread": "Não lida"
       },
       "loadFailed": "Não foi possível carregar seus agentes.",
       "noAgents": {
@@ -7244,7 +7248,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Aplicar alteração",
+      "applying": "Aplicando…",
+      "dismiss": "Dispensar",
+      "dismissing": "Dispensando…",
+      "decisionFailed": "Não foi possível salvar sua decisão. Tente novamente."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

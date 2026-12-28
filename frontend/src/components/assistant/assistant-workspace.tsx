@@ -12,7 +12,7 @@ import { AlertCircle, Layers, Loader2, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { agents } from '@/lib/api'
 import type { Agent, AgentConversation, AgentMessage, AgentRunNow } from '@/lib/api'
-import { ACTIVE_RUNS_KEY, useActiveRuns } from '@/hooks/use-active-runs'
+import { ACTIVE_RUNS_KEY, useActiveRuns, useUnreadAnswers } from '@/hooks/use-active-runs'
 import { MY_QUOTAS_KEY, useMyQuotas } from '@/hooks/use-quota'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
 import { useWorkspace } from '@/contexts/workspace-context'
@@ -230,6 +230,11 @@ export function AssistantWorkspace({
   })
 
   const activeRuns = useActiveRuns(!agentsLoading && allAgents.length > 0)
+  const unreadAnswers = useUnreadAnswers(true)
+  const unreadIds = useMemo(
+    () => unreadAnswers.map((item) => item.conversation_id),
+    [unreadAnswers],
+  )
   const pendingQuery = useQuery({
     queryKey: ['agent-pending-proposals'],
     queryFn: () => agents.proposals.pending(),
@@ -663,6 +668,7 @@ export function AssistantWorkspace({
             agentsById={agentsById}
             conversations={conversations}
             activeRuns={activeRuns}
+            unreadIds={unreadIds}
             locale={dateLocale}
             threadActions={{
               onCopy: (id) => void copyLink(id),

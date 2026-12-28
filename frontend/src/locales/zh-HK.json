@@ -4184,9 +4184,6 @@
       "undoneToast": "更改已撤銷",
       "undoFailed": "無法撤銷此更改",
       "undoPersistFailed": "已還原，但無法儲存該決定。",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} 項目標資產已不存在，請請求新的提議",
       "staleTargets_other": "{{count}} 項目標資產已不存在，請請求新的提議",
       "conflictApplied": "變更已套用，但此建議已有另一項決定。",
@@ -4917,7 +4914,14 @@
         "invalidDateTime": "請選擇有效的本地日期和時間。",
         "future": "請選擇將來的時間。",
         "wakeAt": "暫緩至 {{time}}",
-        "wakeIndefinitely": "無限期暫緩"
+        "wakeIndefinitely": "無限期暫緩",
+        "pinned": "已置頂",
+        "pin": "置頂",
+        "unpin": "取消置頂",
+        "enableAutoSettle": "啟用自動完成",
+        "disableAutoSettle": "停用自動完成",
+        "markUnread": "標記為未讀",
+        "unread": "未讀"
       },
       "loadFailed": "無法載入你的智能體。",
       "noAgents": {
@@ -7186,7 +7190,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "套用變更",
+      "applying": "正在套用…",
+      "dismiss": "忽略",
+      "dismissing": "正在忽略…",
+      "decisionFailed": "無法儲存你的決定，請重試。"
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

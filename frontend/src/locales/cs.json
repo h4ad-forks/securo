@@ -4434,9 +4434,6 @@
       "undoneToast": "Změna vrácena",
       "undoFailed": "Tuto změnu se nepodařilo vrátit",
       "undoPersistFailed": "Vráceno, ale rozhodnutí se nepodařilo uložit.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} cílových aktiv již neexistuje; požádejte o nový návrh",
       "staleTargets_few": "{{count}} cílových aktiv již neexistuje; požádejte o nový návrh",
       "staleTargets_many": "{{count}} cílových aktiv již neexistuje; požádejte o nový návrh",
@@ -5205,7 +5202,14 @@
         "invalidDateTime": "Zvolte platné místní datum a čas.",
         "future": "Zvolte čas v budoucnosti.",
         "wakeAt": "Odloženo do {{time}}",
-        "wakeIndefinitely": "Odloženo na neurčito"
+        "wakeIndefinitely": "Odloženo na neurčito",
+        "pinned": "Připnuté",
+        "pin": "Připnout",
+        "unpin": "Odepnout",
+        "enableAutoSettle": "Zapnout automatické uzavření",
+        "disableAutoSettle": "Vypnout automatické uzavření",
+        "markUnread": "Označit jako nepřečtené",
+        "unread": "Nepřečtené"
       },
       "loadFailed": "Vaše agenty se nepodařilo načíst.",
       "noAgents": {
@@ -7468,7 +7472,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Použít změnu",
+      "applying": "Používá se…",
+      "dismiss": "Zamítnout",
+      "dismissing": "Zamítá se…",
+      "decisionFailed": "Rozhodnutí se nepodařilo uložit. Zkuste to znovu."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

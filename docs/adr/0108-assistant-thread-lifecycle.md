@@ -18,7 +18,7 @@ Archive clears snooze and preserves settlement. An archived transcript can still
 
 `POST /api/agents/conversations/{id}/organize` requires a session and uses the writable workspace dependency to scope the thread lookup. The conversation list excludes archives by default. The assistant rail uses `archived_only=true` to give the Archived shelf its own list limit. `include_archived=true` returns both active and archived rows within a single limit. Conversation reads include the latest pending Inbox proposal timestamp for classification.
 
-The rail puts each thread in one shelf. Archive takes precedence, then Working, Needs you for a pending decision that is visible after snooze, Snoozed, Settled and the existing active date groups. The docked history groups the same states and omits archived threads. A pending proposal is decided on its thread card or from Inbox, both recording the same resolution; an archived thread's proposal is decided from Inbox.
+The rail puts each thread in one shelf. Archive takes precedence, then Working, Pinned, Needs you for a pending decision that is visible after snooze, Snoozed, Settled and the existing active date groups. The docked history groups the same states, including an archived shelf. A pending proposal is decided on its thread card, a routine report row or from Inbox, all recording the same resolution; an archived thread's proposal is decided from Inbox. See [0109](0109-thread-lifecycle-automation-and-inline-decisions.md) for the background settlement task, pins, unread filtering and server-backed inline decisions.
 
 ## Enforced by
 

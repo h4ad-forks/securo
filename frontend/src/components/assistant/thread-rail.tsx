@@ -33,7 +33,7 @@ import { ThreadLifecycleCue, ThreadLifecycleItems } from '@/components/assistant
 import type { OrganizeThread } from '@/components/assistant/use-thread-organization'
 import {
   emptyThreadLifecycle,
-  isLifecycleStatus,
+  threadCueStatus,
   threadShelf,
   threadShelfLabel,
   type ThreadShelf,
@@ -173,6 +173,8 @@ interface ThreadRowProps {
   elapsedSeconds?: number
   shelf: ThreadShelf
   locale?: string
+  now: Date
+  unread?: boolean
   actions?: ThreadRowActions
   onSelect: () => void
 }
@@ -186,13 +188,14 @@ interface ThreadRowActions {
   busy?: boolean
 }
 
-function ThreadRow({ conversation, agent, active, running, elapsedSeconds = 0, shelf, locale, actions, onSelect }: ThreadRowProps) {
+function ThreadRow({ conversation, agent, active, running, elapsedSeconds = 0, shelf, locale, now, unread, actions, onSelect }: ThreadRowProps) {
   const { t } = useTranslation()
   const agentName = agent ? agentLabel(agent, t) : t('agents.workspace.rail.agentFallback', { defaultValue: 'Agent' })
   const title = conversation.title?.trim() || t('agents.workspace.rail.newThread', { defaultValue: 'New thread' })
   const color = (agent?.color || '').trim()
   const more = t('agents.workspace.header.more')
   const titleId = useId()
+  const cueStatus = threadCueStatus(conversation, shelf, now)
   return (
     <div className={cn(
       'relative mx-2 mb-0.5 rounded-[11px] border border-transparent last:mb-0 hover:bg-muted',
@@ -227,11 +230,22 @@ function ThreadRow({ conversation, agent, active, running, elapsedSeconds = 0, s
             </span>
           )}
         </span>
-        <span id={titleId} className="truncate text-[13.5px] font-medium leading-snug text-foreground/85">{title}</span>
+        <span className="flex min-w-0 items-start gap-1.5">
+          <span id={titleId} className="min-w-0 truncate text-[13.5px] font-medium leading-snug text-foreground/85">{title}</span>
+          {unread ? (
+            <span
+              data-testid="thread-unread"
+              className="mt-[5px] inline-flex shrink-0 items-center"
+            >
+              <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+              <span className="sr-only">{t('agents.workspace.lifecycle.unread', { defaultValue: 'Unread' })}</span>
+            </span>
+          ) : null}
+        </span>
         {running ? (
           <span className="truncate text-[11.5px] text-muted-foreground">{activityLabel(running.activity, t)}</span>
         ) : null}
-        {!running && isLifecycleStatus(shelf) ? <ThreadLifecycleCue thread={conversation} status={shelf} locale={locale} /> : null}
+        {!running && cueStatus ? <ThreadLifecycleCue thread={conversation} status={cueStatus} locale={locale} /> : null}
       </button>
       {actions ? (
         <DropdownMenu>
@@ -294,6 +308,7 @@ export interface ThreadRailProps {
   agentsById: Record<string, Agent>
   conversations: AgentConversation[]
   activeRuns: AgentRunNow[]
+  unreadIds?: string[]
   threadActions?: ThreadRowActions
   locale?: string
   activeThreadId: string | null
@@ -318,6 +333,7 @@ export function ThreadRail({
   agentsById,
   conversations,
   activeRuns,
+  unreadIds,
   threadActions,
   locale,
   activeThreadId,
@@ -359,9 +375,10 @@ export function ThreadRail({
   }
 
   const buckets: Record<ThreadShelf, AgentConversation[]> = {
-    working: [], needsYou: [], today: [], yesterday: [], earlier: [], snoozed: [], settled: [], archived: [],
+    working: [], pinned: [], needsYou: [], today: [], yesterday: [], earlier: [], snoozed: [], settled: [], archived: [],
   }
   const shelves = Object.keys(buckets) as ThreadShelf[]
+  const unread = new Set(unreadIds ?? [])
   const sorted = [...knownConversations.values()]
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
   for (const conversation of sorted) {
@@ -382,6 +399,8 @@ export function ThreadRail({
         elapsedSeconds={running ? Math.max(0, Math.floor(nowSeconds / 1000 - running.started_at)) : 0}
         shelf={shelf}
         locale={locale}
+        now={now}
+        unread={unread.has(conversation.id)}
         actions={threadActions}
         onSelect={() => onSelectThread(conversation.id, agentsById[conversation.agent_id]?.id)}
       />

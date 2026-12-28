@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, ArchiveRestore, Bell, Check, Clock, Moon, Undo2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Bell, Check, Clock, Mail, Moon, Pin, PinOff, Undo2 } from 'lucide-react'
 import type { AgentConversation, AgentConversationOrganizeAction } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,6 +28,7 @@ import {
   INDEFINITE_SNOOZE,
   isSettled,
   LIFECYCLE,
+  snoozePresetDetail,
   snoozePresets,
   snoozePresetTime,
   snoozeWakeLabel,
@@ -36,7 +37,7 @@ import {
   type LifecycleStatus,
   type SnoozeUnit,
 } from '@/components/assistant/thread-lifecycle'
-import type { OrganizeThread } from '@/components/assistant/use-thread-organization'
+import type { OrganizeThread, OrganizeThreadOptions } from '@/components/assistant/use-thread-organization'
 import { cn } from '@/lib/utils'
 
 export function ThreadLifecycleItems({
@@ -48,11 +49,15 @@ export function ThreadLifecycleItems({
   onOrganize: OrganizeThread
   onCustom: (id: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? i18n.language
   const restriction = useId()
   const [presetClock, setPresetClock] = useState(() => new Date())
   const label = (key: string) => t(`${LIFECYCLE}.${key}`)
-  const select = (action: AgentConversationOrganizeAction, wake?: string) => onOrganize(thread.id, action, wake)
+  const select = (action: AgentConversationOrganizeAction, wake?: string) =>
+    wake === undefined ? onOrganize(thread.id, action) : onOrganize(thread.id, action, wake)
+  const selectOptions = (action: AgentConversationOrganizeAction, options: OrganizeThreadOptions) =>
+    onOrganize(thread.id, action, options)
   const mobileTarget = 'min-h-11 lg:min-h-8'
 
   if (thread.archived_at) {
@@ -66,6 +71,7 @@ export function ThreadLifecycleItems({
 
   const snoozed = effectiveSnooze(thread, presetClock.getTime())
   const settled = isSettled(thread)
+  const autoSettleDisabled = Boolean(thread.auto_settle_disabled_at)
   return (
     <>
       <DropdownMenuSub onOpenChange={(open) => { if (open) setPresetClock(new Date()) }}>
@@ -74,19 +80,30 @@ export function ThreadLifecycleItems({
           {label('snooze')}
         </DropdownMenuSubTrigger>
         <DropdownMenuPortal>
-          <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) max-w-[min(18rem,80vw)] overflow-y-auto rounded-xl">
-            {snoozePresets(presetClock).map((key) => (
-              <DropdownMenuItem
-                key={key}
-                className={mobileTarget}
-                onSelect={() => {
-                  const wake = snoozePresetTime(key, new Date())
-                  if (wake) select('snooze', wake)
-                }}
-              >
-                {label(key)}
-              </DropdownMenuItem>
-            ))}
+          <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) max-w-[min(20rem,85vw)] overflow-y-auto rounded-xl">
+            {snoozePresets(presetClock).map((key) => {
+              const detail = snoozePresetDetail(key, presetClock, locale)
+              return (
+                <DropdownMenuItem
+                  key={key}
+                  className={cn(mobileTarget, 'justify-between gap-4')}
+                  onSelect={() => {
+                    const wake = snoozePresetTime(key, new Date())
+                    if (wake) select('snooze', wake)
+                  }}
+                >
+                  <span>{label(key)}</span>
+                  {detail ? (
+                    <span
+                      className="shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground"
+                      data-testid={`snooze-detail-${key}`}
+                    >
+                      {detail}
+                    </span>
+                  ) : null}
+                </DropdownMenuItem>
+              )
+            })}
             <DropdownMenuItem className={mobileTarget} onSelect={() => select('snooze', INDEFINITE_SNOOZE)}>
               {label('indefinitely')}
             </DropdownMenuItem>
@@ -102,6 +119,17 @@ export function ThreadLifecycleItems({
           {label('unsnooze')}
         </DropdownMenuItem>
       ) : null}
+      {thread.pinned_at ? (
+        <DropdownMenuItem className={mobileTarget} disabled={busy} onSelect={() => select('unpin')}>
+          <PinOff aria-hidden="true" />
+          {label('unpin')}
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem className={mobileTarget} disabled={busy} onSelect={() => select('pin')}>
+          <Pin aria-hidden="true" />
+          {label('pin')}
+        </DropdownMenuItem>
+      )}
       {settled ? (
         <DropdownMenuItem className={mobileTarget} disabled={busy} onSelect={() => select('unsettle')}>
           <Undo2 aria-hidden="true" />
@@ -127,6 +155,18 @@ export function ThreadLifecycleItems({
         <Archive aria-hidden="true" />
         {label('archive')}
       </DropdownMenuItem>
+      <DropdownMenuItem
+        className={mobileTarget}
+        disabled={busy}
+        onSelect={() => selectOptions('auto_settle', { auto_settle: autoSettleDisabled })}
+      >
+        <Clock aria-hidden="true" />
+        {label(autoSettleDisabled ? 'enableAutoSettle' : 'disableAutoSettle')}
+      </DropdownMenuItem>
+      <DropdownMenuItem className={mobileTarget} disabled={busy} onSelect={() => select('mark_unread')}>
+        <Mail aria-hidden="true" />
+        {label('markUnread')}
+      </DropdownMenuItem>
       {working ? (
         <DropdownMenuLabel id={restriction} className="max-w-56 text-xs font-normal text-muted-foreground">
           {label('workingRestriction')}
@@ -145,13 +185,13 @@ export function ThreadLifecycleCue({
   locale?: string
 }) {
   const { t } = useTranslation()
-  const Icon = { archived: Archive, needsYou: Bell, snoozed: Moon, settled: Check, working: Clock }[status]
+  const Icon = { archived: Archive, needsYou: Bell, snoozed: Moon, settled: Check, working: Clock, pinned: Pin }[status]
   const wake = status === 'snoozed' && thread.snoozed_until
     ? snoozeWakeLabel(thread.snoozed_until, locale, t)
     : null
   return (
     <span
-      data-testid={status === 'needsYou' ? 'thread-waiting' : undefined}
+      data-testid={status === 'needsYou' ? 'thread-waiting' : status === 'pinned' ? 'thread-pinned' : undefined}
       className={cn(
         'inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground',
         status === 'needsYou' && 'text-amber-800 dark:text-amber-300',

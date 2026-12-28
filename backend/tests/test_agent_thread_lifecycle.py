@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agents.models.conversation import Conversation, Message
+from app.agents.models.proposal import AgentProposal
 from app.agents.runtime import runs
 from app.agents.runtime.executor import AgentExecutor, ExecutorEvent
 from app.agents.services import conversation_service, proposal_service, thread_lifecycle_service
@@ -301,10 +302,11 @@ async def test_archive_hides_thread_and_preserves_settlement_on_restore(client, 
     assert settled.status_code == archive.status_code == 200
     assert archive.json()["archived_at"]
     assert archive.json()["settled_at"] == settled.json()["settled_at"]
-    for action in ("archive", "settle", "unsettle", "unsnooze"):
+    for action in ("archive", "settle", "unsettle", "unsnooze", "pin", "unpin", "mark_unread"):
         assert (await _action(client, auth_headers, conv.id, action)).status_code == 409
     until = (_now() + timedelta(hours=1)).isoformat()
     assert (await _action(client, auth_headers, conv.id, "snooze", snoozed_until=until)).status_code == 409
+    assert (await _action(client, auth_headers, conv.id, "auto_settle", auto_settle=False)).status_code == 409
 
     regular = await client.get(CONVERSATIONS, headers=auth_headers)
     archived = await client.get(CONVERSATIONS, headers=auth_headers, params={"archived_only": True})
@@ -368,3 +370,372 @@ async def test_stale_run_cannot_change_messages_after_archiving(session, test_co
     with pytest.raises(thread_lifecycle_service.ArchivedThreadError):
         await conversation_service.prepare_regenerate_turn(session, conversation_id=conv.id, message_id=question.id)
     assert await session.get(Message, answer.id) is not None
+
+
+async def _answered_conversation(session, test_workspace, test_user, test_agent, content="Answer"):
+    conv = await conversation_service.create_conversation(
+        session, workspace_id=test_workspace.id, user_id=test_user.id, agent_id=test_agent.id, channel="web",
+    )
+    await conversation_service.append_message(
+        session, conversation_id=conv.id, role="assistant", content=content,
+    )
+    return conv
+
+
+async def test_unread_counts_exclude_settled_and_effectively_snoozed_threads(
+    client, auth_headers, session, test_workspace, test_user, test_agent,
+):
+    conv = await _answered_conversation(session, test_workspace, test_user, test_agent)
+    now = _now()
+
+    async def unread_ids():
+        response = await client.get(f"{CONVERSATIONS}/unread", headers=auth_headers)
+        assert response.status_code == 200
+        return {item["conversation_id"] for item in response.json()["items"]}
+
+    assert await unread_ids() == {str(conv.id)}
+
+    conv.settled_at = now
+    await session.commit()
+    assert await unread_ids() == set()
+
+    conv.settled_at = None
+    conv.settled_override = "settled"
+    await session.commit()
+    assert await unread_ids() == set()
+
+    conv.settled_override = "active"
+    await session.commit()
+    assert await unread_ids() == {str(conv.id)}
+
+    conv.settled_override = None
+    conv.snoozed_at = now - timedelta(minutes=10)
+    conv.snoozed_until = now + timedelta(hours=1)
+    await session.commit()
+    assert await unread_ids() == set()
+
+    def pending_proposal(key: str, created_at: datetime) -> AgentProposal:
+        return AgentProposal(
+            workspace_id=conv.workspace_id,
+            user_id=conv.user_id,
+            agent_id=conv.agent_id,
+            conversation_id=conv.id,
+            source="thread",
+            kind="goal_create",
+            title="Decision",
+            payload={"kind": "goal_create", "name": key},
+            tool_name="propose_create_goal",
+            arguments={"name": key},
+            tool_call_id=None,
+            status="pending",
+            dedupe_key=(key * 64)[:64],
+            created_at=created_at,
+            updated_at=created_at,
+        )
+
+    old = pending_proposal("old", now - timedelta(minutes=20))
+    session.add(old)
+    await session.commit()
+    assert await unread_ids() == set()
+
+    new = pending_proposal("new", now - timedelta(minutes=5))
+    session.add(new)
+    await session.commit()
+    assert await unread_ids() == {str(conv.id)}
+
+    old.status = "dismissed"
+    new.status = "dismissed"
+    conv.snoozed_at = now - timedelta(hours=2)
+    conv.snoozed_until = now - timedelta(hours=1)
+    await session.commit()
+    assert await unread_ids() == {str(conv.id)}
+
+
+async def test_viewer_read_does_not_persist_thread_lifecycle(
+    client, auth_headers, viewer_auth_headers, session, test_conversation,
+):
+    conv = test_conversation
+    await _age(session, conv)
+    listed = await client.get(CONVERSATIONS, headers=viewer_auth_headers)
+    assert listed.status_code == 200
+    row = next(item for item in listed.json() if item["id"] == str(conv.id))
+    assert row["settled_at"] is None
+    await session.refresh(conv)
+    assert conv.settled_at is None
+
+    read = await client.get(f"{CONVERSATIONS}/{conv.id}", headers=viewer_auth_headers)
+    assert read.status_code == 200
+    assert read.json()["settled_at"] is None
+    await session.refresh(conv)
+    assert conv.settled_at is None
+
+    owner = await client.get(f"{CONVERSATIONS}/{conv.id}", headers=auth_headers)
+    assert owner.status_code == 200
+    assert owner.json()["settled_at"] is not None
+
+
+async def test_auto_settle_opt_out_toggles_and_validates(
+    client, auth_headers, session, test_conversation,
+):
+    conv = test_conversation
+    await _age(session, conv)
+    off = await _action(client, auth_headers, conv.id, "auto_settle", auto_settle=False)
+    assert off.status_code == 200
+    assert off.json()["auto_settle_disabled_at"] is not None
+    listed = await client.get(CONVERSATIONS, headers=auth_headers)
+    row = next(item for item in listed.json() if item["id"] == str(conv.id))
+    assert row["settled_at"] is None
+
+    assert (await _action(client, auth_headers, conv.id, "auto_settle")).status_code == 422
+    assert (await _action(client, auth_headers, conv.id, "settle", auto_settle=False)).status_code == 422
+
+    on = await _action(client, auth_headers, conv.id, "auto_settle", auto_settle=True)
+    assert on.status_code == 200
+    assert on.json()["auto_settle_disabled_at"] is None
+    assert on.json()["settled_at"] is not None
+
+
+async def test_pin_promotes_settled_thread_and_clears_snooze(
+    client, auth_headers, session, test_conversation,
+):
+    conv = test_conversation
+    conv.settled_override = "settled"
+    conv.settled_at = _now() - timedelta(days=1)
+    conv.snoozed_at = _now() - timedelta(minutes=5)
+    conv.snoozed_until = _now() + timedelta(hours=1)
+    await session.commit()
+    await session.refresh(conv)
+    before_updated = conv.updated_at
+
+    pinned = await _action(client, auth_headers, conv.id, "pin")
+    assert pinned.status_code == 200
+    data = pinned.json()
+    assert data["pinned_at"] is not None
+    assert data["settled_override"] == "active"
+    assert data["settled_at"] is None
+    assert data["unsettled_at"] is not None
+    assert data["snoozed_at"] is data["snoozed_until"] is None
+    expected_updated = (
+        before_updated.replace(tzinfo=timezone.utc)
+        if before_updated.tzinfo is None else before_updated.astimezone(timezone.utc)
+    )
+    assert _timestamp(data["updated_at"]) == expected_updated
+    pinned_at = data["pinned_at"]
+
+    again = await _action(client, auth_headers, conv.id, "pin")
+    assert again.status_code == 200
+    assert again.json()["pinned_at"] == pinned_at
+
+    listed = await client.get(CONVERSATIONS, headers=auth_headers)
+    row = next(item for item in listed.json() if item["id"] == str(conv.id))
+    assert row["pinned_at"] == pinned_at
+
+    unpinned = await _action(client, auth_headers, conv.id, "unpin")
+    assert unpinned.status_code == 200
+    assert unpinned.json()["pinned_at"] is None
+
+
+async def test_pinned_thread_never_auto_settles_until_unpinned(
+    client, auth_headers, session, test_workspace, test_user, test_agent, monkeypatch,
+):
+    from app.agents.tasks import thread_lifecycle as tasks
+    from tests.conftest import TestSessionLocal
+    from tests.test_agent_routine_triggers import _Engine
+
+    conv = await conversation_service.create_conversation(
+        session, workspace_id=test_workspace.id, user_id=test_user.id, agent_id=test_agent.id,
+    )
+    await _age(session, conv, pinned_at=_now() - timedelta(days=1))
+
+    read = await client.get(f"{CONVERSATIONS}/{conv.id}", headers=auth_headers)
+    assert read.status_code == 200
+    assert read.json()["pinned_at"] is not None
+    assert read.json()["settled_at"] is None
+    await session.refresh(conv)
+    assert conv.settled_at is None
+
+    monkeypatch.setattr(tasks, "_engine_and_maker", lambda: (_Engine(), TestSessionLocal))
+    assert await tasks._settle() == 0
+    await session.refresh(conv)
+    assert conv.settled_at is None
+
+    unpinned = await _action(client, auth_headers, conv.id, "unpin")
+    assert unpinned.status_code == 200
+    assert unpinned.json()["pinned_at"] is None
+    assert unpinned.json()["settled_at"] is not None
+    await session.refresh(conv)
+    assert conv.settled_at is not None
+
+
+async def test_mark_unread_moves_the_read_mark_back_and_preserves_activity(
+    client, auth_headers, session, test_conversation,
+):
+    conv = test_conversation
+    await conversation_service.append_message(
+        session, conversation_id=conv.id, role="user", content="Question",
+    )
+    answer = await conversation_service.append_message(
+        session, conversation_id=conv.id, role="assistant", content="Answer",
+    )
+    read = await client.post(f"{CONVERSATIONS}/{conv.id}/read", headers=auth_headers)
+    assert read.status_code == 204
+    await session.refresh(conv)
+    assert conv.last_read_ordinal == answer.ordinal
+    before_updated = conv.updated_at
+
+    marked = await _action(client, auth_headers, conv.id, "mark_unread")
+    assert marked.status_code == 200
+    expected_updated = (
+        before_updated.replace(tzinfo=timezone.utc)
+        if before_updated.tzinfo is None else before_updated.astimezone(timezone.utc)
+    )
+    assert _timestamp(marked.json()["updated_at"]) == expected_updated
+    await session.refresh(conv)
+    assert conv.last_read_ordinal == answer.ordinal - 1
+    unread = await client.get(f"{CONVERSATIONS}/unread", headers=auth_headers)
+    assert str(conv.id) in {item["conversation_id"] for item in unread.json()["items"]}
+
+    conv.last_read_ordinal = 0
+    await session.commit()
+    again = await _action(client, auth_headers, conv.id, "mark_unread")
+    assert again.status_code == 200
+    await session.refresh(conv)
+    assert conv.last_read_ordinal == 0
+
+    unanswered = await conversation_service.create_conversation(
+        session, workspace_id=conv.workspace_id, user_id=conv.user_id, agent_id=conv.agent_id,
+    )
+    await conversation_service.append_message(
+        session, conversation_id=unanswered.id, role="user", content="Only a question",
+    )
+    missing = await _action(client, auth_headers, unanswered.id, "mark_unread")
+    assert missing.status_code == 409
+
+
+async def test_regenerate_reopens_settled_and_wakes_snoozed_thread(
+    client, auth_headers, session, test_conversation,
+):
+    conv = test_conversation
+    await conversation_service.append_message(
+        session, conversation_id=conv.id, role="user", content="Question",
+    )
+    conv.settled_override = "settled"
+    conv.settled_at = _now() - timedelta(days=1)
+    conv.snoozed_at = _now() - timedelta(hours=1)
+    conv.snoozed_until = _now() + timedelta(hours=1)
+    await session.commit()
+
+    async def execute(self, **kwargs):
+        yield ExecutorEvent(type="done", finish_reason="stop")
+
+    with patch.object(AgentExecutor, "run", execute):
+        response = await client.post(
+            f"/api/agents/conversations/{conv.id}/regenerate", headers=auth_headers,
+        )
+    assert response.status_code == 200, response.text
+    data = (await client.get(f"{CONVERSATIONS}/{conv.id}", headers=auth_headers)).json()
+    assert data["settled_at"] is None
+    assert data["settled_override"] is None
+    assert data["unsettled_at"] is not None
+    assert data["snoozed_at"] is None and data["snoozed_until"] is None
+    assert data["last_snooze_wake_at"] is not None
+
+
+async def test_auto_settle_days_setting_defaults_to_seven_and_is_positive():
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    assert Settings.model_fields["agents_auto_settle_after_days"].default == 7
+    with pytest.raises(ValidationError):
+        Settings(agents_auto_settle_after_days=0)
+
+
+async def test_auto_settlement_uses_configured_days(
+    client, auth_headers, session, test_conversation, monkeypatch,
+):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "agents_auto_settle_after_days", 3)
+    await _age(session, test_conversation, days=4)
+    response = await client.get(f"{CONVERSATIONS}/{test_conversation.id}", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json()["settled_at"] is not None
+
+
+async def test_the_background_settlement_is_scheduled_with_agents_on():
+    from app.worker import celery_app
+
+    entry = celery_app.conf.beat_schedule.get("settle-agent-threads")
+    assert entry is not None
+    assert entry["task"] == "app.agents.tasks.thread_lifecycle.settle_idle_threads"
+
+
+async def test_background_sweep_settles_aged_idle_threads(
+    session, test_workspace, test_user, test_agent, monkeypatch,
+):
+    from app.agents.tasks import thread_lifecycle as tasks
+    from tests.conftest import TestSessionLocal
+    from tests.test_agent_routine_triggers import _Engine
+
+    conv = await conversation_service.create_conversation(
+        session, workspace_id=test_workspace.id, user_id=test_user.id, agent_id=test_agent.id,
+    )
+    await _age(session, conv)
+    monkeypatch.setattr(tasks, "_engine_and_maker", lambda: (_Engine(), TestSessionLocal))
+    assert await tasks._settle() == 1
+    await session.refresh(conv)
+    assert conv.settled_at is not None
+
+
+@pytest.mark.parametrize("held", ["status", "account"])
+async def test_background_sweep_skips_suspended_workspaces(
+    session, test_workspace, test_user, test_agent, monkeypatch, held,
+):
+    from app.agents.tasks import thread_lifecycle as tasks
+    from tests.conftest import TestSessionLocal
+    from tests.test_agent_routine_triggers import _Engine
+
+    conv = await conversation_service.create_conversation(
+        session, workspace_id=test_workspace.id, user_id=test_user.id, agent_id=test_agent.id,
+    )
+    await _age(session, conv)
+    if held == "status":
+        test_workspace.status = "suspended"
+    else:
+        test_workspace.account_suspended_at = _now()
+    await session.commit()
+    monkeypatch.setattr(tasks, "_engine_and_maker", lambda: (_Engine(), TestSessionLocal))
+    assert await tasks._settle() == 0
+    await session.refresh(conv)
+    assert conv.settled_at is None
+
+
+async def test_background_sweep_respects_thread_hold_states(
+    session, test_workspace, test_user, test_agent, monkeypatch,
+):
+    from app.agents.tasks import thread_lifecycle as tasks
+    from tests.conftest import TestSessionLocal
+    from tests.test_agent_routine_triggers import _Engine
+
+    async def aged_conv(**attributes) -> Conversation:
+        conv = await conversation_service.create_conversation(
+            session, workspace_id=test_workspace.id, user_id=test_user.id, agent_id=test_agent.id,
+        )
+        await _age(session, conv, **attributes)
+        return conv
+
+    eligible = await aged_conv()
+    await aged_conv(settled_override="active")
+    await aged_conv(auto_settle_disabled_at=_now())
+    await aged_conv(snoozed_at=_now(), snoozed_until=_now() + timedelta(hours=1))
+    await aged_conv(archived_at=_now())
+    routine = await aged_conv()
+    routine.channel = "routine"
+    pending = await aged_conv()
+    await _proposal(session, pending, "waiting decision")
+
+    monkeypatch.setattr(tasks, "_engine_and_maker", lambda: (_Engine(), TestSessionLocal))
+    assert await tasks._settle() == 1
+    await session.refresh(eligible)
+    assert eligible.settled_at is not None

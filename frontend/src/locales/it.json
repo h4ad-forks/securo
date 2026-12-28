@@ -4239,9 +4239,6 @@
       "undoneToast": "Modifica annullata",
       "undoFailed": "Impossibile annullare questa modifica",
       "undoPersistFailed": "Annullato, ma non è stato possibile salvare la decisione.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} asset di destinazione non esistono più; richiedi una nuova proposta",
       "staleTargets_many": "{{count}} asset di destinazione non esistono più; richiedi una nuova proposta",
       "staleTargets_other": "{{count}} asset di destinazione non esistono più; richiedi una nuova proposta",
@@ -5017,7 +5014,14 @@
         "invalidDateTime": "Scegli una data e un’ora locali valide.",
         "future": "Scegli un orario futuro.",
         "wakeAt": "Rimandata fino a {{time}}",
-        "wakeIndefinitely": "Rimandata a tempo indeterminato"
+        "wakeIndefinitely": "Rimandata a tempo indeterminato",
+        "pinned": "Fissate",
+        "pin": "Fissa",
+        "unpin": "Rimuovi fissaggio",
+        "enableAutoSettle": "Abilita chiusura automatica",
+        "disableAutoSettle": "Disabilita chiusura automatica",
+        "markUnread": "Segna come non letto",
+        "unread": "Non letto"
       },
       "loadFailed": "Impossibile caricare i tuoi agenti.",
       "noAgents": {
@@ -7244,7 +7248,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Applica modifica",
+      "applying": "Applicazione…",
+      "dismiss": "Ignora",
+      "dismissing": "Ignoramento…",
+      "decisionFailed": "Impossibile salvare la decisione. Riprova."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

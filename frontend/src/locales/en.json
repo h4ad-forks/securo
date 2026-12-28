@@ -4240,9 +4240,6 @@
       "undoneToast": "Change undone",
       "undoFailed": "Couldn't undo this change",
       "undoPersistFailed": "Reversed, but couldn't save the decision.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} target asset no longer exists; ask for a new proposal",
       "staleTargets_other": "{{count}} target assets no longer exist; ask for a new proposal",
       "conflictApplied": "Change applied, but another decision was already recorded for this proposal.",
@@ -4973,7 +4970,14 @@
         "invalidDateTime": "Choose a valid local date and time.",
         "future": "Choose a time in the future.",
         "wakeAt": "Snoozed until {{time}}",
-        "wakeIndefinitely": "Snoozed indefinitely"
+        "wakeIndefinitely": "Snoozed indefinitely",
+        "pinned": "Pinned",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "enableAutoSettle": "Enable auto-settle",
+        "disableAutoSettle": "Disable auto-settle",
+        "markUnread": "Mark unread",
+        "unread": "Unread"
       },
       "loadFailed": "Couldn't load your agents.",
       "noAgents": {
@@ -7186,7 +7190,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Apply change",
+      "applying": "Applying…",
+      "dismiss": "Dismiss",
+      "dismissing": "Dismissing…",
+      "decisionFailed": "Couldn't save your decision. Try again."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

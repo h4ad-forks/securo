@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
@@ -10,6 +10,7 @@ import {
   Copy,
   FileText,
   Inbox,
+  Loader2,
   MessageSquare,
   Repeat,
   Shield,
@@ -18,13 +19,17 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { agents as agentsApi } from '@/lib/api'
+import { agents as agentsApi, inbox } from '@/lib/api'
 import type { Agent, AgentRoutine, InboxItem } from '@/lib/api'
+import { extractApiError } from '@/lib/api-errors'
+import { invalidateFinancialQueries } from '@/lib/invalidate-queries'
+import { useWorkspace } from '@/contexts/workspace-context'
 import { agentLabel } from '@/lib/agent-label'
 import { describeTrigger, triggerKind, triggerKindLabel } from '@/lib/routine-schedule'
 import { Markdown } from '@/components/agents/markdown'
 import { AgentMark } from '@/components/assistant/agent-mark'
 import { StatusChip } from '@/components/assistant/status-chip'
+import { proposalIdFromItem } from '@/components/inbox/helpers'
 import { Button } from '@/components/ui/button'
 import {
   failureReason,
@@ -55,9 +60,75 @@ function proposalIconElement(item: InboxItem) {
   return <Sparkles className={className} aria-hidden="true" />
 }
 
-function ProposalQuietRow({ item, testId }: { item: InboxItem; testId?: string }) {
+function isConflictError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const response = (error as { response?: { status?: number } }).response
+  return response?.status === 409 || (error as { status?: number }).status === 409
+}
+
+function ProposalQuietRow({
+  item,
+  testId,
+  canWrite,
+  decided,
+  onDecided,
+}: {
+  item: InboxItem
+  testId?: string
+  canWrite: boolean
+  decided: boolean
+  onDecided: () => void
+}) {
   const { t } = useTranslation()
-  const waiting = item.status !== 'applied' && item.status !== 'dismissed'
+  const qc = useQueryClient()
+  const waiting = !decided && item.status !== 'applied' && item.status !== 'dismissed'
+
+  const invalidate = () => {
+    for (const key of [
+      'inbox',
+      'agent-routines',
+      'agent-conversations',
+      'agent-proposals',
+      'agent-pending-proposals',
+      'notifications',
+    ]) {
+      void qc.invalidateQueries({ queryKey: [key] })
+    }
+    invalidateFinancialQueries(qc)
+  }
+
+  const mutation = useMutation({
+    mutationFn: (action: 'apply' | 'dismiss') => {
+      const proposalId = proposalIdFromItem(item)
+      return action === 'apply'
+        ? inbox.applyProposal(proposalId)
+        : inbox.dismissProposal(proposalId)
+    },
+    onSuccess: (_, action) => {
+      onDecided()
+      invalidate()
+      toast.success(
+        action === 'apply'
+          ? t('inbox.toast.applied', 'Change applied')
+          : t('inbox.toast.dismissed', 'Dismissed'),
+      )
+    },
+    onError: (error) => {
+      const conflict = isConflictError(error)
+      const message = conflict
+        ? t('inbox.error.conflict', 'This proposal changed since it was prepared. The queue was refreshed.')
+        : extractApiError(
+            error,
+            t('routines.report.decisionFailed', "Couldn't save your decision. Try again."),
+          )
+      toast.error(message)
+      if (conflict) invalidate()
+    },
+  })
+
+  const applying = mutation.isPending && mutation.variables === 'apply'
+  const dismissing = mutation.isPending && mutation.variables === 'dismiss'
+
   return (
     <article
       data-testid={testId}
@@ -82,17 +153,55 @@ function ProposalQuietRow({ item, testId }: { item: InboxItem; testId?: string }
             {t('routines.inbox.decided', 'Decided')}
           </StatusChip>
         )}
-        <Link
-          to={`/inbox/${encodeURIComponent(item.id)}`}
-          aria-label={t('routines.report.reviewAria', {
-            title: item.title,
-            defaultValue: 'Review {{title}} in Inbox',
-          })}
-          className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-primary transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {t('routines.inbox.review', 'Review in Inbox')}
-          <ArrowRight className="size-3" aria-hidden="true" />
-        </Link>
+        {waiting && canWrite ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 px-2.5 text-xs"
+              onClick={() => mutation.mutate('dismiss')}
+              disabled={mutation.isPending}
+              aria-busy={dismissing || undefined}
+            >
+              {dismissing ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  {t('routines.report.dismissing', 'Dismissing…')}
+                </>
+              ) : (
+                t('routines.report.dismiss', 'Dismiss')
+              )}
+            </Button>
+            <Button
+              size="sm"
+              className="h-8 px-2.5 text-xs"
+              onClick={() => mutation.mutate('apply')}
+              disabled={mutation.isPending}
+              aria-busy={applying || undefined}
+            >
+              {applying ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <Check className="size-3.5" aria-hidden="true" />
+              )}
+              {applying
+                ? t('routines.report.applying', 'Applying…')
+                : t('routines.report.apply', 'Apply change')}
+            </Button>
+          </div>
+        ) : (
+          <Link
+            to={`/inbox/${encodeURIComponent(item.id)}`}
+            aria-label={t('routines.report.reviewAria', {
+              title: item.title,
+              defaultValue: 'Review {{title}} in Inbox',
+            })}
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-primary transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t('routines.inbox.review', 'Review in Inbox')}
+            <ArrowRight className="size-3" aria-hidden="true" />
+          </Link>
+        )}
       </div>
     </article>
   )
@@ -115,6 +224,8 @@ export function RoutineRunReport({
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
+  const { canWrite } = useWorkspace()
+  const [decidedIds, setDecidedIds] = useState<Set<string>>(() => new Set())
   const { data: run, isLoading, isError, refetch } = useQuery({
     queryKey: ['agent-routines', 'run', runId],
     queryFn: () => agentsApi.routines.run(runId),
@@ -134,6 +245,9 @@ export function RoutineRunReport({
   const reportTitle = run?.report_title || routine?.name || t('routines.report.titleFallback', 'Run report')
   const runDateLabel = run ? when(run.started_at ?? run.finished_at ?? run.created_at, lang, tz) : ''
   const removeProposal = (run?.proposals?.length ?? 0) > 0
+  const waitingProposalCount = proposals.filter((item) =>
+    !decidedIds.has(item.id) && item.status !== 'applied' && item.status !== 'dismissed',
+  ).length
 
   const copyLink = async () => {
     try {
@@ -290,7 +404,9 @@ export function RoutineRunReport({
               </h2>
               {removeProposal ? (
                 <span className="ms-auto text-[12px] text-muted-foreground">
-                  {t('routines.inbox.waiting', 'Waiting in Inbox')}
+                  {waitingProposalCount > 0
+                    ? t('routines.inbox.waiting', 'Waiting in Inbox')
+                    : t('routines.inbox.decided', 'Decided')}
                 </span>
               ) : null}
             </div>
@@ -298,7 +414,14 @@ export function RoutineRunReport({
               <>
                 <div className="overflow-hidden rounded-[14px] border border-border bg-card">
                   {proposals.map((item) => (
-                    <ProposalQuietRow key={item.id} item={item} testId={`report-proposal-${item.id}`} />
+                    <ProposalQuietRow
+                      key={item.id}
+                      item={item}
+                      testId={`report-proposal-${item.id}`}
+                      canWrite={canWrite}
+                      decided={decidedIds.has(item.id)}
+                      onDecided={() => setDecidedIds((previous) => new Set(previous).add(item.id))}
+                    />
                   ))}
                 </div>
                 <p className="mt-2.5 flex items-center gap-2 text-[12.5px] leading-relaxed text-muted-foreground">
@@ -375,19 +498,29 @@ export function RoutineRunReport({
           <InspectorSection label={t('routines.report.proposalsFromRun', 'Proposals from this run')}>
             {removeProposal ? (
               <div className="space-y-2 pb-1">
-                {proposals.map((item) => (
-                  <Link
-                    key={item.id}
-                    to={`/inbox/${encodeURIComponent(item.id)}`}
-                    className="block rounded-lg px-0.5 py-0.5 transition-colors hover:bg-muted/50"
-                  >
-                    <div className="text-[12.5px] font-medium leading-snug text-foreground">{item.title}</div>
-                    <div className="mt-0.5 inline-flex items-center gap-1.5 text-[11.5px] text-amber-800 dark:text-amber-300">
-                      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                      {t('routines.inbox.waiting', 'Waiting in Inbox')}
-                    </div>
-                  </Link>
-                ))}
+                {proposals.map((item) => {
+                  const waiting = !decidedIds.has(item.id) && item.status !== 'applied' && item.status !== 'dismissed'
+                  return (
+                    <Link
+                      key={item.id}
+                      to={`/inbox/${encodeURIComponent(item.id)}`}
+                      className="block rounded-lg px-0.5 py-0.5 transition-colors hover:bg-muted/50"
+                    >
+                      <div className="text-[12.5px] font-medium leading-snug text-foreground">{item.title}</div>
+                      {waiting ? (
+                        <div className="mt-0.5 inline-flex items-center gap-1.5 text-[11.5px] text-amber-800 dark:text-amber-300">
+                          <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                          {t('routines.inbox.waiting', 'Waiting in Inbox')}
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                          <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                          {t('routines.inbox.decided', 'Decided')}
+                        </div>
+                      )}
+                    </Link>
+                  )
+                })}
               </div>
             ) : (
               <InspectorNote className="pb-1.5">

@@ -4242,9 +4242,6 @@
       "undoneToast": "Wijziging ongedaan gemaakt",
       "undoFailed": "Kan deze wijziging niet ongedaan maken",
       "undoPersistFailed": "Ongedaan gemaakt, maar kan de beslissing niet opslaan.",
-      "inboxOnlyNote": "Decide this proposal in Inbox. Nothing changes from this thread.",
-      "reviewInInbox": "Review in Inbox",
-      "waitingInInbox": "Waiting in Inbox",
       "staleTargets_one": "{{count}} doelactivum(a) bestaan niet meer; vraag een nieuw voorstel aan",
       "staleTargets_other": "{{count}} doelactivum(a) bestaan niet meer; vraag een nieuw voorstel aan",
       "conflictApplied": "Wijziging toegepast, maar voor dit voorstel was al een andere beslissing vastgelegd.",
@@ -4975,7 +4972,14 @@
         "invalidDateTime": "Kies een geldige lokale datum en tijd.",
         "future": "Kies een tijdstip in de toekomst.",
         "wakeAt": "Uitgesteld tot {{time}}",
-        "wakeIndefinitely": "Voor onbepaalde tijd uitgesteld"
+        "wakeIndefinitely": "Voor onbepaalde tijd uitgesteld",
+        "pinned": "Vastgezet",
+        "pin": "Vastzetten",
+        "unpin": "Losmaken",
+        "enableAutoSettle": "Automatisch afronden inschakelen",
+        "disableAutoSettle": "Automatisch afronden uitschakelen",
+        "markUnread": "Markeren als ongelezen",
+        "unread": "Ongelezen"
       },
       "loadFailed": "Kan je agents niet laden.",
       "noAgents": {
@@ -7188,7 +7192,12 @@
       "summaryAria": "Report summary",
       "thisRun": "This run",
       "titleFallback": "Run report",
-      "workingNote": "This run is still working. The report will appear here when it ends."
+      "workingNote": "This run is still working. The report will appear here when it ends.",
+      "apply": "Wijziging toepassen",
+      "applying": "Toepassen…",
+      "dismiss": "Afwijzen",
+      "dismissing": "Afwijzen…",
+      "decisionFailed": "Je beslissing kon niet worden opgeslagen. Probeer het opnieuw."
     },
     "retry": "Try again",
     "saveChanges": "Save changes",

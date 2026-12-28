@@ -52,7 +52,11 @@ _TITLE_PROMPT = (
 
 
 def _can_persist_lifecycle(ctx: WorkspaceContext) -> bool:
-    return write_hold(ctx.workspace, ctx.user) is None and account_write_refusal(ctx.user) is None
+    return (
+        ctx.can_write
+        and write_hold(ctx.workspace, ctx.user) is None
+        and account_write_refusal(ctx.user) is None
+    )
 
 
 @router.get("/conversations", response_model=list[ConversationRead])

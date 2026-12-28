@@ -50,11 +50,13 @@ class ConversationRead(BaseModel):
     last_snooze_wake_at: Optional[datetime] = None
     archived_at: Optional[datetime] = None
     auto_settle_disabled_at: Optional[datetime] = None
+    pinned_at: Optional[datetime] = None
     latest_pending_proposal_at: Optional[datetime] = None
 
     @field_validator(
         "created_at", "updated_at", "settled_at", "unsettled_at", "snoozed_until", "snoozed_at",
-        "last_snooze_wake_at", "archived_at", "auto_settle_disabled_at", "latest_pending_proposal_at",
+        "last_snooze_wake_at", "archived_at", "auto_settle_disabled_at", "pinned_at",
+        "latest_pending_proposal_at",
     )
     @classmethod
     def _absolute_timestamps(cls, value: datetime | None) -> datetime | None:
@@ -63,12 +65,16 @@ class ConversationRead(BaseModel):
         return value
 
 
-ConversationAction = Literal["settle", "unsettle", "snooze", "unsnooze", "archive", "unarchive"]
+ConversationAction = Literal[
+    "settle", "unsettle", "snooze", "unsnooze", "archive", "unarchive",
+    "pin", "unpin", "mark_unread", "auto_settle",
+]
 
 
 class ConversationOrganizeRequest(BaseModel):
     action: ConversationAction
     snoozed_until: Optional[AwareDatetime] = None
+    auto_settle: Optional[bool] = None
 
     @field_validator("snoozed_until")
     @classmethod
@@ -84,6 +90,8 @@ class ConversationOrganizeRequest(BaseModel):
     def _snooze_requires_a_wake_time(self) -> "ConversationOrganizeRequest":
         if (self.action == "snooze") != (self.snoozed_until is not None):
             raise ValueError("snoozed_until is required only when snoozing")
+        if (self.action == "auto_settle") != (self.auto_settle is not None):
+            raise ValueError("auto_settle is required only when changing auto-settlement")
         return self
 
 

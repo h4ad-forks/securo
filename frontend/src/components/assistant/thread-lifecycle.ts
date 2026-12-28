@@ -16,11 +16,12 @@ export const emptyThreadLifecycle = {
   snoozed_at: null,
   last_snooze_wake_at: null,
   archived_at: null,
+  pinned_at: null,
   auto_settle_disabled_at: null,
   latest_pending_proposal_at: null,
 }
 
-export type LifecycleStatus = 'working' | 'needsYou' | 'snoozed' | 'settled' | 'archived'
+export type LifecycleStatus = 'working' | 'needsYou' | 'snoozed' | 'settled' | 'archived' | 'pinned'
 export type ThreadShelf = LifecycleStatus | RailBucket
 
 export function effectiveSnooze(thread: AgentConversation, now: number): string | null {
@@ -40,11 +41,31 @@ export function isSettled(thread: AgentConversation): boolean {
 export function threadShelf(thread: AgentConversation, working: boolean, now = new Date()): ThreadShelf {
   if (thread.archived_at) return 'archived'
   if (working) return 'working'
+  if (thread.pinned_at) return 'pinned'
   const snoozed = effectiveSnooze(thread, now.getTime())
   if (thread.latest_pending_proposal_at && !snoozed) return 'needsYou'
   if (snoozed) return 'snoozed'
   if (isSettled(thread)) return 'settled'
   return railBucket(thread.updated_at, now)
+}
+
+/** The lifecycle cue a pinned row keeps, so pinning never hides waiting work. */
+export function pinnedThreadStatus(thread: AgentConversation, now = new Date()): LifecycleStatus | null {
+  const snoozed = effectiveSnooze(thread, now.getTime())
+  if (thread.latest_pending_proposal_at && !snoozed) return 'needsYou'
+  if (snoozed) return 'snoozed'
+  if (isSettled(thread)) return 'settled'
+  return null
+}
+
+/** The status a row shows beneath its title; pinned keeps its underlying state or reads Pinned. */
+export function threadCueStatus(
+  thread: AgentConversation,
+  shelf: ThreadShelf,
+  now = new Date(),
+): LifecycleStatus | null {
+  if (shelf === 'pinned') return pinnedThreadStatus(thread, now) ?? 'pinned'
+  return isLifecycleStatus(shelf) ? shelf : null
 }
 
 export function isLifecycleStatus(shelf: ThreadShelf): shelf is LifecycleStatus {
@@ -82,7 +103,8 @@ export function snoozeWakeLabel(wake: string, locale: string | undefined, t: TFu
 }
 
 const presetKeys = ['oneHour', 'threeHours', 'thisEvening', 'tomorrow', 'nextWeek'] as const
-type Preset = typeof presetKeys[number]
+export type SnoozePreset = typeof presetKeys[number]
+type Preset = SnoozePreset
 
 function presetTimes(now: Date): Record<Preset, Date> {
   const evening = new Date(now)
@@ -105,6 +127,19 @@ function presetTimes(now: Date): Record<Preset, Date> {
 export function snoozePresetTime(key: Preset, now: Date): string | null {
   const time = presetTimes(now)[key]
   return time > now ? time.toISOString() : null
+}
+
+/** Exact localized wake time beside a preset label, e.g. `Tomorrow · 9:00 AM`. */
+export function snoozePresetDetail(key: Preset, now: Date, locale?: string): string | null {
+  const time = presetTimes(now)[key]
+  if (!(time > now)) return null
+  const sameDay = time.getFullYear() === now.getFullYear() &&
+    time.getMonth() === now.getMonth() &&
+    time.getDate() === now.getDate()
+  const options: Intl.DateTimeFormatOptions = sameDay
+    ? { hour: 'numeric', minute: '2-digit' }
+    : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+  return new Intl.DateTimeFormat(locale, options).format(time)
 }
 
 export function snoozePresets(now: Date): Preset[] {

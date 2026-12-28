@@ -119,6 +119,12 @@ if feature_flag("AGENTS_ENABLED"):
         "task": "app.tasks.category_fallback_tasks.sweep",
         "schedule": 60,
     }
+    # Assistant thread auto-settlement (ADR 0108): settles idle threads in
+    # active workspaces, matching the lazy transition on conversation reads.
+    celery_app.conf.beat_schedule["settle-agent-threads"] = {
+        "task": "app.agents.tasks.thread_lifecycle.settle_idle_threads",
+        "schedule": 15 * 60,
+    }
 
 celery_app.conf.include = [
     "app.tasks.sync_tasks",
@@ -139,6 +145,8 @@ celery_app.conf.include = [
     # AGENTS_ENABLED=false (the task just won't be dispatched).
     "app.agents.tasks.ingest",
     "app.agents.tasks.routines",
+    # Scheduled only with AGENTS_ENABLED (ADR 0108).
+    "app.agents.tasks.thread_lifecycle",
     # Queued after a first sync or an import, only with AGENTS_ENABLED (ADR 0078).
     "app.agents.tasks.first_look",
 ]
