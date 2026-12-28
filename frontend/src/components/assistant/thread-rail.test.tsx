@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Agent, AgentConversation, AgentRunNow } from '@/lib/api'
 import { renderWithProviders } from '@/test/utils'
+import { emptyThreadLifecycle } from '@/components/assistant/thread-lifecycle'
 import { ThreadRail } from './thread-rail'
 
 const now = new Date()
@@ -33,10 +34,10 @@ const finance: Agent = {
 const budget: Agent = { ...finance, id: 'agent-budget', name: 'Budget watcher', color: '#0EA5E9', is_default: false, model: 'gpt-4.1' }
 
 const conversations: AgentConversation[] = [
-  { id: 'c-today', agent_id: finance.id, channel: 'web', title: 'Dining out in November', created_at: iso(3_600_000), updated_at: iso(60_000) },
-  { id: 'c-untitled', agent_id: budget.id, channel: 'web', title: null, created_at: iso(1_800_000), updated_at: iso(120_000) },
-  { id: 'c-yesterday', agent_id: finance.id, channel: 'web', title: 'Subscriptions', created_at: iso(90_000_000), updated_at: iso(86_400_000 + 60_000) },
-  { id: 'c-earlier', agent_id: budget.id, channel: 'web', title: 'Emergency fund', created_at: iso(500_000_000), updated_at: iso(400_000_000) },
+  { ...emptyThreadLifecycle, id: 'c-today', agent_id: finance.id, channel: 'web', title: 'Dining out in November', created_at: iso(3_600_000), updated_at: iso(60_000) },
+  { ...emptyThreadLifecycle, id: 'c-untitled', agent_id: budget.id, channel: 'web', title: null, created_at: iso(1_800_000), updated_at: iso(120_000) },
+  { ...emptyThreadLifecycle, id: 'c-yesterday', agent_id: finance.id, channel: 'web', title: 'Subscriptions', created_at: iso(90_000_000), updated_at: iso(86_400_000 + 60_000) },
+  { ...emptyThreadLifecycle, id: 'c-earlier', agent_id: budget.id, channel: 'web', title: 'Emergency fund', created_at: iso(500_000_000), updated_at: iso(400_000_000) },
 ]
 
 const runningNow = (): AgentRunNow => ({
@@ -57,7 +58,6 @@ function setup(overrides: Partial<Parameters<typeof ThreadRail>[0]> = {}) {
     agentsById: { [finance.id]: finance, [budget.id]: budget },
     conversations,
     activeRuns: [],
-    pendingConversationIds: new Set(),
     activeThreadId: 'c-today',
     searchInput: '',
     onSearchInputChange: vi.fn(),
@@ -91,7 +91,7 @@ describe('ThreadRail', () => {
 
   it('shows a running thread under Working with its slow ring and elapsed time', () => {
     setup({ activeRuns: [runningNow()], conversations: [...conversations, {
-      id: 'c-running', agent_id: finance.id, channel: 'web', title: 'Where did my money go?', created_at: iso(60_000), updated_at: iso(10_000),
+      ...emptyThreadLifecycle, id: 'c-running', agent_id: finance.id, channel: 'web', title: 'Where did my money go?', created_at: iso(60_000), updated_at: iso(10_000),
     }] })
     const rail = screen.getByTestId('assistant-thread-rail')
     expect(within(rail).getByText('Working')).toBeInTheDocument()
@@ -103,9 +103,26 @@ describe('ThreadRail', () => {
   })
 
   it('marks a waiting thread with a word, not only a colour', () => {
-    setup({ pendingConversationIds: new Set(['c-untitled']) })
+    setup({ conversations: conversations.map((item) => item.id === 'c-untitled' ? { ...item, latest_pending_proposal_at: iso(0) } : item) })
     const row = screen.getByTestId('thread-row-c-untitled')
-    expect(within(row).getByTestId('thread-waiting')).toHaveTextContent('Waiting for you')
+    expect(within(row).getByTestId('thread-waiting')).toHaveTextContent('Needs you')
+  })
+
+  it('keeps snoozed, settled and archived threads on their own collapsible shelves', () => {
+    setup({ conversations: [
+      { ...conversations[0], id: 'snoozed', title: 'Snoozed example', snoozed_until: iso(-60_000) },
+      { ...conversations[0], id: 'settled', title: 'Settled example', settled_at: iso(0) },
+      { ...conversations[0], id: 'archived', title: 'Archived example', archived_at: iso(0) },
+    ] })
+    expect(screen.queryByText('Today')).not.toBeInTheDocument()
+    for (const label of ['Snoozed', 'Settled', 'Archived']) {
+      const shelf = screen.getByRole('button', { name: new RegExp(label) })
+      expect(shelf).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByText(`${label} example`)).not.toBeInTheDocument()
+      fireEvent.click(shelf)
+      expect(shelf).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText(`${label} example`)).toBeInTheDocument()
+    }
   })
 
   it('searches, starts a new thread and links to management and home', () => {

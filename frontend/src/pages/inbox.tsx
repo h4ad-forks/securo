@@ -150,6 +150,7 @@ export default function InboxPage() {
     for (const key of [
       'inbox',
       'agent-routines',
+      'agent-conversations',
       'notifications',
       'agent-proposals',
       'agent-pending-proposals',
@@ -194,6 +195,7 @@ export default function InboxPage() {
       setErrorMessage(message)
       toast.error(message)
       if (conflict) {
+        void queryClient.invalidateQueries({ queryKey: ['agent-conversations'] })
         void queryClient.invalidateQueries({ queryKey: ['inbox'] })
         void inboxQuery.refetch()
       }

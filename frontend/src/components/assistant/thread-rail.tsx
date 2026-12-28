@@ -1,13 +1,17 @@
-import { useState, type ReactNode, type RefObject } from 'react'
+import { useId, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
   Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Home,
+  MoreHorizontal,
+  Pencil,
   Plug,
   Search,
+  Trash2,
   Users,
   X,
 } from 'lucide-react'
@@ -24,12 +28,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { formatClock, formatRailTime } from '@/components/assistant/format'
+import { ThreadLifecycleCue, ThreadLifecycleItems } from '@/components/assistant/thread-lifecycle-controls'
+import type { OrganizeThread } from '@/components/assistant/use-thread-organization'
 import {
-  formatClock,
-  formatRailTime,
-  railBucket,
-  type RailBucket,
-} from '@/components/assistant/format'
+  emptyThreadLifecycle,
+  isLifecycleStatus,
+  threadShelf,
+  threadShelfLabel,
+  type ThreadShelf,
+} from '@/components/assistant/thread-lifecycle'
 import { activityLabel } from '@/components/assistant/work-labels'
 import { useNowSeconds } from '@/components/assistant/use-now'
 import { cn } from '@/lib/utils'
@@ -141,7 +149,8 @@ function Shelf({
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex h-7 w-full items-center gap-1.5 px-3.5 text-start text-[11.5px] font-medium tracking-[0.01em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`${title} (${count})`}
+          className="flex min-h-11 w-full items-center lg:min-h-7 gap-1.5 px-3.5 text-start text-[11.5px] font-medium tracking-[0.01em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {head}
         </button>
@@ -162,59 +171,118 @@ interface ThreadRowProps {
   active: boolean
   running?: AgentRunNow
   elapsedSeconds?: number
-  waiting?: boolean
+  shelf: ThreadShelf
+  locale?: string
+  actions?: ThreadRowActions
   onSelect: () => void
 }
 
-function ThreadRow({ conversation, agent, active, running, elapsedSeconds = 0, waiting = false, onSelect }: ThreadRowProps) {
+interface ThreadRowActions {
+  onCopy: (id: string) => void
+  onRename?: (thread: AgentConversation) => void
+  onDelete?: (thread: AgentConversation) => void
+  onOrganize?: OrganizeThread
+  onCustomSnooze?: (id: string) => void
+  busy?: boolean
+}
+
+function ThreadRow({ conversation, agent, active, running, elapsedSeconds = 0, shelf, locale, actions, onSelect }: ThreadRowProps) {
   const { t } = useTranslation()
   const agentName = agent ? agentLabel(agent, t) : t('agents.workspace.rail.agentFallback', { defaultValue: 'Agent' })
   const title = conversation.title?.trim() || t('agents.workspace.rail.newThread', { defaultValue: 'New thread' })
   const color = (agent?.color || '').trim()
+  const more = t('agents.workspace.header.more')
+  const titleId = useId()
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-current={active ? 'page' : undefined}
-      data-testid={`thread-row-${conversation.id}`}
-      className={cn(
-        'mx-2 mb-0.5 flex w-[calc(100%-1rem)] flex-col gap-0.5 rounded-[11px] border border-transparent px-2.5 py-2 text-start transition-colors last:mb-0 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        active && 'border-border bg-card hover:bg-card',
-        running && !active && 'opacity-85 hover:opacity-100',
-      )}
-    >
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span
-          className="size-[7px] shrink-0 rounded-[2px] bg-primary"
-          style={/^#[0-9a-fA-F]{6}$/.test(color) ? { backgroundColor: color } : undefined}
-          aria-hidden="true"
-        />
-        <span className="truncate text-[11.5px] font-medium text-muted-foreground">{agentName}</span>
-        {running ? (
-          <span className="ms-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-medium tabular-nums text-sky-700 dark:text-sky-300">
-            <span className="assistant-spin-ring" aria-hidden="true" />
-            {formatClock(elapsedSeconds)}
-          </span>
-        ) : (
-          <span className="ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
-            {formatRailTime(conversation.updated_at, t)}
-          </span>
+    <div className={cn(
+      'relative mx-2 mb-0.5 rounded-[11px] border border-transparent last:mb-0 hover:bg-muted',
+      active && 'border-border bg-card hover:bg-card',
+    )}>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={active ? 'page' : undefined}
+        data-testid={`thread-row-${conversation.id}`}
+        className={cn(
+          'flex min-h-11 w-full flex-col gap-0.5 rounded-[11px] px-2.5 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          actions && 'pe-11 lg:pe-9',
+          running && !active && 'opacity-85 hover:opacity-100',
         )}
-      </span>
-      <span className="truncate text-[13.5px] font-medium leading-snug text-foreground/85">{title}</span>
-      {running ? (
-        <span className="truncate text-[11.5px] text-muted-foreground">{activityLabel(running.activity, t)}</span>
-      ) : null}
-      {waiting ? (
-        <span
-          className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-amber-800 dark:text-amber-300"
-          data-testid="thread-waiting"
-        >
-          <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-          {t('agents.workspace.status.waiting', { defaultValue: 'Waiting for you' })}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span
+            className="size-[7px] shrink-0 rounded-[2px] bg-primary"
+            style={/^#[0-9a-fA-F]{6}$/.test(color) ? { backgroundColor: color } : undefined}
+            aria-hidden="true"
+          />
+          <span className="truncate text-[11.5px] font-medium text-muted-foreground">{agentName}</span>
+          {running ? (
+            <span className="ms-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-medium tabular-nums text-sky-700 dark:text-sky-300">
+              <span className="assistant-spin-ring" aria-hidden="true" />
+              {formatClock(elapsedSeconds)}
+            </span>
+          ) : (
+            <span className="ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
+              {formatRailTime(conversation.updated_at, t)}
+            </span>
+          )}
         </span>
+        <span id={titleId} className="truncate text-[13.5px] font-medium leading-snug text-foreground/85">{title}</span>
+        {running ? (
+          <span className="truncate text-[11.5px] text-muted-foreground">{activityLabel(running.activity, t)}</span>
+        ) : null}
+        {!running && isLifecycleStatus(shelf) ? <ThreadLifecycleCue thread={conversation} status={shelf} locale={locale} /> : null}
+      </button>
+      {actions ? (
+        <DropdownMenu>
+          <Hint label={more}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={more}
+                aria-describedby={titleId}
+                className="absolute inset-e-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:end-0.5 lg:size-8"
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+          </Hint>
+          <DropdownMenuContent align="end" className="min-w-48 max-w-64">
+            <DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => actions.onCopy(conversation.id)}>
+              <Copy aria-hidden="true" />
+              {t('agents.workspace.header.copyLink')}
+            </DropdownMenuItem>
+            {actions.onRename && !conversation.archived_at ? (
+              <DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => actions.onRename?.(conversation)}>
+                <Pencil aria-hidden="true" />
+                {t('agents.workspace.header.rename')}
+              </DropdownMenuItem>
+            ) : null}
+            {actions.onOrganize && actions.onCustomSnooze ? (
+              <>
+                <DropdownMenuSeparator />
+                <ThreadLifecycleItems
+                  thread={conversation}
+                  working={!!running}
+                  busy={actions.busy}
+                  onOrganize={actions.onOrganize}
+                  onCustom={actions.onCustomSnooze}
+                />
+              </>
+            ) : null}
+            {actions.onDelete ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="min-h-11 lg:min-h-8" variant="destructive" onSelect={() => actions.onDelete?.(conversation)}>
+                  <Trash2 aria-hidden="true" />
+                  {t('agents.workspace.header.delete')}
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
-    </button>
+    </div>
   )
 }
 
@@ -226,7 +294,8 @@ export interface ThreadRailProps {
   agentsById: Record<string, Agent>
   conversations: AgentConversation[]
   activeRuns: AgentRunNow[]
-  pendingConversationIds: Set<string>
+  threadActions?: ThreadRowActions
+  locale?: string
   activeThreadId: string | null
   newThreadActive?: boolean
   loadingConversations?: boolean
@@ -249,7 +318,8 @@ export function ThreadRail({
   agentsById,
   conversations,
   activeRuns,
-  pendingConversationIds,
+  threadActions,
+  locale,
   activeThreadId,
   newThreadActive = false,
   loadingConversations = false,
@@ -263,51 +333,60 @@ export function ThreadRail({
   onClose,
 }: ThreadRailProps) {
   const { t } = useTranslation()
-  const [earlierOpen, setEarlierOpen] = useState(false)
+  const [openShelves, setOpenShelves] = useState<Partial<Record<ThreadShelf, boolean>>>({})
   const nowSeconds = useNowSeconds(activeRuns.length > 0)
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform)
 
+  const now = new Date()
   const runningByConversation = new Map<string, AgentRunNow>()
   for (const run of activeRuns) {
     if (run.conversation_id) runningByConversation.set(run.conversation_id, run)
   }
-  const runningRows = activeRuns.flatMap((run) => {
-    if (!run.conversation_id) return []
-    const conversation = conversations.find((item) => item.id === run.conversation_id)
-    const agent = (run.agent_id ? agentsById[run.agent_id] : undefined) ?? (conversation ? agentsById[conversation.agent_id] : undefined)
-    const synthesized: AgentConversation = conversation ?? {
-      id: run.conversation_id,
+
+  const knownConversations = new Map(conversations.map((thread) => [thread.id, thread]))
+  for (const [id, run] of runningByConversation) {
+    if (knownConversations.has(id)) continue
+    const started = new Date(run.started_at * 1000).toISOString()
+    knownConversations.set(id, {
+      ...emptyThreadLifecycle,
+      id,
       agent_id: run.agent_id ?? '',
       channel: 'web',
       title: run.label || null,
-      created_at: new Date(run.started_at * 1000).toISOString(),
-      updated_at: new Date(run.started_at * 1000).toISOString(),
-    }
-    return [{ run, conversation: synthesized, agent }]
-  })
-
-  const buckets: Record<RailBucket, AgentConversation[]> = { today: [], yesterday: [], earlier: [] }
-  const sorted = [...conversations]
-    .filter((conversation) => !runningByConversation.has(conversation.id))
-    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-  for (const conversation of sorted) {
-    buckets[railBucket(conversation.updated_at)].push(conversation)
+      created_at: started,
+      updated_at: started,
+    })
   }
-  const hasAnyThreads = conversations.length > 0 || runningRows.length > 0
+
+  const buckets: Record<ThreadShelf, AgentConversation[]> = {
+    working: [], needsYou: [], today: [], yesterday: [], earlier: [], snoozed: [], settled: [], archived: [],
+  }
+  const shelves = Object.keys(buckets) as ThreadShelf[]
+  const sorted = [...knownConversations.values()]
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+  for (const conversation of sorted) {
+    buckets[threadShelf(conversation, runningByConversation.has(conversation.id), now)].push(conversation)
+  }
+  const hasAnyThreads = sorted.length > 0
   const trimmedQuery = searchInput.trim()
 
-  const row = (conversation: AgentConversation, running?: AgentRunNow) => (
-    <ThreadRow
-      key={conversation.id}
-      conversation={conversation}
-      agent={agentsById[conversation.agent_id]}
-      active={activeThreadId === conversation.id}
-      running={running}
-      elapsedSeconds={running ? Math.max(0, Math.floor(nowSeconds / 1000 - running.started_at)) : 0}
-      waiting={pendingConversationIds.has(conversation.id)}
-      onSelect={() => onSelectThread(conversation.id, agentsById[conversation.agent_id]?.id)}
-    />
-  )
+  const row = (conversation: AgentConversation, shelf: ThreadShelf) => {
+    const running = shelf === 'working' ? runningByConversation.get(conversation.id) : undefined
+    return (
+      <ThreadRow
+        key={conversation.id}
+        conversation={conversation}
+        agent={agentsById[conversation.agent_id]}
+        active={activeThreadId === conversation.id}
+        running={running}
+        elapsedSeconds={running ? Math.max(0, Math.floor(nowSeconds / 1000 - running.started_at)) : 0}
+        shelf={shelf}
+        locale={locale}
+        actions={threadActions}
+        onSelect={() => onSelectThread(conversation.id, agentsById[conversation.agent_id]?.id)}
+      />
+    )
+  }
 
   return (
     <aside
@@ -409,49 +488,25 @@ export function ThreadRail({
                 })
               : t('agents.workspace.rail.noThreads', { defaultValue: 'No threads yet.' })}
           </p>
-        ) : (
-          <>
-            {runningRows.length > 0 ? (
-              <Shelf
-                title={t('agents.workspace.rail.working', { defaultValue: 'Working' })}
-                count={runningRows.length}
-              >
-                {runningRows.map(({ conversation, run }) => row(conversation, run))}
-              </Shelf>
-            ) : null}
-            {buckets.today.length > 0 ? (
-              <Shelf title={t('agents.workspace.rail.today', { defaultValue: 'Today' })} count={buckets.today.length}>
-                {buckets.today.map((conversation) => row(conversation))}
-              </Shelf>
-            ) : null}
-            {buckets.yesterday.length > 0 ? (
-              <Shelf title={t('agents.workspace.rail.yesterday', { defaultValue: 'Yesterday' })} count={buckets.yesterday.length}>
-                {buckets.yesterday.map((conversation) => row(conversation))}
-              </Shelf>
-            ) : null}
-            {buckets.earlier.length > 0 ? (
-              <Shelf
-                title={t('agents.workspace.rail.earlier', { defaultValue: 'Earlier' })}
-                count={buckets.earlier.length}
-                collapsible
-                open={earlierOpen}
-                onToggle={() => setEarlierOpen((value) => !value)}
-              >
-                {earlierOpen ? buckets.earlier.map((conversation) => row(conversation)) : null}
-              </Shelf>
-            ) : null}
-            {hasAnyThreads && buckets.today.length === 0 && buckets.yesterday.length === 0 && buckets.earlier.length === 0 && runningRows.length === 0 ? (
-              <p className="px-3.5 py-3 text-[12.5px] text-muted-foreground">
-                {trimmedQuery
-                  ? t('agents.workspace.rail.noMatches', {
-                      query: trimmedQuery,
-                      defaultValue: `No threads match "${trimmedQuery}".`,
-                    })
-                  : t('agents.workspace.rail.noThreads', { defaultValue: 'No threads yet.' })}
-              </p>
-            ) : null}
-          </>
-        )}
+        ) : shelves.map((shelf) => {
+          const threads = buckets[shelf]
+          if (threads.length === 0) return null
+          const collapsible = shelf === 'earlier' || shelf === 'snoozed' || shelf === 'settled' || shelf === 'archived'
+          const open = !collapsible || (openShelves[shelf] ??
+            (!!trimmedQuery || threads.some((thread) => thread.id === activeThreadId)))
+          return (
+            <Shelf
+              key={shelf}
+              title={threadShelfLabel(shelf, t)}
+              count={threads.length}
+              collapsible={collapsible}
+              open={open}
+              onToggle={() => setOpenShelves((previous) => ({ ...previous, [shelf]: !open }))}
+            >
+              {threads.map((thread) => row(thread, shelf))}
+            </Shelf>
+          )
+        })}
       </div>
 
       <nav className="flex shrink-0 flex-col gap-0.5 border-t border-border px-2 pb-2 pt-1.5">

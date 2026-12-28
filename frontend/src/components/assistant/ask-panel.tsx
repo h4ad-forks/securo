@@ -24,6 +24,7 @@ import {
   History,
   Layers,
   Loader2,
+  MoreHorizontal,
   Plus,
   Sparkles,
   X,
@@ -35,7 +36,7 @@ import { getEffectivePageChatContext } from '@/lib/page-chat-context'
 import { OpenPageContext } from '@/lib/agent-navigation'
 import { AttachmentPreviews } from '@/components/agents/attachment-previews'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
-import { useDisplayLocale } from '@/hooks/use-display-locale'
+import { useDateLocale, useDisplayLocale } from '@/hooks/use-display-locale'
 import { useWorkspace } from '@/contexts/workspace-context'
 import { ACTIVE_RUNS_KEY, useActiveRuns } from '@/hooks/use-active-runs'
 import { MY_QUOTAS_KEY } from '@/hooks/use-quota'
@@ -52,14 +53,20 @@ import { AgentMark } from '@/components/assistant/agent-mark'
 import { StatusChip } from '@/components/assistant/status-chip'
 import { AssistantComposer } from '@/components/assistant/composer'
 import { ThreadTimeline } from '@/components/assistant/thread-timeline'
+import {
+  ArchivedThreadNotice,
+  CustomSnoozeDialog,
+  ThreadLifecycleCue,
+  ThreadLifecycleItems,
+} from '@/components/assistant/thread-lifecycle-controls'
+import { useThreadOrganization } from '@/components/assistant/use-thread-organization'
+import { isLifecycleStatus, threadReadInterval, threadShelf, threadShelfLabel, type ThreadShelf } from '@/components/assistant/thread-lifecycle'
 import { useAssistantChat } from '@/components/assistant/use-assistant-chat'
 import { KnowledgeSection } from '@/components/agents/knowledge-section'
 import {
   agentModelLabel,
   formatRailTime,
   isNotFound,
-  railBucket,
-  type RailBucket,
 } from '@/components/assistant/format'
 import { cn } from '@/lib/utils'
 import '@/components/assistant/assistant.css'
@@ -201,18 +208,25 @@ function AskHistory({
   agentsById,
   activeConversationId,
   onPick,
+  readOnly,
 }: {
   agentsById: Record<string, Agent>
   activeConversationId: string | null
   onPick: (conversation: AgentConversation) => void
+  readOnly: boolean
 }) {
   const { t } = useTranslation()
+  const activeRuns = useActiveRuns(true)
+  const dateLocale = useDateLocale()
+  const organization = useThreadOrganization()
+  const moreLabel = t('agents.workspace.header.more')
   const conversationsQuery = useQuery({
     queryKey: ['agent-conversations', 'ask-history'],
     queryFn: () => agents.conversations.list(undefined, 50),
     staleTime: 10_000,
+    refetchInterval: (query) => threadReadInterval(query.state.data),
   })
-  const conversations = conversationsQuery.data ?? EMPTY_CONVERSATIONS
+  const conversations = (conversationsQuery.data ?? EMPTY_CONVERSATIONS).filter((thread) => !thread.archived_at)
 
   if (conversationsQuery.isLoading && conversations.length === 0) {
     return (
@@ -262,25 +276,26 @@ function AskHistory({
     )
   }
 
-  const buckets: Record<RailBucket, AgentConversation[]> = { today: [], yesterday: [], earlier: [] }
-  const sorted = [...conversations].sort(
-    (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
-  )
-  for (const conversation of sorted) buckets[railBucket(conversation.updated_at)].push(conversation)
-
-  const shelves: Array<{ key: RailBucket; title: string }> = [
-    { key: 'today', title: t('agents.workspace.rail.today', { defaultValue: 'Today' }) },
-    { key: 'yesterday', title: t('agents.workspace.rail.yesterday', { defaultValue: 'Yesterday' }) },
-    { key: 'earlier', title: t('agents.workspace.rail.earlier', { defaultValue: 'Earlier' }) },
-  ]
+  const buckets: Record<Exclude<ThreadShelf, 'archived'>, AgentConversation[]> = {
+    working: [], needsYou: [], today: [], yesterday: [], earlier: [], snoozed: [], settled: [],
+  }
+  const sorted = [...conversations].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+  const running = new Set(activeRuns.map((run) => run.conversation_id))
+  const now = new Date()
+  for (const conversation of sorted) {
+    const shelf = threadShelf(conversation, running.has(conversation.id), now)
+    if (shelf !== 'archived') buckets[shelf].push(conversation)
+  }
+  const shelves = Object.keys(buckets) as (keyof typeof buckets)[]
 
   return (
     <div
       className="assistant-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-2"
       data-testid="ask-history"
     >
-      {shelves.map(({ key, title }) =>
-        buckets[key].length > 0 ? (
+      {shelves.map((key) => {
+        const title = threadShelfLabel(key, t)
+        return buckets[key].length > 0 ? (
           <section key={key} aria-label={title} className="mt-2 first:mt-0">
             <h3 className="px-1.5 pb-1 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
               {title}
@@ -296,38 +311,74 @@ function AskHistory({
                   t('agents.workspace.rail.newThread', { defaultValue: 'New thread' })
                 const active = conversation.id === activeConversationId
                 return (
-                  <button
-                    key={conversation.id}
-                    type="button"
-                    onClick={() => onPick(conversation)}
-                    aria-current={active ? 'page' : undefined}
-                    data-testid={`ask-history-row-${conversation.id}`}
-                    className={cn(
-                      'flex min-h-11 w-full items-start gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-start transition-colors motion-reduce:transition-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0',
-                      active && 'border-border bg-card hover:bg-card',
-                    )}
-                  >
-                    <AgentMark agent={conversationAgent} size="sm" className="mt-0.5" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate text-[11.5px] font-medium text-muted-foreground">
-                          {agentName}
+                  <div key={conversation.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => onPick(conversation)}
+                      aria-current={active ? 'page' : undefined}
+                      data-testid={`ask-history-row-${conversation.id}`}
+                      className={cn(
+                        'flex min-h-11 w-full items-start gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-start transition-colors motion-reduce:transition-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0',
+                        active && 'border-border bg-card hover:bg-card',
+                        !readOnly && 'pe-12 md:pe-9',
+                      )}
+                    >
+                      <AgentMark agent={conversationAgent} size="sm" className="mt-0.5" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate text-[11.5px] font-medium text-muted-foreground">
+                            {agentName}
+                          </span>
+                          <span className="ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                            {formatRailTime(conversation.updated_at, t)}
+                          </span>
                         </span>
-                        <span className="ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                          {formatRailTime(conversation.updated_at, t)}
+                        <span className="mt-0.5 block truncate text-[13.5px] font-medium leading-snug text-foreground">
+                          {threadTitle}
                         </span>
+                        {isLifecycleStatus(key) ? <ThreadLifecycleCue thread={conversation} status={key} locale={dateLocale} /> : null}
                       </span>
-                      <span className="mt-0.5 block truncate text-[13.5px] font-medium leading-snug text-foreground">
-                        {threadTitle}
-                      </span>
-                    </span>
-                  </button>
+                    </button>
+                    {!readOnly ? (
+                      <DropdownMenu>
+                        <Hint label={moreLabel}>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={moreLabel}
+                              className={cn(HEADER_BUTTON, 'absolute end-0 top-1/2 -translate-y-1/2')}
+                            >
+                              <MoreHorizontal className="size-4" aria-hidden="true" />
+                            </button>
+                          </DropdownMenuTrigger>
+                        </Hint>
+                        <DropdownMenuContent align="end" className="min-w-48 max-w-64">
+                          <ThreadLifecycleItems
+                            thread={conversation}
+                            working={key === 'working'}
+                            busy={organization.busy}
+                            onOrganize={organization.organize}
+                            onCustom={organization.setCustomThread}
+                          />
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
                 )
               })}
             </div>
           </section>
-        ) : null,
-      )}
+        ) : null
+      })}
+      {!readOnly && organization.customThread ? (
+        <CustomSnoozeDialog
+          busy={organization.busy}
+          onClose={() => organization.setCustomThread(null)}
+          onSnooze={(wake) => {
+            if (organization.customThread) organization.organize(organization.customThread, 'snooze', wake)
+          }}
+        />
+      ) : null}
     </div>
   )
 }
@@ -369,6 +420,18 @@ function AskChat({
   const displayLocale = useDisplayLocale()
   const scrollRef = useRef<HTMLDivElement>(null)
   const isAtBottomRef = useRef(true)
+  const organization = useThreadOrganization()
+  const threadQuery = useQuery({
+    queryKey: ['agent-conversations', 'detail', conversationId],
+    queryFn: () => agents.conversations.get(conversationId as string),
+    enabled: !!conversationId,
+    staleTime: 10_000,
+    retry: (count, err) => !isNotFound(err) && count < 1,
+    refetchInterval: (query) => threadReadInterval(query.state.data ? [query.state.data] : undefined),
+  })
+  const archived = !!threadQuery.data?.archived_at
+  const threadLoading = !!conversationId && threadQuery.isPending
+  const composerDisabled = archived || threadLoading
 
   // A page the assistant opens stays beside the docked panel: navigate the
   // page behind it, never close the thread.
@@ -381,16 +444,16 @@ function AskChat({
     onConversationMissing,
     getPageContext: () => getEffectivePageChatContext(),
     onOpenPage: openPage,
-    readOnly,
+    readOnly: readOnly || archived,
   })
   const setComposerInput = chat.setInput
   const focusComposer = chat.focusInput
 
   const activeRuns = useActiveRuns(true)
-  const activeRun = conversationId
+  const activeRun = conversationId && !archived
     ? activeRuns.find((run) => run.conversation_id === conversationId) ?? null
     : null
-  const activeStreaming = chat.streaming || !!activeRun
+  const activeStreaming = !archived && (chat.streaming || !!activeRun)
 
   const scrollToBottom = useCallback(() => {
     const element = scrollRef.current
@@ -430,7 +493,7 @@ function AskChat({
       initialSent.current = false
       return
     }
-    if (initialSent.current || chat.streaming || activeStreaming) return
+    if (initialSent.current || chat.streaming || activeStreaming || composerDisabled) return
     initialSent.current = true
     void chat.send(initialMessage).then((sent) => {
       if (sent) onInitialMessageSent?.()
@@ -438,7 +501,7 @@ function AskChat({
     })
     // send closes over this render's state, which is what the first message needs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialMessage, chat.streaming, activeStreaming])
+  }, [initialMessage, chat.streaming, activeStreaming, composerDisabled])
 
   const reportResolved = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ['agent-pending-proposals'] })
@@ -505,7 +568,7 @@ function AskChat({
 
   const hasLiveContent = !!(chat.draft || chat.pendingUser || chat.stopped)
   const showEmpty =
-    !hasLiveContent &&
+    !composerDisabled && !hasLiveContent &&
     !chat.historyLoading &&
     !chat.historyError &&
     chat.history.length === 0
@@ -561,20 +624,27 @@ function AskChat({
                 loadingFailed={!!chat.historyError && !isNotFound(chat.historyError)}
                 onRetry={() => void chat.refetchHistory()}
                 onResolved={reportResolved}
-                onAskAgain={askAgain}
-                onFollowUp={pickPrompt}
-                onRegenerate={() => void chat.regenerate()}
+                onAskAgain={archived ? undefined : askAgain}
+                onFollowUp={archived ? undefined : pickPrompt}
+                onRegenerate={archived ? undefined : () => void chat.regenerate()}
                 regenerating={chat.regenerating}
-                onFeedback={(messageId, rating) => void chat.setFeedback(messageId, rating)}
+                onFeedback={archived ? undefined : (messageId, rating) => void chat.setFeedback(messageId, rating)}
                 feedbackBusyId={chat.feedbackBusyId}
                 showRaw={showRaw}
-                readOnly={readOnly}
+                readOnly={readOnly || archived}
                 locale={displayLocale}
               />
             )}
           </div>
           <div className="flex-none border-t border-border px-3 pb-3 pt-2.5">
+            {archived ? (
+              <ArchivedThreadNotice
+                busy={organization.busy}
+                onUnarchive={!readOnly && conversationId ? () => organization.organize(conversationId, 'unarchive') : undefined}
+              />
+            ) : null}
             <AssistantComposer
+              disabled={composerDisabled}
               agent={agent}
               agents={agentsList}
               connections={connections}
@@ -583,7 +653,7 @@ function AskChat({
               input={chat.input}
               onInputChange={chat.setInput}
               inputRef={chat.inputRef}
-              onSend={() => void chat.send()}
+              onSend={() => { if (!composerDisabled) void chat.send() }}
               onStop={chat.stop}
               streaming={activeStreaming}
               canStop={!!chat.runId}
@@ -787,6 +857,7 @@ export function AskPanel({
     const knownAgent = allAgents.some((item) => item.id === conversation.agent_id)
     const targetAgentId = knownAgent ? conversation.agent_id : activeAgent?.id
     if (!targetAgentId) return
+    qc.setQueryData(['agent-conversations', 'detail', conversation.id], conversation)
     setPersisted((prev) => {
       const next = {
         ...prev,
@@ -1102,6 +1173,7 @@ export function AskPanel({
               agentsById={agentsById}
               activeConversationId={conversationId}
               onPick={pickConversation}
+              readOnly={readOnly}
             />
           ) : activeAgent && view === 'knowledge' ? (
             <div className="flex-1 overflow-y-auto p-4" data-testid="ask-knowledge">

@@ -32,6 +32,9 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ThreadRail } from '@/components/assistant/thread-rail'
+import { ArchivedThreadNotice, CustomSnoozeDialog } from '@/components/assistant/thread-lifecycle-controls'
+import { useThreadOrganization } from '@/components/assistant/use-thread-organization'
+import { threadReadInterval, threadShelf, threadShelfLabel } from '@/components/assistant/thread-lifecycle'
 import { ThreadHeader, type ThreadHeaderStatus } from '@/components/assistant/thread-header'
 import { ThreadTimeline } from '@/components/assistant/thread-timeline'
 import { proposalAnchorId } from '@/components/assistant/timeline-model'
@@ -153,9 +156,10 @@ export function AssistantWorkspace({
   const isAtBottomRef = useRef(true)
   const missingThreadRef = useRef<string | null>(null)
 
-  const [renameOpen, setRenameOpen] = useState(false)
+  const [renameId, setRenameId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
-  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const organization = useThreadOrganization()
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(searchInput.trim()), 250)
@@ -202,8 +206,19 @@ export function AssistantWorkspace({
     queryFn: () => agents.conversations.list(undefined, 50, debouncedSearch || undefined),
     enabled: !agentsLoading && allAgents.length > 0,
     staleTime: 10_000,
+    refetchInterval: (query) => threadReadInterval(query.state.data),
   })
-  const conversations = useMemo(() => conversationsQuery.data ?? [], [conversationsQuery.data])
+  const archivedQuery = useQuery({
+    queryKey: ['agent-conversations', 'archived', debouncedSearch],
+    queryFn: () => agents.conversations.list(undefined, 50, debouncedSearch || undefined, 'only'),
+    enabled: !agentsLoading && allAgents.length > 0,
+    staleTime: 10_000,
+    refetchInterval: (query) => threadReadInterval(query.state.data),
+  })
+  const conversations = useMemo(() => [
+    ...(conversationsQuery.data ?? []).filter((thread) => !thread.archived_at),
+    ...(archivedQuery.data ?? []).filter((thread) => thread.archived_at),
+  ], [conversationsQuery.data, archivedQuery.data])
 
   const threadQuery = useQuery({
     queryKey: ['agent-conversations', 'detail', threadId],
@@ -211,6 +226,7 @@ export function AssistantWorkspace({
     enabled: !!threadId,
     staleTime: 10_000,
     retry: (count, err) => !isNotFound(err) && count < 1,
+    refetchInterval: (query) => threadReadInterval(query.state.data ? [query.state.data] : undefined),
   })
 
   const activeRuns = useActiveRuns(!agentsLoading && allAgents.length > 0)
@@ -240,6 +256,7 @@ export function AssistantWorkspace({
     return conversations.find((item) => item.id === threadId)
   }, [threadId, threadQuery.data, conversations])
 
+  const archived = !!activeConversation?.archived_at
   const activeAgent = useMemo<Agent | null>(() => {
     if (allAgents.length === 0) return null
     if (threadId && activeConversation) {
@@ -282,7 +299,7 @@ export function AssistantWorkspace({
     },
     onConversationMissing: (id) => reportMissingThread(id),
     onOpenPage: openPage,
-    readOnly: !canWrite,
+    readOnly: !canWrite || archived,
   })
   const setComposerInput = chat.setInput
   const focusComposer = chat.focusInput
@@ -319,14 +336,14 @@ export function AssistantWorkspace({
 
   const hasLiveContent = !!(chat.draft || chat.pendingUser || chat.stopped)
   const isDraftView =
-    !hasLiveContent &&
+    !archived && !hasLiveContent &&
     (!threadId ||
       (!threadQuery.isLoading &&
         !chat.historyLoading &&
         chat.history.length === 0))
 
-  const activeRun = threadId ? activeRuns.find((run) => run.conversation_id === threadId) ?? null : null
-  const activeStreaming = chat.streaming || !!activeRun
+  const activeRun = threadId && !archived ? activeRuns.find((run) => run.conversation_id === threadId) ?? null : null
+  const activeStreaming = !archived && (chat.streaming || !!activeRun)
   const nowMs = useNowSeconds(activeStreaming)
   const elapsedSeconds = activeRun
     ? Math.max(0, Math.floor(nowMs / 1000 - activeRun.started_at))
@@ -360,12 +377,6 @@ export function AssistantWorkspace({
     proposalState.state === 'undone'
       ? proposalState
       : null
-  const pendingConversationIds = useMemo(() => {
-    const set = new Set<string>()
-    for (const item of pendingQuery.data ?? []) set.add(item.conversation_id)
-    return set
-  }, [pendingQuery.data])
-
   const pendingProposalInfo = pendingCandidate
     ? {
         toolCallId: pendingCandidate.toolCallId,
@@ -390,7 +401,16 @@ export function AssistantWorkspace({
     time: formatClock(elapsedSeconds),
     defaultValue: `Working · ${formatClock(elapsedSeconds)}`,
   })
-  const headerStatus: ThreadHeaderStatus | null = activeStreaming
+  const shelf = activeConversation ? threadShelf(activeConversation, activeStreaming) : null
+  const lifecycleStatus: ThreadHeaderStatus | null =
+    shelf === 'archived' || shelf === 'snoozed' || shelf === 'settled' || shelf === 'needsYou'
+      ? {
+          tone: shelf === 'needsYou' ? 'warn' : 'neutral',
+          label: threadShelfLabel(shelf, t),
+          icon: ({ archived: 'archive', snoozed: 'moon', settled: 'check', needsYou: 'clock' } as const)[shelf],
+        }
+      : null
+  const headerStatus: ThreadHeaderStatus | null = lifecycleStatus ?? (activeStreaming
     ? { tone: 'run', label: workingLabel, spinning: true }
     : proposalState.state === 'pending'
       ? {
@@ -418,7 +438,7 @@ export function AssistantWorkspace({
                       : t('agents.workspace.status.answeredShort', { defaultValue: 'Answered' }),
                   icon: 'check',
                 }
-              : null
+              : null)
 
   const contextStatus = activeStreaming
     ? { tone: 'run' as const, label: workingLabel }
@@ -453,23 +473,23 @@ export function AssistantWorkspace({
   )
 
   const renameMutation = useMutation({
-    mutationFn: (title: string) => agents.conversations.rename(threadId as string, title.trim()),
+    mutationFn: ({ id, title }: { id: string; title: string }) => agents.conversations.rename(id, title.trim()),
     onSuccess: (updated) => {
-      if (threadId) qc.setQueryData(['agent-conversations', 'detail', threadId], updated)
+      qc.setQueryData(['agent-conversations', 'detail', updated.id], updated)
       void qc.invalidateQueries({ queryKey: ['agent-conversations'] })
-      setRenameOpen(false)
+      setRenameId(null)
     },
     onError: () => {
       toast.error(t('agents.workspace.header.renameFailed', { defaultValue: "Couldn't rename the thread" }))
     },
   })
   const deleteMutation = useMutation({
-    mutationFn: () => agents.conversations.remove(threadId as string),
-    onSuccess: () => {
-      setDeleteOpen(false)
+    mutationFn: (id: string) => agents.conversations.remove(id),
+    onSuccess: (_, id) => {
+      setDeleteId(null)
       void qc.invalidateQueries({ queryKey: ['agent-conversations'] })
       void qc.invalidateQueries({ queryKey: ['agent-pending-proposals'] })
-      onNewThread(undefined, { replace: true })
+      if (id === threadId) onNewThread(undefined, { replace: true })
     },
     onError: () => {
       toast.error(t('agents.workspace.header.deleteFailed', { defaultValue: "Couldn't delete the thread" }))
@@ -521,17 +541,22 @@ export function AssistantWorkspace({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [railOpen, contextSheetOpen])
 
-  const copyLink = async () => {
-    if (!threadId) return
+  const copyLink = async (id: string) => {
     const base = typeof window !== 'undefined' ? window.location.origin : ''
-    const params = new URLSearchParams({ thread: threadId })
-    if (activeAgent?.id) params.set('agent', activeAgent.id)
+    const params = new URLSearchParams({ thread: id })
+    const threadAgent = id === threadId ? activeAgent?.id : conversations.find((item) => item.id === id)?.agent_id
+    if (threadAgent) params.set('agent', threadAgent)
     try {
       await navigator.clipboard.writeText(`${base}/assistant?${params.toString()}`)
       toast.success(t('agents.workspace.header.linkCopied', { defaultValue: 'Thread link copied' }))
     } catch {
       toast.error(t('agents.workspace.header.linkCopyFailed', { defaultValue: "Couldn't copy the link" }))
     }
+  }
+
+  const openRename = (conversation: AgentConversation) => {
+    setRenameDraft(conversation.title ?? '')
+    setRenameId(conversation.id)
   }
 
   const pickAgent = (id: string) => {
@@ -638,11 +663,19 @@ export function AssistantWorkspace({
             agentsById={agentsById}
             conversations={conversations}
             activeRuns={activeRuns}
-            pendingConversationIds={pendingConversationIds}
+            locale={dateLocale}
+            threadActions={{
+              onCopy: (id) => void copyLink(id),
+              onRename: canWrite ? openRename : undefined,
+              onDelete: canWrite ? (thread) => setDeleteId(thread.id) : undefined,
+              onOrganize: canWrite ? organization.organize : undefined,
+              onCustomSnooze: canWrite ? organization.setCustomThread : undefined,
+              busy: organization.busy,
+            }}
             activeThreadId={isDraftView && !threadId ? null : threadId}
             newThreadActive={!threadId}
-            loadingConversations={conversationsQuery.isLoading}
-            searching={searchInput.trim() !== debouncedSearch || (conversationsQuery.isFetching && !!debouncedSearch)}
+            loadingConversations={conversationsQuery.isLoading || archivedQuery.isLoading}
+            searching={searchInput.trim() !== debouncedSearch || (!!debouncedSearch && (conversationsQuery.isFetching || archivedQuery.isFetching))}
             searchInput={searchInput}
             onSearchInputChange={setSearchInput}
             searchInputRef={searchInputRef}
@@ -663,19 +696,17 @@ export function AssistantWorkspace({
               threadId={threadId}
               railOpen={railOpen}
               onOpenRail={() => setRailOpen(true)}
-              onCopyLink={threadId ? () => void copyLink() : undefined}
+              onCopyLink={threadId ? () => void copyLink(threadId) : undefined}
               contextOpen={contextPressed}
               onToggleContext={toggleContext}
               readOnly={!canWrite}
-              onRename={
-                canWrite && threadId && activeConversation
-                  ? () => {
-                      setRenameDraft(activeConversation.title ?? '')
-                      setRenameOpen(true)
-                    }
-                  : undefined
-              }
-              onDelete={canWrite && threadId && activeConversation ? () => setDeleteOpen(true) : undefined}
+              conversation={activeConversation}
+              working={activeStreaming}
+              organizing={organization.busy}
+              onOrganize={canWrite ? organization.organize : undefined}
+              onCustomSnooze={canWrite ? organization.setCustomThread : undefined}
+              onRename={canWrite && !archived && activeConversation ? () => openRename(activeConversation) : undefined}
+              onDelete={canWrite && activeConversation ? () => setDeleteId(activeConversation.id) : undefined}
             />
 
             {!activeAgent ? (
@@ -769,21 +800,28 @@ export function AssistantWorkspace({
                       loadingFailed={!!chat.historyError && !isNotFound(chat.historyError)}
                       onRetry={() => void chat.refetchHistory()}
                       onResolved={reportResolved}
-                      onAskAgain={askAgain}
-                      onFollowUp={pickPrompt}
-                      onRegenerate={() => void chat.regenerate()}
+                      onAskAgain={archived ? undefined : askAgain}
+                      onFollowUp={archived ? undefined : pickPrompt}
+                      onRegenerate={archived ? undefined : () => void chat.regenerate()}
                       regenerating={chat.regenerating}
-                      onFeedback={(messageId, rating) => void chat.setFeedback(messageId, rating)}
+                      onFeedback={archived ? undefined : (messageId, rating) => void chat.setFeedback(messageId, rating)}
                       feedbackBusyId={chat.feedbackBusyId}
                       showRaw={!managedInstance}
-                      readOnly={!canWrite}
+                      readOnly={!canWrite || archived}
                       locale={displayLocale}
                     />
                   </div>
                 </div>
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/85 to-transparent px-4 pb-3 pt-9 sm:px-6">
                   <div className="pointer-events-auto mx-auto w-full max-w-[720px]">
+                    {archived ? (
+                      <ArchivedThreadNotice
+                        busy={organization.busy}
+                        onUnarchive={canWrite && threadId ? () => organization.organize(threadId, 'unarchive') : undefined}
+                      />
+                    ) : null}
                     <AssistantComposer
+                      disabled={archived || !activeConversation}
                       agent={activeAgent}
                       agents={agentsList}
                       connections={connectionsQuery.data}
@@ -791,7 +829,7 @@ export function AssistantWorkspace({
                       input={chat.input}
                       onInputChange={chat.setInput}
                       inputRef={chat.inputRef}
-                      onSend={() => void chat.send()}
+                      onSend={() => { if (!archived && activeConversation) void chat.send() }}
                       onStop={chat.stop}
                       streaming={activeStreaming}
                       canStop={!!chat.runId}
@@ -871,7 +909,16 @@ export function AssistantWorkspace({
 
         {canWrite ? (
           <>
-        <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+        {organization.customThread ? (
+          <CustomSnoozeDialog
+            busy={organization.busy}
+            onClose={() => organization.setCustomThread(null)}
+            onSnooze={(wake) => {
+              if (organization.customThread) organization.organize(organization.customThread, 'snooze', wake)
+            }}
+          />
+        ) : null}
+        <Dialog open={!!renameId} onOpenChange={(open) => { if (!open) setRenameId(null) }}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>
@@ -886,8 +933,8 @@ export function AssistantWorkspace({
             <form
               onSubmit={(event) => {
                 event.preventDefault()
-                if (!threadId || !renameDraft.trim()) return
-                renameMutation.mutate(renameDraft)
+                if (!renameId || !renameDraft.trim()) return
+                renameMutation.mutate({ id: renameId, title: renameDraft })
               }}
               className="space-y-4"
             >
@@ -904,7 +951,7 @@ export function AssistantWorkspace({
                 />
               </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setRenameOpen(false)}>
+                <Button type="button" variant="outline" onClick={() => setRenameId(null)}>
                   {t('agents.workspace.header.cancel', { defaultValue: 'Cancel' })}
                 </Button>
                 <Button type="submit" disabled={!renameDraft.trim() || renameMutation.isPending}>
@@ -915,7 +962,7 @@ export function AssistantWorkspace({
           </DialogContent>
         </Dialog>
 
-        <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <Dialog open={!!deleteId} onOpenChange={(open) => { if (!open) setDeleteId(null) }}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>
@@ -928,7 +975,7 @@ export function AssistantWorkspace({
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setDeleteId(null)}>
                 {t('agents.workspace.header.cancel', { defaultValue: 'Cancel' })}
               </Button>
               <Button
@@ -936,7 +983,7 @@ export function AssistantWorkspace({
                 variant="destructive"
                 disabled={deleteMutation.isPending}
                 onClick={() => {
-                  if (threadId) deleteMutation.mutate()
+                  if (deleteId) deleteMutation.mutate(deleteId)
                 }}
               >
                 {t('agents.workspace.header.deleteConfirm', { defaultValue: 'Delete thread' })}

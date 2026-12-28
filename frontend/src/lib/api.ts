@@ -3355,7 +3355,19 @@ export interface AgentConversation {
   page_context_label?: string | null
   created_at: string
   updated_at: string
+  settled_override: 'settled' | 'active' | null
+  settled_at: string | null
+  unsettled_at: string | null
+  snoozed_until: string | null
+  snoozed_at: string | null
+  last_snooze_wake_at: string | null
+  archived_at: string | null
+  auto_settle_disabled_at: string | null
+  /** Creation time of the newest pending Inbox proposal for this thread. */
+  latest_pending_proposal_at: string | null
 }
+
+export type AgentConversationOrganizeAction = 'snooze' | 'unsnooze' | 'settle' | 'unsettle' | 'archive' | 'unarchive'
 
 /** A conversation with an answer the person has not seen yet. */
 export interface AgentUnreadAnswer {
@@ -3660,10 +3672,12 @@ export const agents = {
     markRead: async (id: string, through: string): Promise<void> => {
       await api.post(`/agents/conversations/${id}/read`, { through })
     },
-    list: async (agentId?: string, limit = 50, query?: string): Promise<AgentConversation[]> => {
-      const params: Record<string, string | number> = { limit }
+    list: async (agentId?: string, limit = 50, query?: string, archived: boolean | 'only' = false): Promise<AgentConversation[]> => {
+      const params: Record<string, string | number | boolean> = { limit }
       if (agentId) params.agent_id = agentId
       if (query?.trim()) params.query = query.trim()
+      if (archived === 'only') params.archived_only = true
+      else if (archived) params.include_archived = true
       const { data } = await api.get('/agents/conversations', { params })
       return data
     },
@@ -3677,6 +3691,13 @@ export const agents = {
     },
     rename: async (id: string, title: string): Promise<AgentConversation> => {
       const { data } = await api.patch(`/agents/conversations/${id}`, { title })
+      return data
+    },
+    organize: async (
+      id: string,
+      payload: { action: AgentConversationOrganizeAction; snoozed_until?: string },
+    ): Promise<AgentConversation> => {
+      const { data } = await api.post(`/agents/conversations/${id}/organize`, payload)
       return data
     },
     generateTitle: async (id: string): Promise<AgentConversation> => {

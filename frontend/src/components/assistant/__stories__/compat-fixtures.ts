@@ -1,3 +1,4 @@
+import { emptyThreadLifecycle } from '@/components/assistant/thread-lifecycle'
 import type {
   Agent,
   AgentConversation,
@@ -71,6 +72,7 @@ export const managedAgent: Agent = {
 }
 
 export const diningThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-dining',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -80,6 +82,7 @@ export const diningThread: AgentConversation = {
 }
 
 export const budgetThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-budget',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -89,6 +92,7 @@ export const budgetThread: AgentConversation = {
 }
 
 export const recurringThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-recurring',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -98,6 +102,7 @@ export const recurringThread: AgentConversation = {
 }
 
 export const goalThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-goal',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -107,6 +112,7 @@ export const goalThread: AgentConversation = {
 }
 
 export const proposalThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-proposal',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -116,6 +122,7 @@ export const proposalThread: AgentConversation = {
 }
 
 export const toolFailureThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-tools',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -125,6 +132,7 @@ export const toolFailureThread: AgentConversation = {
 }
 
 export const attachmentsThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-attachments',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -134,6 +142,7 @@ export const attachmentsThread: AgentConversation = {
 }
 
 export const proposalErrorThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-proposal-error',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -143,6 +152,7 @@ export const proposalErrorThread: AgentConversation = {
 }
 
 export const proposalUpdateThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-proposal-update',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -152,6 +162,7 @@ export const proposalUpdateThread: AgentConversation = {
 }
 
 export const navigateThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-navigate',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -161,6 +172,7 @@ export const navigateThread: AgentConversation = {
 }
 
 export const memoryThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-memory',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -170,6 +182,7 @@ export const memoryThread: AgentConversation = {
 }
 
 export const liveThread: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-live',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -635,4 +648,28 @@ export function liveUserTurn(content: string, assistant?: string): AgentMessage[
     )
   }
   return messages
+}
+
+/** Apply menu choices to the story's local fixture list. */
+export function organizeStoryThread(
+  thread: AgentConversation,
+  input: { action: string; snoozed_until?: string },
+): AgentConversation {
+  const now = new Date().toISOString()
+  switch (input.action) {
+    case 'snooze':
+      return { ...thread, snoozed_until: input.snoozed_until ?? null, snoozed_at: now }
+    case 'unsnooze':
+      return { ...thread, snoozed_until: null, snoozed_at: null, last_snooze_wake_at: now }
+    case 'settle':
+      return { ...thread, settled_override: 'settled', settled_at: now, snoozed_until: null, snoozed_at: null }
+    case 'unsettle':
+      return { ...thread, settled_override: 'active', settled_at: null, unsettled_at: now }
+    case 'archive':
+      return { ...thread, archived_at: now, snoozed_until: null, snoozed_at: null }
+    case 'unarchive':
+      return { ...thread, archived_at: null }
+    default:
+      return thread
+  }
 }

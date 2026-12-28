@@ -1,3 +1,5 @@
+import { organizeStoryThread } from './compat-fixtures'
+import { emptyThreadLifecycle } from '@/components/assistant/thread-lifecycle'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { http, HttpResponse } from 'msw'
 import { GlobalChatPanel } from '@/components/global-chat-panel'
@@ -59,6 +61,7 @@ const managedAgent: Agent = {
 }
 
 const diningConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-dining',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -67,6 +70,7 @@ const diningConversation: AgentConversation = {
   updated_at: isoAgo(12 * 60_000),
 }
 const workingConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-working',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -75,6 +79,7 @@ const workingConversation: AgentConversation = {
   updated_at: isoAgo(1_800_000),
 }
 const proposalConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-proposal',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -83,6 +88,7 @@ const proposalConversation: AgentConversation = {
   updated_at: isoAgo(4 * 60_000),
 }
 const yesterdayConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-yesterday',
   agent_id: financeAgent.id,
   channel: 'web',
@@ -91,6 +97,7 @@ const yesterdayConversation: AgentConversation = {
   updated_at: isoAgo(86_400_000 + 3_600_000),
 }
 const earlierConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-earlier',
   agent_id: budgetAgent.id,
   channel: 'web',
@@ -311,7 +318,10 @@ interface BaseOptions {
 function baseHandlers(options: BaseOptions = {}) {
   const agentList = options.agents ?? [financeAgent, budgetAgent]
   const defaultAgent = options.defaultAgent === undefined ? financeAgent : options.defaultAgent
-  const conversationList = options.conversations ?? []
+  let conversationList = (options.conversations ?? []).map((thread) =>
+    options.pending?.some((proposal) => proposal.conversation_id === thread.id)
+      ? { ...thread, latest_pending_proposal_at: thread.updated_at }
+      : thread)
   const messageMap = options.messages ?? {}
   const resolutionMap = options.resolutions ?? {}
   const activeRuns = options.activeRuns ?? []
@@ -358,7 +368,7 @@ function baseHandlers(options: BaseOptions = {}) {
     http.get('/api/agents/voice-input/status', () =>
       HttpResponse.json({ enabled: false, connection_name: null, model: null }),
     ),
-    http.get('/api/agents/conversations', () => HttpResponse.json(conversationList)),
+    http.get('/api/agents/conversations', () => HttpResponse.json(conversationList.filter((thread) => !thread.archived_at))),
     http.get('/api/agents/conversations/unread', () =>
       HttpResponse.json({ count: 0, items: [] }),
     ),
@@ -367,6 +377,13 @@ function baseHandlers(options: BaseOptions = {}) {
       return found
         ? HttpResponse.json(found)
         : HttpResponse.json({ detail: 'Not found' }, { status: 404 })
+    }),
+    http.post('/api/agents/conversations/:id/organize', async ({ params, request }) => {
+      const thread = conversationList.find((item) => item.id === params.id)
+      if (!thread) return HttpResponse.json({ detail: 'Not found' }, { status: 404 })
+      const updated = organizeStoryThread(thread, await request.json() as { action: string; snoozed_until?: string })
+      conversationList = conversationList.map((item) => item.id === updated.id ? updated : item)
+      return HttpResponse.json(updated)
     }),
     http.get('/api/agents/conversations/:id/messages', ({ params }) =>
       HttpResponse.json(messageMap[String(params.id)] ?? []),
@@ -566,7 +583,14 @@ export const History: Story = {
     msw: {
       handlers: [
         ...baseHandlers({
-          conversations: recentConversations,
+          conversations: [
+            ...recentConversations,
+            { ...diningConversation, id: 'conv-snoozed', title: 'Review next month', snoozed_at: isoAgo(60_000), snoozed_until: isoAgo(-3_600_000) },
+            { ...diningConversation, id: 'conv-settled', title: 'Annual subscriptions', settled_at: isoAgo(60_000) },
+            { ...diningConversation, id: 'conv-archived', title: 'Old dining review', archived_at: isoAgo(60_000) },
+          ],
+          pending: [{ conversation_id: proposalConversation.id, agent_id: proposalConversation.agent_id, tool_call_id: 'call-budget' }],
+          activeRuns: [workingRun],
         }),
       ],
     },

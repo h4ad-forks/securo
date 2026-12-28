@@ -120,8 +120,21 @@ const taxAgent: Agent = {
   created_at: isoAgo(86_400_000 * 9),
 }
 
+const conversationLifecycle = {
+  settled_override: null,
+  settled_at: null,
+  unsettled_at: null,
+  snoozed_until: null,
+  snoozed_at: null,
+  last_snooze_wake_at: null,
+  archived_at: null,
+  auto_settle_disabled_at: null,
+  latest_pending_proposal_at: null,
+}
+
 const conversations: AgentConversation[] = [
   {
+    ...conversationLifecycle,
     id: 'conv-1',
     agent_id: financeAgent.id,
     channel: 'web',
@@ -130,6 +143,7 @@ const conversations: AgentConversation[] = [
     updated_at: isoAgo(26 * 60_000),
   },
   {
+    ...conversationLifecycle,
     id: 'conv-2',
     agent_id: budgetAgent.id,
     channel: 'web',
@@ -138,6 +152,7 @@ const conversations: AgentConversation[] = [
     updated_at: isoAgo(26 * 3_600_000),
   },
   {
+    ...conversationLifecycle,
     id: 'conv-3',
     agent_id: taxAgent.id,
     channel: 'web',

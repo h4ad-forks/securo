@@ -159,6 +159,7 @@ function invalidateProposalResolutionQueries(
   if (!conversationId) return
   qc.invalidateQueries({ queryKey: proposalsQueryKey(conversationId) })
   qc.invalidateQueries({ queryKey: [PENDING_PROPOSALS_QUERY_KEY] })
+  qc.invalidateQueries({ queryKey: ['agent-conversations'] })
 }
 
 class StaleArchiveProposalError extends Error {

@@ -18,11 +18,15 @@ export function useActiveRuns(enabled: boolean): AgentRunNow[] {
     refetchOnWindowFocus: true,
   })
   const runs = data ?? []
-  // A run that just ended may have left an answer nobody saw yet.
+  // A finished run can leave an unread answer or a decision waiting in Inbox.
   const qc = useQueryClient()
   const before = useRef(runs.length)
   useEffect(() => {
-    if (runs.length < before.current) void qc.invalidateQueries({ queryKey: UNREAD_ANSWERS_KEY })
+    if (runs.length < before.current) {
+      void qc.invalidateQueries({ queryKey: UNREAD_ANSWERS_KEY })
+      void qc.invalidateQueries({ queryKey: ['agent-conversations'] })
+      void qc.invalidateQueries({ queryKey: ['agent-pending-proposals'] })
+    }
     before.current = runs.length
   }, [runs.length, qc])
   return runs

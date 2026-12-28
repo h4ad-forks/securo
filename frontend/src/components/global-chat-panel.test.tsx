@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   quotaMine: vi.fn(),
   messages: vi.fn(),
   conversations: vi.fn(),
+  getConversation: vi.fn(),
+  organizeConversation: vi.fn(),
   generateTitle: vi.fn(),
   markRead: vi.fn(),
   unread: vi.fn(),
@@ -53,6 +55,8 @@ vi.mock('@/lib/api', () => ({
     runs: { mine: api.mineRuns, active: api.activeRun, cancel: api.cancelRun },
     conversations: {
       list: api.conversations,
+      get: api.getConversation,
+      organize: api.organizeConversation,
       messages: api.messages,
       generateTitle: api.generateTitle,
       markRead: api.markRead,
@@ -110,6 +114,28 @@ const budgetAgent: Agent = {
   color: '#0EA5E9',
 }
 const otherAgent: Agent = { ...financeAgent, id: 'first-agent', name: 'First agent', is_default: false }
+
+function conversation(overrides: Partial<AgentConversation> = {}): AgentConversation {
+  const now = new Date().toISOString()
+  return {
+    id: 'conv-1',
+    agent_id: financeAgent.id,
+    channel: 'web',
+    title: null,
+    created_at: now,
+    updated_at: now,
+    settled_override: null,
+    settled_at: null,
+    unsettled_at: null,
+    snoozed_until: null,
+    snoozed_at: null,
+    last_snooze_wake_at: null,
+    archived_at: null,
+    auto_settle_disabled_at: null,
+    latest_pending_proposal_at: null,
+    ...overrides,
+  }
+}
 
 function httpError(status: number) {
   return Object.assign(new Error(`HTTP ${status}`), { response: { status } })
@@ -198,6 +224,7 @@ beforeEach(() => {
   api.quotaMine.mockResolvedValue({ enforced: false, info_url: null, counters: [] })
   api.messages.mockResolvedValue([])
   api.conversations.mockResolvedValue([])
+  api.getConversation.mockImplementation((id: string) => Promise.resolve(conversation({ id })))
   api.generateTitle.mockResolvedValue({})
   api.markRead.mockResolvedValue(undefined)
   api.unread.mockResolvedValue({ count: 0, items: [] })
@@ -447,8 +474,8 @@ describe('Ask panel (GlobalChatPanel)', () => {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 0).toISOString()
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12, 0).toISOString()
     const conversations: AgentConversation[] = [
-      { id: 'conv-today', agent_id: financeAgent.id, channel: 'web', title: 'Dining this month', created_at: today, updated_at: today },
-      { id: 'conv-untitled', agent_id: budgetAgent.id, channel: 'web', title: null, created_at: yesterday, updated_at: yesterday },
+      conversation({ id: 'conv-today', title: 'Dining this month', created_at: today, updated_at: today }),
+      conversation({ id: 'conv-untitled', agent_id: budgetAgent.id, created_at: yesterday, updated_at: yesterday }),
     ]
     localStorage.setItem(
       STORAGE_KEY,
@@ -478,6 +505,57 @@ describe('Ask panel (GlobalChatPanel)', () => {
     expect(screen.queryByTestId('ask-history')).not.toBeInTheDocument()
     await waitFor(() => expect(api.messages).toHaveBeenCalledWith('conv-untitled'))
     expect((await screen.findAllByText('Budget watcher')).length).toBeGreaterThan(0)
+  })
+
+  it('groups waiting, snoozed and settled threads in history and hides archived threads', async () => {
+    const now = new Date().toISOString()
+    api.conversations.mockResolvedValue([
+      conversation({ id: 'waiting', title: 'Review a transfer', latest_pending_proposal_at: now }),
+      conversation({ id: 'snoozed', title: 'Check spending tomorrow', snoozed_at: now, snoozed_until: '9999-12-31T23:59:59Z' }),
+      conversation({ id: 'settled', title: 'December review', settled_at: now }),
+      conversation({ id: 'archived', title: 'Closed thread', archived_at: now }),
+    ])
+
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: historyLabel }))
+
+    const history = await screen.findByTestId('ask-history')
+    expect(history).toHaveTextContent(t('agents.workspace.lifecycle.needsYou'))
+    expect(history).toHaveTextContent(t('agents.workspace.lifecycle.snoozed'))
+    expect(history).toHaveTextContent(t('agents.workspace.lifecycle.settled'))
+    expect(history).toHaveTextContent('Review a transfer')
+    expect(history).toHaveTextContent('Check spending tomorrow')
+    expect(history).toHaveTextContent('December review')
+    expect(history).not.toHaveTextContent('Closed thread')
+  })
+
+  it('keeps a remembered archived thread read-only until unarchived', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ agentId: financeAgent.id, conversationByAgent: { [financeAgent.id]: 'conv-1' } }),
+    )
+    let thread = conversation({ archived_at: new Date().toISOString() })
+    api.getConversation.mockImplementation(() => Promise.resolve(thread))
+    api.organizeConversation.mockImplementation(() => {
+      thread = { ...thread, archived_at: null }
+      return Promise.resolve(thread)
+    })
+    api.messages.mockResolvedValue([
+      message({ role: 'user', content: 'Question' }),
+      message({ role: 'assistant', content: 'Saved answer' }),
+    ])
+
+    const { user } = renderWithProviders(<GlobalChatPanel open onOpenChange={() => {}} />)
+
+    expect(await screen.findByText('Saved answer')).toBeInTheDocument()
+    expect(await screen.findByText(t('agents.workspace.lifecycle.archivedNotice'))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: sendLabel })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: messageLabel })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: t('agents.workspace.lifecycle.unarchive') }))
+
+    expect(api.organizeConversation).toHaveBeenCalledWith('conv-1', { action: 'unarchive' })
+    await waitFor(() => expect(screen.getByRole('textbox', { name: messageLabel })).toBeEnabled())
   })
 
   it('starts a new thread and forgets the stored one', async () => {
@@ -903,6 +981,7 @@ describe('Ask panel (GlobalChatPanel)', () => {
 
     expect(api.list).toHaveBeenCalledWith(true)
     const input = await screen.findByRole('textbox', { name: 'Message Old assistant' })
+    await waitFor(() => expect(input).toBeEnabled())
     await user.type(input, 'Follow up{Enter}')
     await waitFor(() => expect(api.streamChat).toHaveBeenCalled())
     expect(api.streamChat).toHaveBeenCalledWith(

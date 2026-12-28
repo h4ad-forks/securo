@@ -1,3 +1,6 @@
+import { organizeStoryThread } from './compat-fixtures'
+import { CustomSnoozeDialog } from '@/components/assistant/thread-lifecycle-controls'
+import { emptyThreadLifecycle } from '@/components/assistant/thread-lifecycle'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { http, HttpResponse } from 'msw'
 import { AssistantWorkspace } from '@/components/assistant'
@@ -39,6 +42,7 @@ const budget: Agent = {
 }
 
 const diningConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-dining',
   agent_id: finance.id,
   channel: 'web',
@@ -47,6 +51,7 @@ const diningConversation: AgentConversation = {
   updated_at: isoAgo(12 * 60_000),
 }
 const workingConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-working',
   agent_id: finance.id,
   channel: 'web',
@@ -55,6 +60,7 @@ const workingConversation: AgentConversation = {
   updated_at: isoAgo(1_800_000),
 }
 const proposalConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-proposal',
   agent_id: finance.id,
   channel: 'web',
@@ -63,6 +69,7 @@ const proposalConversation: AgentConversation = {
   updated_at: isoAgo(4 * 60_000),
 }
 const yesterdayConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-yesterday',
   agent_id: finance.id,
   channel: 'web',
@@ -71,6 +78,7 @@ const yesterdayConversation: AgentConversation = {
   updated_at: isoAgo(86_400_000 + 3_600_000),
 }
 const earlierConversation: AgentConversation = {
+  ...emptyThreadLifecycle,
   id: 'conv-earlier',
   agent_id: budget.id,
   channel: 'web',
@@ -206,18 +214,36 @@ function baseHandlers(options: {
   pending?: Array<{ conversation_id: string; tool_call_id: string; agent_id: string; proposal_id?: string | null }>
   resolutions?: Record<string, Array<{ tool_call_id: string; status: 'applied' | 'dismissed'; created_ref: string | null; resolved_at: string; resolved_by: string | null }>>
   activeRuns?: Array<{ run_id: string; conversation_id: string | null; agent_id: string | null; label: string; activity: string; started_at: number }>
+  conversations?: AgentConversation[]
   emptyCapabilities?: boolean
 }) {
   const messageMap = options.messages ?? {}
+  let threads = (options.conversations ?? conversations).map((thread) =>
+    options.pending?.some((proposal) => proposal.conversation_id === thread.id)
+      ? { ...thread, latest_pending_proposal_at: thread.updated_at }
+      : thread)
   const resolutionMap = options.resolutions ?? {}
   const activeRuns = options.activeRuns ?? []
   return [
     http.get('/api/agents', () => HttpResponse.json([finance, budget])),
-    http.get('/api/agents/conversations', () => HttpResponse.json(conversations)),
+    http.get('/api/agents/conversations', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      const archived = params.get('archived_only') === 'true'
+      const search = params.get('query')?.toLowerCase()
+      return HttpResponse.json(threads.filter((thread) =>
+        !!thread.archived_at === archived && (!search || thread.title?.toLowerCase().includes(search))))
+    }),
     http.get('/api/agents/conversations/unread', () => HttpResponse.json({ count: 0, items: [] })),
     http.get('/api/agents/conversations/:id', ({ params }) => {
-      const found = conversations.find((item) => item.id === params.id)
+      const found = threads.find((item) => item.id === params.id)
       return found ? HttpResponse.json(found) : HttpResponse.json({ detail: 'Not found' }, { status: 404 })
+    }),
+    http.post('/api/agents/conversations/:id/organize', async ({ params, request }) => {
+      const thread = threads.find((item) => item.id === params.id)
+      if (!thread) return HttpResponse.json({ detail: 'Not found' }, { status: 404 })
+      const updated = organizeStoryThread(thread, await request.json() as { action: string; snoozed_until?: string })
+      threads = threads.map((item) => item.id === updated.id ? updated : item)
+      return HttpResponse.json(updated)
     }),
     http.get('/api/agents/conversations/:id/messages', ({ params }) =>
       HttpResponse.json(messageMap[String(params.id)] ?? []),
@@ -425,4 +451,55 @@ export const NewThreadSparse: Story = {
       handlers: baseHandlers({ emptyCapabilities: true }),
     },
   },
+}
+
+const lifecycleThreads = [
+  ...conversations,
+  { ...diningConversation, id: 'conv-snoozed', title: 'Review next month', snoozed_at: isoAgo(60_000), snoozed_until: isoAgo(-3_600_000) },
+  { ...diningConversation, id: 'conv-settled', title: 'Annual subscriptions', settled_override: 'settled' as const, settled_at: isoAgo(60_000) },
+  { ...diningConversation, id: 'conv-archived', title: 'Old dining review', archived_at: isoAgo(60_000) },
+]
+
+export const ThreadLifecycle: Story = {
+  args: { threadId: 'conv-dining', agentId: finance.id },
+  parameters: {
+    route: '/assistant?thread=conv-dining',
+    msw: {
+      handlers: baseHandlers({
+        conversations: lifecycleThreads,
+        messages: { 'conv-dining': diningMessages() },
+        pending: [{ conversation_id: 'conv-proposal', tool_call_id: 'call-budget', agent_id: finance.id }],
+      }),
+    },
+  },
+}
+
+export const ArchivedThread: Story = {
+  args: { threadId: 'conv-archived', agentId: finance.id },
+  parameters: {
+    route: '/assistant?thread=conv-archived',
+    msw: {
+      handlers: baseHandlers({
+        conversations: lifecycleThreads,
+        messages: { 'conv-archived': diningMessages() },
+      }),
+    },
+  },
+}
+
+export const LifecycleMenu: Story = {
+  args: ThreadLifecycle.args,
+  parameters: ThreadLifecycle.parameters,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByTestId('thread-more'))
+  },
+}
+
+export const CustomSnooze: Story = {
+  args: ThreadLifecycle.args,
+  parameters: ThreadLifecycle.parameters,
+  render: ({ threadId, agentId }) => <>
+    <WorkspaceFrame threadId={threadId} agentId={agentId} />
+    <CustomSnoozeDialog onClose={() => undefined} onSnooze={() => undefined} />
+  </>,
 }

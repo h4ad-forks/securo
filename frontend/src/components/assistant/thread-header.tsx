@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
+  Archive,
   Check,
   Clock,
   Copy,
   Menu,
+  Moon,
   MoreHorizontal,
   PanelRight,
   Pencil,
@@ -13,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import type { Agent } from '@/lib/api'
+import type { Agent, AgentConversation } from '@/lib/api'
 import { agentLabel } from '@/lib/agent-label'
 import { Hint } from '@/components/ui/tooltip'
 import {
@@ -23,6 +25,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ThreadLifecycleItems } from '@/components/assistant/thread-lifecycle-controls'
+import type { OrganizeThread } from '@/components/assistant/use-thread-organization'
 import { AgentMark } from '@/components/assistant/agent-mark'
 import { StatusChip, type StatusTone } from '@/components/assistant/status-chip'
 import { cn } from '@/lib/utils'
@@ -31,13 +35,15 @@ export interface ThreadHeaderStatus {
   tone: StatusTone
   label: string
   spinning?: boolean
-  icon?: 'check' | 'clock' | 'x' | 'stop' | 'dot'
+  icon?: 'archive' | 'moon' | 'check' | 'clock' | 'x' | 'stop' | 'dot'
 }
 
 const ICON_BUTTON =
   'inline-grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:size-8'
 
 function statusIcon(icon: ThreadHeaderStatus['icon']) {
+  if (icon === 'archive') return <Archive />
+  if (icon === 'moon') return <Moon />
   if (icon === 'check') return <Check />
   if (icon === 'clock') return <Clock />
   if (icon === 'x') return <X />
@@ -59,6 +65,11 @@ export function ThreadHeader({
   onRename,
   onDelete,
   readOnly = false,
+  conversation,
+  working = false,
+  organizing = false,
+  onOrganize,
+  onCustomSnooze,
 }: {
   agent: Agent | null
   title: string
@@ -72,6 +83,11 @@ export function ThreadHeader({
   onRename?: () => void
   onDelete?: () => void
   readOnly?: boolean
+  conversation?: AgentConversation
+  working?: boolean
+  organizing?: boolean
+  onOrganize?: OrganizeThread
+  onCustomSnooze?: (id: string) => void
 }) {
   const { t } = useTranslation()
   const agentName = agent ? agentLabel(agent, t) : ''
@@ -163,23 +179,32 @@ export function ThreadHeader({
                 </button>
               </DropdownMenuTrigger>
             </Hint>
-            <DropdownMenuContent align="end" sideOffset={6} className="w-48">
+            <DropdownMenuContent align="end" sideOffset={6} className="min-w-48 max-w-64">
               {threadId && onRename ? (
-                <DropdownMenuItem onClick={onRename} className="flex items-center gap-2">
+                <DropdownMenuItem onClick={onRename} className="flex min-h-11 items-center gap-2 lg:min-h-8">
                   <Pencil className="size-3.5" aria-hidden="true" />
                   {t('agents.workspace.header.rename', { defaultValue: 'Rename thread' })}
                 </DropdownMenuItem>
               ) : null}
+              {conversation && onOrganize && onCustomSnooze ? (
+                <ThreadLifecycleItems
+                  thread={conversation}
+                  working={working}
+                  busy={organizing}
+                  onOrganize={onOrganize}
+                  onCustom={onCustomSnooze}
+                />
+              ) : null}
               {threadId && onDelete ? (
-                <DropdownMenuItem variant="destructive" onClick={onDelete} className="flex items-center gap-2">
+                <DropdownMenuItem variant="destructive" onClick={onDelete} className="flex min-h-11 items-center gap-2 lg:min-h-8">
                   <Trash2 className="size-3.5" aria-hidden="true" />
                   {t('agents.workspace.header.delete', { defaultValue: 'Delete thread' })}
                 </DropdownMenuItem>
               ) : null}
               {agent ? (
                 <>
-                  {threadId && (onRename || onDelete) ? <DropdownMenuSeparator /> : null}
-                  <DropdownMenuItem asChild className="flex items-center gap-2">
+                  {threadId && (onRename || onDelete || onOrganize) ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem asChild className="flex min-h-11 items-center gap-2 lg:min-h-8">
                     <Link to={`/agents/${agent.id}`} aria-label={t('agents.workspace.header.agentSettings', { defaultValue: 'Agent settings' })}>
                       <Settings className="size-3.5" aria-hidden="true" />
                       {t('agents.workspace.header.agentSettings', { defaultValue: 'Agent settings' })}

@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStreamEvent } from '@/lib/agents-stream'
 import type { Agent, AgentConversation, AgentMessage } from '@/lib/api'
+import { emptyThreadLifecycle } from '@/components/assistant/thread-lifecycle'
 import { renderWithProviders } from '@/test/utils'
 import AssistantPage from './assistant'
 import AssistantKnowledgePage from './assistant-knowledge'
@@ -19,6 +20,7 @@ const api = vi.hoisted(() => ({
       messages: vi.fn(),
       markRead: vi.fn(),
       rename: vi.fn(),
+      organize: vi.fn(),
       remove: vi.fn(),
       generateTitle: vi.fn(),
       unread: vi.fn(),
@@ -155,6 +157,7 @@ const now = new Date()
 const isoAgo = (ms: number) => new Date(now.getTime() - ms).toISOString()
 
 const conversation = (over: Partial<AgentConversation> = {}): AgentConversation => ({
+  ...emptyThreadLifecycle,
   id: 'conv-1',
   agent_id: finance.id,
   channel: 'web',
@@ -461,8 +464,8 @@ describe('Assistant workspace page', () => {
     expect(await within(rail).findByText('Dining budget for December')).toBeInTheDocument()
   })
 
-  it('shows Waiting for you from the resolution list and stops waiting once applied', async () => {
-    const diningBudget = conversation({ title: 'December dining budget' })
+  it('shows Needs you for a pending proposal and stops waiting once applied', async () => {
+    const diningBudget = conversation({ title: 'December dining budget', latest_pending_proposal_at: isoAgo(0) })
     api.agents.conversations.list.mockResolvedValue([diningBudget])
     api.agents.conversations.get.mockResolvedValue(diningBudget)
     api.agents.conversations.messages.mockResolvedValue(proposalMessages())
@@ -472,9 +475,9 @@ describe('Assistant workspace page', () => {
     ])
     const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
 
-    expect(await screen.findByTestId('thread-status-chip')).toHaveTextContent('Waiting for you')
+    expect(await screen.findByTestId('thread-status-chip')).toHaveTextContent('Needs you')
     const rail = screen.getByTestId('assistant-thread-rail')
-    expect(await within(rail).findByTestId('thread-waiting')).toHaveTextContent('Waiting for you')
+    expect(await within(rail).findByTestId('thread-waiting')).toHaveTextContent('Needs you')
     const waiting = await screen.findByTestId('context-waiting')
     expect(waiting).toHaveTextContent('Create budget proposal')
     expect(waiting).toHaveTextContent(/Dining/)
@@ -491,6 +494,9 @@ describe('Assistant workspace page', () => {
       },
     ])
     api.agents.proposals.pending.mockResolvedValue([])
+    const applied = { ...diningBudget, latest_pending_proposal_at: null }
+    api.agents.conversations.list.mockResolvedValue([applied])
+    api.agents.conversations.get.mockResolvedValue(applied)
     await user.click(screen.getByRole('button', { name: 'stub-resolved' }))
 
     await waitFor(() => expect(screen.getByTestId('thread-status-chip')).toHaveTextContent('Applied'))
@@ -556,6 +562,64 @@ describe('Assistant workspace page', () => {
       expect(api.agents.conversations.rename).toHaveBeenCalledWith('conv-1', 'Dining budget review'),
     )
     expect(await screen.findByTestId('thread-title')).toHaveTextContent('Dining budget review')
+  })
+
+  it('archives a thread from its row, keeps the transcript read only, and unarchives it in place', async () => {
+    let thread = conversation()
+    api.agents.conversations.list.mockImplementation(
+      (_agentId?: string, _limit?: number, _query?: string, archived?: 'only') =>
+        Promise.resolve(!!thread.archived_at === (archived === 'only') ? [thread] : []),
+    )
+    api.agents.conversations.get.mockImplementation(() => Promise.resolve(thread))
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    api.agents.conversations.organize.mockImplementation((_id, { action }) => {
+      thread = { ...thread, archived_at: action === 'archive' ? isoAgo(0) : null }
+      return Promise.resolve(thread)
+    })
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+    const row = await screen.findByTestId('thread-row-conv-1')
+    await user.click(within(row.parentElement!).getByRole('button', { name: 'More thread actions' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Archive' }))
+    expect(await screen.findByText('This thread is archived. Unarchive it to continue the conversation.')).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Message Finance assistant' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Archived \(1\)/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('thread-title')).toHaveTextContent(thread.title ?? '')
+
+    await user.click(screen.getByRole('button', { name: 'Unarchive' }))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Message Finance assistant' })).toBeEnabled())
+    expect(api.agents.conversations.organize.mock.calls).toEqual([
+      ['conv-1', { action: 'archive' }],
+      ['conv-1', { action: 'unarchive' }],
+    ])
+  })
+
+  it('opens the custom snooze dialog from the header, then moves the thread to Snoozed', async () => {
+    let thread = conversation()
+    api.agents.conversations.list.mockImplementation(
+      (_agentId?: string, _limit?: number, _query?: string, archived?: 'only') =>
+        Promise.resolve(archived === 'only' ? [] : [thread]),
+    )
+    api.agents.conversations.get.mockImplementation(() => Promise.resolve(thread))
+    api.agents.conversations.messages.mockResolvedValue(simpleHistory())
+    api.agents.conversations.organize.mockImplementation((_id, { snoozed_until }) => {
+      thread = { ...thread, snoozed_at: isoAgo(0), snoozed_until }
+      return Promise.resolve(thread)
+    })
+    const { user } = renderAssistant('/assistant?thread=conv-1&agent=agent-finance')
+
+    await user.click(await screen.findByTestId('thread-more'))
+    const submenu = await screen.findByRole('menuitem', { name: 'Snooze' })
+    submenu.focus()
+    await user.keyboard('{ArrowRight}')
+    await user.click(await screen.findByRole('menuitem', { name: 'Custom…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Custom snooze' })
+    await user.click(within(dialog).getByRole('button', { name: 'Snooze' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Custom snooze' })).not.toBeInTheDocument())
+    expect(api.agents.conversations.organize).toHaveBeenCalledWith('conv-1', {
+      action: 'snooze',
+      snoozed_until: expect.stringMatching(/Z$/),
+    })
+    expect(screen.getByTestId('thread-status-chip')).toHaveTextContent('Snoozed')
   })
 
   it('toggles the mobile rail and the context panel from the header', async () => {
