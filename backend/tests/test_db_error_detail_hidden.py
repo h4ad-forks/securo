@@ -225,32 +225,17 @@ async def test_connection_routes_hide_the_database_error(
 
 @pytest.mark.asyncio
 async def test_chat_stream_hides_the_database_error(
-    client: AsyncClient, auth_headers, caplog
+    client: AsyncClient, auth_headers, caplog, test_agent
 ):
     caplog.set_level(logging.ERROR)
-    agent = MagicMock()
-    agent.is_managed = False
 
     async def _failing_run(*args, **kwargs):
         raise _data_error()
         yield  # an async generator, as the executor's run is
 
-    with patch(
-        "app.agents.api.chat.agent_service.get_agent", AsyncMock(return_value=agent)
-    ), patch(
-        "app.agents.api.chat.managed_assistant.refuse_other_agents_on_managed_instance"
-    ), patch(
-        "app.agents.api.chat.uses_instance_connection", AsyncMock(return_value=False)
-    ), patch(
-        "app.agents.api.chat.quota_service.check_assistant_message", AsyncMock()
-    ), patch(
-        "app.agents.api.chat.conversation_service.create_conversation",
-        AsyncMock(return_value=MagicMock(id=uuid.uuid4())),
-    ), patch(
-        "app.agents.runtime.runs.AgentExecutor.run", _failing_run
-    ):
+    with patch("app.agents.runtime.runs.AgentExecutor.run", _failing_run):
         resp = await client.post(
-            f"/api/agents/{uuid.uuid4()}/chat",
+            f"/api/agents/{test_agent.id}/chat",
             json={"content": "hello"},
             headers=auth_headers,
         )

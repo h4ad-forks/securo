@@ -54,11 +54,9 @@ _OPEN_TO_ANY_TOKEN: tuple[str, ...] = (
     "/api/auth/token-info",
 )
 
-# Routes no token ever opens, because no user is behind them: a provider's
-# webhook is checked by its signature (HMAC over the raw body), never by a
-# session or a token. Listed so the decision is written down, and kept out of
-# every resource above.
-NO_TOKEN_ROUTES: tuple[str, ...] = ("/api/webhooks",)
+# Provider webhooks authenticate themselves with a signature. The assistant's
+# REST routes, including thread organization, are reserved for signed-in sessions.
+NO_TOKEN_ROUTES: tuple[str, ...] = ("/api/webhooks", "/api/agents")
 
 RESOURCES: tuple[str, ...] = tuple(_ROUTE_RESOURCES)
 

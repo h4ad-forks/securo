@@ -695,6 +695,9 @@ class _InMemoryRedis:
     async def get(self, key):
         return self.kv.get(key)
 
+    async def mget(self, keys):
+        return [self.kv.get(key) for key in keys]
+
     async def set(self, key, value, ex=None, nx=False, **_):
         if nx and key in self.kv:
             return None
@@ -800,6 +803,7 @@ def _mock_redis():
     # agent runs (ADR 0068), which follow a run through a stream.
     store = _InMemoryRedis()
     mock.get = AsyncMock(side_effect=store.get)
+    mock.mget = AsyncMock(side_effect=store.mget)
     mock.set = AsyncMock(side_effect=store.set)
     mock.delete = AsyncMock(side_effect=store.delete)
     mock.expire = AsyncMock(return_value=True)

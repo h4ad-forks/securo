@@ -99,6 +99,7 @@ BODY_OVERRIDES: dict[tuple[str, str], Callable[[dict], Any]] = {
     ("POST", "/api/agents/connections"): lambda w: {
         "name": "Second LLM", "kind": "ollama", "base_url": "http://ollama:11434",
     },
+    ("POST", "/api/agents/conversations/{conversation_id}/organize"): lambda w: {"action": "unsettle"},
     ("PUT", "/api/agents/{agent_id}/tools"): lambda w: [],
     ("POST", "/api/agents/mcp-servers"): lambda w: {"label": "Second tools", "url": "https://other.invalid/mcp"},
     ("POST", "/api/agents/memory"): lambda w: {

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.schemas.conversation import (
+    ConversationOrganizeRequest,
     ConversationRead,
     MessageFeedbackRequest,
     MessageRead,
@@ -23,6 +24,7 @@ from app.agents.services import (
     conversation_service,
     managed_assistant,
     proposal_service,
+    thread_lifecycle_service,
 )
 from app.core.database import get_async_session
 from app.core.rate_limit import agents_chat_rate_limit
@@ -31,6 +33,7 @@ from app.core.workspace_context import (
     current_workspace,
     current_writable_workspace,
 )
+from app.services.workspace_status_service import account_write_refusal, write_hold
 
 logger = logging.getLogger(__name__)
 
@@ -48,16 +51,26 @@ _TITLE_PROMPT = (
 )
 
 
+def _can_persist_lifecycle(ctx: WorkspaceContext) -> bool:
+    return write_hold(ctx.workspace, ctx.user) is None and account_write_refusal(ctx.user) is None
+
+
 @router.get("/conversations", response_model=list[ConversationRead])
 async def list_conversations(
     agent_id: Optional[uuid.UUID] = Query(None),
     limit: int = Query(50, ge=1, le=200),
     query: Optional[str] = Query(None, max_length=200),
+    include_archived: bool = Query(False),
+    archived_only: bool = Query(False),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
-    return await conversation_service.list_conversations(
-        session, ctx.workspace.id, agent_id=agent_id, limit=limit, query=query
+    conversations = await conversation_service.list_conversations(
+        session, ctx.workspace.id, agent_id=agent_id, limit=limit, query=query,
+        include_archived=include_archived, archived_only=archived_only,
+    )
+    return await thread_lifecycle_service.describe_conversations(
+        session, ctx.workspace.id, conversations, persist=_can_persist_lifecycle(ctx),
     )
 
 
@@ -120,7 +133,25 @@ async def get_conversation(
     conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id)
     if conv is None:
         raise HTTPException(status_code=404, detail="conversation not found")
-    return conv
+    return (await thread_lifecycle_service.describe_conversations(
+        session, ctx.workspace.id, [conv], persist=_can_persist_lifecycle(ctx),
+    ))[0]
+
+
+@router.post("/conversations/{conversation_id}/organize", response_model=ConversationRead)
+async def organize_conversation(
+    conversation_id: uuid.UUID,
+    body: ConversationOrganizeRequest,
+    ctx: WorkspaceContext = Depends(current_writable_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id, lock=True)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="conversation not found")
+    try:
+        return await thread_lifecycle_service.organize_conversation(session, conv, body)
+    except thread_lifecycle_service.LifecycleConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/conversations/{conversation_id}/messages", response_model=list[MessageRead])
@@ -150,9 +181,7 @@ async def set_message_feedback(
     """Rate an assistant answer, or clear its rating with null (ADR 0105).
     Any workspace member, viewers included, may rate an answer."""
     ctx.require_not_held()
-    conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id)
-    if conv is None:
-        raise HTTPException(status_code=404, detail="conversation not found")
+    await _require_unarchived_conversation(session, conversation_id, ctx.workspace.id)
     message = await conversation_service.get_message(session, conversation_id, message_id)
     if message is None:
         raise HTTPException(status_code=404, detail="message not found")
@@ -160,6 +189,19 @@ async def set_message_feedback(
         raise HTTPException(status_code=400, detail="Only assistant messages can be rated")
     updated = await conversation_service.set_message_feedback(session, message, body.rating)
     return MessageRead.model_validate(updated)
+
+
+async def _require_unarchived_conversation(
+    session: AsyncSession, conversation_id: uuid.UUID, workspace_id: uuid.UUID, *, lock: bool = True,
+):
+    conv = await conversation_service.get_conversation(session, conversation_id, workspace_id, lock=lock)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="conversation not found")
+    try:
+        thread_lifecycle_service.require_unarchived(conv)
+    except thread_lifecycle_service.ArchivedThreadError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return conv
 
 
 @router.get(
@@ -192,6 +234,7 @@ async def dismiss_proposal(
     ctx: WorkspaceContext = Depends(current_writable_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
+    await _require_unarchived_conversation(session, conversation_id, ctx.workspace.id)
     try:
         row = await proposal_service.resolve_proposal(
             session,
@@ -219,6 +262,7 @@ async def mark_proposal_applied(
     ctx: WorkspaceContext = Depends(current_writable_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
+    await _require_unarchived_conversation(session, conversation_id, ctx.workspace.id)
     try:
         row = await proposal_service.resolve_proposal(
             session,
@@ -246,6 +290,7 @@ async def undo_proposal(
     ctx: WorkspaceContext = Depends(current_writable_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
+    await _require_unarchived_conversation(session, conversation_id, ctx.workspace.id)
     try:
         row = await proposal_service.undo_proposal(
             session,
@@ -279,12 +324,13 @@ async def rename_conversation(
     ctx: WorkspaceContext = Depends(current_writable_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
-    conv = await conversation_service.update_title(
-        session, conversation_id, ctx.workspace.id, body.title
-    )
+    try:
+        conv = await conversation_service.update_title(session, conversation_id, ctx.workspace.id, body.title)
+    except thread_lifecycle_service.ArchivedThreadError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if conv is None:
         raise HTTPException(status_code=404, detail="conversation not found")
-    return conv
+    return (await thread_lifecycle_service.describe_conversations(session, ctx.workspace.id, [conv]))[0]
 
 
 @router.post(
@@ -304,9 +350,7 @@ async def generate_title(
     from app.agents.providers.base import ChatMessage
     from app.agents.runtime.executor import _provider_and_model_for
 
-    conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id)
-    if conv is None:
-        raise HTTPException(status_code=404, detail="conversation not found")
+    conv = await _require_unarchived_conversation(session, conversation_id, ctx.workspace.id, lock=False)
 
     msgs = await conversation_service.list_messages(session, conversation_id, limit=12)
     transcript = []
@@ -349,9 +393,13 @@ async def generate_title(
             conv = await conversation_service.update_title(
                 session, conversation_id, ctx.workspace.id, candidate[:80]
             )
+    except thread_lifecycle_service.ArchivedThreadError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception:  # noqa: BLE001
         logger.exception("title generation failed for conversation %s", conversation_id)
-    return conv
+    if conv is None:
+        raise HTTPException(status_code=404, detail="conversation not found")
+    return (await thread_lifecycle_service.describe_conversations(session, ctx.workspace.id, [conv]))[0]
 
 
 @router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)

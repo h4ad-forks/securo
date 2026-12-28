@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models.conversation import AgentProposalResolution, Conversation, Message
+from app.agents.services import thread_lifecycle_service
 
 PAGE_CONTEXT_LABEL_MAX_CHARS = 120
 
@@ -24,10 +25,16 @@ async def list_conversations(
     agent_id: Optional[uuid.UUID] = None,
     limit: int = 50,
     query: Optional[str] = None,
+    include_archived: bool = False,
+    archived_only: bool = False,
 ) -> list[Conversation]:
     # A routine's run writes in a conversation of its own, out of the list
     # until someone asks about it (ADR 0070).
     q = select(Conversation).where(Conversation.workspace_id == workspace_id, Conversation.channel != "routine")
+    if archived_only:
+        q = q.where(Conversation.archived_at.is_not(None))
+    elif not include_archived:
+        q = q.where(Conversation.archived_at.is_(None))
     if agent_id:
         q = q.where(Conversation.agent_id == agent_id)
     term = (query or "").strip()
@@ -43,19 +50,19 @@ async def list_conversations(
             .exists()
         )
         q = q.where(or_(Conversation.title.ilike(pattern, escape="\\"), message_match))
-    q = q.order_by(Conversation.updated_at.desc()).limit(limit)
+    if archived_only:
+        q = q.order_by(Conversation.archived_at.desc())
+    q = q.order_by(Conversation.updated_at.desc(), Conversation.id.desc()).limit(limit)
     return list((await session.execute(q)).scalars().all())
 
 
 async def get_conversation(
-    session: AsyncSession, conversation_id: uuid.UUID, workspace_id: uuid.UUID
+    session: AsyncSession, conversation_id: uuid.UUID, workspace_id: uuid.UUID, *, lock: bool = False,
 ) -> Optional[Conversation]:
-    return (await session.execute(
-        select(Conversation).where(
-            Conversation.id == conversation_id,
-            Conversation.workspace_id == workspace_id,
-        )
-    )).scalar_one_or_none()
+    query = select(Conversation).where(Conversation.id == conversation_id, Conversation.workspace_id == workspace_id)
+    if lock:
+        query = query.with_for_update(key_share=True).execution_options(populate_existing=True)
+    return await session.scalar(query)
 
 
 def page_context_label(page_context: Optional[dict[str, Any]]) -> Optional[str]:
@@ -97,25 +104,6 @@ async def create_conversation(
         page_context_label=page_context_label,
     )
     session.add(conv)
-    await session.commit()
-    await session.refresh(conv)
-    return conv
-
-
-async def update_page_context_label(
-    session: AsyncSession,
-    conversation_id: uuid.UUID,
-    workspace_id: uuid.UUID,
-    label: Optional[str],
-) -> Optional[Conversation]:
-    """Store a non-empty page context label on the conversation. An empty or
-    missing label keeps whatever was stored before (ADR 0104)."""
-    conv = await get_conversation(session, conversation_id, workspace_id)
-    if conv is None:
-        return None
-    if not label or conv.page_context_label == label:
-        return conv
-    conv.page_context_label = label
     await session.commit()
     await session.refresh(conv)
     return conv
@@ -192,6 +180,12 @@ async def prepare_regenerate_turn(
     user message and clears its turn timing, stop marker and feedback. The
     conversation and its title stay as they are.
     """
+    conv = await session.get(
+        Conversation, conversation_id, with_for_update={"key_share": True}, populate_existing=True,
+    )
+    if conv is None:
+        return None
+    thread_lifecycle_service.require_unarchived(conv)
     message = await get_message(session, conversation_id, message_id)
     if message is None:
         return None
@@ -226,8 +220,7 @@ async def prepare_regenerate_turn(
     )
     # The new answer will reuse the ordinals after the question, so the old
     # read mark would sit past it and make the regenerated answer look read.
-    conv = await session.get(Conversation, conversation_id)
-    if conv is not None and conv.last_read_ordinal > message.ordinal:
+    if conv.last_read_ordinal > message.ordinal:
         conv.last_read_ordinal = message.ordinal
     message.turn_duration_ms = None
     message.turn_stopped = None
@@ -254,6 +247,13 @@ async def append_message(
 ) -> Message:
     """Append a message. With `commit=False` it is only flushed, so a caller
     writing several messages and its own state can commit them together."""
+    conversation = await session.get(
+        Conversation, conversation_id, with_for_update={"key_share": True}, populate_existing=True,
+    )
+    if conversation is not None:
+        thread_lifecycle_service.require_unarchived(conversation)
+        if role in ("user", "assistant"):
+            conversation.updated_at = datetime.now(timezone.utc)
     next_ord = (await session.execute(
         select(func.coalesce(func.max(Message.ordinal), 0) + 1).where(
             Message.conversation_id == conversation_id
@@ -299,13 +299,27 @@ async def record_turn_timing(
         "turn_stopped": bool(stopped),
     }
     statement = update(Message).where(Message.id == message_id).values(**values)
-    try:
-        await session.execute(statement)
+    now = datetime.now(timezone.utc)
+    activity = update(Conversation).where(
+        Conversation.id == select(Message.conversation_id).where(Message.id == message_id).scalar_subquery(),
+        Conversation.archived_at.is_(None),
+    ).values(updated_at=case(
+        (Conversation.updated_at < now, now),
+        else_=Conversation.updated_at,
+    )).returning(Conversation.id)
+
+    async def write() -> None:
+        # Hold the conversation lock before changing its message. If a stale
+        # run finishes after archive, both writes are skipped.
+        if await session.scalar(activity) is not None:
+            await session.execute(statement)
         await session.commit()
+
+    try:
+        await write()
     except Exception:
         await session.rollback()
-        await session.execute(statement)
-        await session.commit()
+        await write()
 
 
 def elapsed_ms(started_monotonic: float, now_monotonic: Optional[float] = None) -> int:
@@ -316,12 +330,16 @@ def elapsed_ms(started_monotonic: float, now_monotonic: Optional[float] = None) 
 async def update_title_if_empty(
     session: AsyncSession, conversation_id: uuid.UUID, candidate: str
 ) -> None:
-    conv = (await session.execute(
-        select(Conversation).where(Conversation.id == conversation_id)
-    )).scalar_one_or_none()
-    if conv is None or conv.title:
+    title = (candidate or "").strip()[:200]
+    if not title:
         return
-    conv.title = (candidate or "").strip()[:200] or None
+    await session.execute(
+        update(Conversation).where(
+            Conversation.id == conversation_id,
+            or_(Conversation.title.is_(None), Conversation.title == ""),
+            Conversation.archived_at.is_(None),
+        ).values(title=title)
+    )
     await session.commit()
 
 
@@ -331,9 +349,10 @@ async def update_title(
     """Always overwrites the title (used by the rename UI and by the
     LLM-generated title endpoint). Returns the updated row, or None if
     not found / not in this workspace."""
-    conv = await get_conversation(session, conversation_id, workspace_id)
+    conv = await get_conversation(session, conversation_id, workspace_id, lock=True)
     if conv is None:
         return None
+    thread_lifecycle_service.require_unarchived(conv)
     conv.title = (title or "").strip()[:200] or None
     await session.commit()
     await session.refresh(conv)
@@ -355,6 +374,7 @@ async def unread_conversations(
             Conversation.user_id == user_id,
             # A routine's report is told by its notification, not here.
             Conversation.channel != "routine",
+            Conversation.archived_at.is_(None),
             Message.role == "assistant",
             Message.content.is_not(None),
             Message.content != "",
@@ -383,7 +403,7 @@ async def mark_read(
     await session.execute(
         update(Conversation)
         .where(Conversation.id == conversation.id, Conversation.last_read_ordinal < mark)
-        .values(last_read_ordinal=mark)
+        .values(last_read_ordinal=mark, updated_at=Conversation.updated_at)
         .execution_options(synchronize_session=False)
     )
     await session.commit()

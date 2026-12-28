@@ -303,19 +303,10 @@ async def test_asking_about_a_report_makes_it_an_ordinary_conversation(
     r = await client.get(f"/api/agents/routines/runs/{run.id}", headers=auth_headers)
     assert r.status_code == 200 and r.json()["report"] == "Details." and r.json()["conversation_id"]
 
-    from app.agents.runtime import runs as runs_module
-
-    async def started(**kwargs):
-        return "run-1"
-
-    async def follow(run_id, after=None):
-        if False:
-            yield ("0-0", {})
-
-    monkeypatch.setattr(runs_module, "start_run", started)
-    monkeypatch.setattr(runs_module, "follow", follow)
-    await client.post(f"/api/agents/{test_agent.id}/chat",
-                      json={"content": "Tell me more", "conversation_id": str(run.conversation_id)}, headers=auth_headers)
+    chat = await client.post(f"/api/agents/{test_agent.id}/chat",
+                             json={"content": "Tell me more", "conversation_id": str(run.conversation_id)},
+                             headers=auth_headers)
+    assert chat.status_code == 200 and "event: done" in chat.text
     conversation_id = run.conversation_id
     session.expire_all()
     conv = await session.get(Conversation, conversation_id)

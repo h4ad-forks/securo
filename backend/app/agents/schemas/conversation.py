@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class MessageRead(BaseModel):
@@ -42,6 +42,49 @@ class ConversationRead(BaseModel):
     page_context_label: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+    settled_override: Optional[Literal["settled", "active"]] = None
+    settled_at: Optional[datetime] = None
+    unsettled_at: Optional[datetime] = None
+    snoozed_until: Optional[datetime] = None
+    snoozed_at: Optional[datetime] = None
+    last_snooze_wake_at: Optional[datetime] = None
+    archived_at: Optional[datetime] = None
+    auto_settle_disabled_at: Optional[datetime] = None
+    latest_pending_proposal_at: Optional[datetime] = None
+
+    @field_validator(
+        "created_at", "updated_at", "settled_at", "unsettled_at", "snoozed_until", "snoozed_at",
+        "last_snooze_wake_at", "archived_at", "auto_settle_disabled_at", "latest_pending_proposal_at",
+    )
+    @classmethod
+    def _absolute_timestamps(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+
+ConversationAction = Literal["settle", "unsettle", "snooze", "unsnooze", "archive", "unarchive"]
+
+
+class ConversationOrganizeRequest(BaseModel):
+    action: ConversationAction
+    snoozed_until: Optional[AwareDatetime] = None
+
+    @field_validator("snoozed_until")
+    @classmethod
+    def _wake_time_in_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        try:
+            return value.astimezone(timezone.utc)
+        except OverflowError as exc:
+            raise ValueError("snoozed_until must be a valid UTC timestamp") from exc
+
+    @model_validator(mode="after")
+    def _snooze_requires_a_wake_time(self) -> "ConversationOrganizeRequest":
+        if (self.action == "snooze") != (self.snoozed_until is not None):
+            raise ValueError("snoozed_until is required only when snoozing")
+        return self
 
 
 class ProposalResolutionRead(BaseModel):

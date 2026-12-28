@@ -15,7 +15,7 @@ from app.agents.models.agent import Agent
 from app.agents.models.conversation import AgentProposalResolution, Conversation, Message
 from app.agents.models.proposal import AgentProposal
 from app.agents.models.routine import AgentRoutine, AgentRoutineRun
-from app.agents.services import conversation_service
+from app.agents.services import conversation_service, thread_lifecycle_service
 
 VALID_STATUSES = ("applied", "dismissed", "undone")
 DECISION_STATUSES = ("applied", "dismissed")
@@ -604,9 +604,10 @@ async def record_tool_proposal(
     routine_id: Optional[uuid.UUID] = None
     run_id: Optional[uuid.UUID] = None
     conversation_uuid = conversation_id
+    conv = None
     if conversation_uuid is not None:
-        conv = await session.get(Conversation, conversation_uuid)
-        if conv is None or conv.workspace_id != workspace_id:
+        conv = await conversation_service.get_conversation(session, conversation_uuid, workspace_id, lock=True)
+        if conv is None or conv.archived_at is not None:
             conversation_uuid = None
         elif conv.channel == "routine":
             source = "routine"
@@ -691,6 +692,8 @@ async def record_tool_proposal(
         created_at=now,
         updated_at=now,
     )
+    if conv is not None and conversation_uuid is not None:
+        thread_lifecycle_service.wake_for_proposal(conv, now)
     session.add(row)
     await session.commit()
     await session.refresh(row)

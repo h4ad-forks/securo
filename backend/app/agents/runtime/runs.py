@@ -21,7 +21,7 @@ import logging
 import time
 import uuid
 from dataclasses import asdict
-from typing import Any, AsyncIterator, Callable, Optional
+from typing import Any, AsyncIterator, Awaitable, Callable, Optional, Sequence
 
 from app.agents.runtime.executor import AgentExecutor, ExecutorEvent
 
@@ -128,6 +128,17 @@ async def active_run(conversation_id: uuid.UUID) -> Optional[dict[str, str]]:
     return {"run_id": run_id, **info}
 
 
+async def active_conversations(conversation_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
+    """The live run claims for a batch of workspace-scoped conversations."""
+    if not conversation_ids:
+        return set()
+    r = await _redis()
+    run_ids = await r.mget([_conv(str(conversation_id)) for conversation_id in conversation_ids])
+    claims = [(conv_id, run_id) for conv_id, run_id in zip(conversation_ids, run_ids) if run_id]
+    infos = await asyncio.gather(*(run_info(run_id) for _, run_id in claims))
+    return {conv_id for (conv_id, _), info in zip(claims, infos) if info and info.get("status") in ACTIVE}
+
+
 async def runs_of(user_id: uuid.UUID, workspace_id: uuid.UUID) -> list[dict[str, str]]:
     """The person's runs going in this workspace, oldest first. Runs that
     ended or lost their process are dropped from the set as they are seen."""
@@ -162,11 +173,14 @@ async def start_run(
     execute: Callable[[], AsyncIterator[ExecutorEvent]],
     agent_id: Optional[uuid.UUID] = None,
     label: str = "",
+    before_execute: Optional[Callable[[], Awaitable[None]]] = None,
 ) -> str:
     """Register a run and start it in the background; returns its id.
 
     `execute` yields the executor's events; it opens whatever it needs (its
     own database session) since the request that started it may be gone.
+    When supplied, `before_execute` commits the request's conversation changes
+    while the run has the Redis claim and before its task starts.
     """
     r = await _redis()
     run_id = str(uuid.uuid4())
@@ -209,6 +223,8 @@ async def start_run(
         holder = await r.get(conv_key)
         if holder != run_id:
             raise RunAlreadyGoing(holder or "")
+        if before_execute is not None:
+            await before_execute()
 
     try:
         # Bounded below the stale window, so this run never looks gone
@@ -219,6 +235,7 @@ async def start_run(
         # it is still ours), or later sends would be refused until this run
         # looked stale.
         await _quietly(_release(r, conv_key, run_id))
+        await _quietly(r.srem(mine, run_id))
         await _quietly(r.delete(_key(run_id)))
         raise
 

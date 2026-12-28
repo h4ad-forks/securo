@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from datetime import datetime, timezone
 from typing import AsyncGenerator, AsyncIterator, Optional
 
 import anyio
@@ -20,7 +21,7 @@ from starlette.responses import StreamingResponse
 from app.agents.runtime import runs
 from app.agents.runtime.executor import uses_instance_connection
 from app.agents.schemas.conversation import SendMessageRequest
-from app.agents.services import agent_service, chat_attachments, conversation_service, managed_assistant
+from app.agents.services import agent_service, chat_attachments, conversation_service, managed_assistant, thread_lifecycle_service
 from app.core.database import get_async_session
 from app.core.rate_limit import agents_chat_rate_limit
 from app.core.workspace_context import WorkspaceContext, current_workspace
@@ -131,18 +132,9 @@ async def chat(
     await quota_service.check_assistant_message(session, ctx.workspace.id, instance_llm=instance_llm)
 
     page_context_label = conversation_service.page_context_label(body.page_context)
-    conv = None
-    if body.conversation_id:
-        conv = await conversation_service.get_conversation(session, body.conversation_id, ctx.workspace.id)
-        if conv is None or conv.agent_id != agent_id:
-            raise HTTPException(status_code=404, detail="conversation not found")
-        if conv.channel == "routine":
-            # Asking about a routine's report: from now on an ordinary
-            # conversation, in the chat list (ADR 0070).
-            conv.channel = body.channel or "web"
-            await session.commit()
-    if conv is None:
-        conv = await conversation_service.create_conversation(
+    conversation_id = body.conversation_id
+    if conversation_id is None:
+        created = await conversation_service.create_conversation(
             session,
             workspace_id=ctx.workspace.id,
             user_id=ctx.user_id,
@@ -150,12 +142,20 @@ async def chat(
             channel=body.channel,
             page_context_label=page_context_label,
         )
-    elif page_context_label:
-        updated = await conversation_service.update_page_context_label(
-            session, conv.id, ctx.workspace.id, page_context_label,
-        )
-        if updated is not None:
-            conv = updated
+        conversation_id = created.id
+    conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id, lock=True)
+    if conv is None or conv.agent_id != agent_id:
+        raise HTTPException(status_code=404, detail="conversation not found")
+    try:
+        thread_lifecycle_service.prepare_for_chat(conv, datetime.now(timezone.utc), new_message=True)
+    except thread_lifecycle_service.ArchivedThreadError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if conv.channel == "routine":
+        # Asking about a routine's report: from now on an ordinary
+        # conversation, in the chat list (ADR 0070).
+        conv.channel = body.channel or "web"
+    if page_context_label:
+        conv.page_context_label = page_context_label
 
     # Read before anything else can expire it.
     conv_id = conv.id
@@ -170,6 +170,7 @@ async def chat(
             trigger="chat",
             agent_id=agent_id,
             label=body.content.strip() or ", ".join(m["name"] for m in attachments.meta),
+            before_execute=session.commit,
             execute=runs.chat_executor(
                 agent_id=agent_id,
                 workspace_id=ctx.workspace.id,
@@ -220,9 +221,13 @@ async def regenerate(
     """
     read_only = _read_only_chat(ctx)
 
-    conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id)
+    conv = await conversation_service.get_conversation(session, conversation_id, ctx.workspace.id, lock=True)
     if conv is None:
         raise HTTPException(status_code=404, detail="conversation not found")
+    try:
+        thread_lifecycle_service.require_unarchived(conv)
+    except thread_lifecycle_service.ArchivedThreadError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     agent = await agent_service.get_agent(session, conv.agent_id, ctx.workspace.id)
     if agent is None:
         raise HTTPException(status_code=404, detail="agent not found")
@@ -249,6 +254,7 @@ async def regenerate(
     last_user_id = last_user.id
     last_user_content = last_user.content or ""
     page_context = {"label": conv.page_context_label} if conv.page_context_label else None
+    thread_lifecycle_service.prepare_for_chat(conv, datetime.now(timezone.utc), new_message=False)
     try:
         run_id = await runs.start_run(
             conversation_id=conversation_id,
@@ -257,6 +263,7 @@ async def regenerate(
             trigger="regenerate",
             agent_id=agent.id,
             label=last_user_content.strip() or "Regenerate",
+            before_execute=session.commit,
             execute=runs.chat_executor(
                 agent_id=agent.id,
                 workspace_id=ctx.workspace.id,

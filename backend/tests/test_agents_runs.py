@@ -5,7 +5,7 @@ import asyncio
 import json
 import time
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -145,54 +145,36 @@ async def test_a_failing_run_ends_with_a_plain_error():
 # --- HTTP ------------------------------------------------------------------
 
 
-def _chat_patches(run):
-    agent = MagicMock()
-    agent.is_managed = False
-    conv = MagicMock(id=uuid.uuid4(), agent_id=None)
-    return conv, [
-        patch("app.agents.api.chat.agent_service.get_agent", AsyncMock(return_value=agent)),
-        patch("app.agents.api.chat.managed_assistant.refuse_other_agents_on_managed_instance"),
-        patch("app.agents.api.chat.uses_instance_connection", AsyncMock(return_value=False)),
-        patch("app.agents.api.chat.quota_service.check_assistant_message", AsyncMock()),
-        patch("app.agents.api.chat.conversation_service.create_conversation", AsyncMock(return_value=conv)),
-        patch("app.agents.runtime.runs.AgentExecutor.run", run),
-    ]
-
-
-async def test_the_chat_answers_with_the_run_and_refuses_a_second_message(client, auth_headers):
+async def test_the_chat_answers_with_the_run_and_refuses_a_second_message(client, auth_headers, test_conversation):
+    started = asyncio.Event()
     gate = asyncio.Event()
 
     async def run(self, **kwargs):
+        started.set()
         await gate.wait()
         yield ExecutorEvent(type="text_delta", text="Hi")
         yield ExecutorEvent(type="done", finish_reason="stop")
 
-    conv, patches = _chat_patches(run)
-    for p in patches:
-        p.start()
-    try:
+    conv = test_conversation
+    url = f"/api/agents/{conv.agent_id}/chat"
+    with patch("app.agents.runtime.runs.AgentExecutor.run", run):
         # The first message's stream is not read: as if the browser left.
         first = asyncio.create_task(client.post(
-            f"/api/agents/{uuid.uuid4()}/chat", json={"content": "hello"}, headers=auth_headers,
+            url, json={"content": "hello", "conversation_id": str(conv.id)}, headers=auth_headers,
         ))
-        await _until(lambda: _has_run(conv.id))
-        second = await client.post(
-            f"/api/agents/{uuid.uuid4()}/chat", json={"content": "again"}, headers=auth_headers,
-        )
-        assert second.status_code == 409
-        assert second.json()["detail"] == "The agent is still answering in this conversation"
-        gate.set()
-        resp = await first
-    finally:
-        for p in patches:
-            p.stop()
+        try:
+            await asyncio.wait_for(started.wait(), timeout=5)
+            second = await client.post(
+                url, json={"content": "again", "conversation_id": str(conv.id)}, headers=auth_headers,
+            )
+            assert second.status_code == 409
+            assert second.json()["detail"] == "The agent is still answering in this conversation"
+        finally:
+            gate.set()
+            resp = await first
     assert resp.status_code == 200
     assert "event: run" in resp.text and "event: done" in resp.text
     assert '"text": "Hi"' in resp.text
-
-
-async def _has_run(conv_id):
-    return await runs.active_run(conv_id) is not None
 
 
 async def test_another_workspace_cannot_follow_or_stop_a_run(client, auth_headers):

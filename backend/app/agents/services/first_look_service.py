@@ -176,7 +176,7 @@ async def pending_agent(session: AsyncSession, workspace_id: uuid.UUID) -> Optio
         conversation = await conversation_service.get_conversation(session, uuid.UUID(str(raw_id)), workspace_id)
     except ValueError:
         return None
-    return conversation.agent_id if conversation is not None else None
+    return conversation.agent_id if conversation is not None and conversation.archived_at is None else None
 
 
 def queue(workspace_id: uuid.UUID, agent_id: uuid.UUID, trigger: str) -> bool:
@@ -391,6 +391,8 @@ async def _claim(session: AsyncSession, workspace_id: uuid.UUID) -> tuple[Option
         workspace.onboarding = {**record, DONE_KEY: now.isoformat()}
         await session.commit()
         return None, None, "conversation_gone"
+    if conversation.archived_at is not None:
+        return None, None, "conversation_archived"
     has_data = await session.scalar(
         select(Transaction.id).where(Transaction.workspace_id == workspace_id).limit(1)
     )
